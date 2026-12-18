@@ -319,7 +319,15 @@ function mountSongsPanel(hostEl, api) {
   let pendingBacking = null;
   const backing = createBackingController({
     api, say: (text, kind) => say(text, kind), backings: backingStoreImpl, prefs: api.store('songs-backing'),
-    onChange: () => { if (practice && !practice.recording && !practice.countingIn && practiceSection && !practiceSection.hidden) renderPractice(); },
+    onChange: () => {
+      if (!practice || practice.recording || practice.countingIn || !practiceSection || practiceSection.hidden) return;
+      // A lesson opened before the list of backing tracks had loaded: start it again with its track.
+      if (FEATURES.backingTracks && !practice.backing && !practice.backingNote && practice.baseSong && backing.has(practice.baseSong.id)) {
+        startPractice(practice.baseSong, practice.partId, practice.instrument, { mode: practice.mode });
+        return;
+      }
+      renderPractice();
+    },
   });
 
   const store = api.store('songs');

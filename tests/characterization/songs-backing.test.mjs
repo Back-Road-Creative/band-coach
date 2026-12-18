@@ -183,3 +183,18 @@ test('a recording that is not audio is refused before anything is stored', async
   assert.equal(await page.evaluate(`!!${BTN('Add backing track')}`), true);
   assert.deepEqual(page.exceptions, []);
 });
+
+test('J-B6: the backing track is still there after a reload, also for a song opened at once', async (t) => {
+  const page = await launchPage(HTML_PATH, { initScript: FAKE_MIDI_INIT + SPY });
+  t.after(() => page.close());
+  await midiAddPort(page, 'kbd-1', 'Test keyboard');
+  await openSong(page, 'kbd', 'Hot Cross Buns');
+  await addBacking(page, WAV);
+  await page.waitFor(`(${backingText}).includes('Backing track: buns-90.wav')`, { timeoutMs: 60000 });
+  await page.reload();
+  await midiAddPort(page, 'kbd-1', 'Test keyboard');
+  // Opened straight away, before the panel has read its list of backing tracks.
+  await openSong(page, 'kbd', 'Hot Cross Buns');
+  await page.waitFor(`(${backingText}).includes('Backing track: buns-90.wav')`, { timeoutMs: 60000 });
+  assert.deepEqual(page.exceptions, []);
+});
