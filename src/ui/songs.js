@@ -71,6 +71,11 @@ import { createRecordDoor, transcribeAudioFile, refuseNoNotes } from './songs/re
 import { renderReview, makeHandoffs } from './songs/review.js';
 import { requestOpenInEditor } from './editor.js';
 import { el } from './dom.js';
+// Gap 2: backing tracks under song lessons.
+import { createBackingStore, BACKING_DB } from '../song/backing-store.js';
+import { alignedSong } from '../song/backing-align.js';
+import { createBackingController } from './songs/backing-ui.js';
+import { FEATURES } from '../core/features.js';
 import { renderPlayItOnCards, requestOpenSong, OPEN_REQUEST_STORE_ID } from './songs/open-request.js';
 import { sanitizeStatusLedger, markDraft, markChecked, statusFor, statusLabel, plainImportWarning } from './songs/song-status.js';
 import { layoutSong } from './editor/layout-song.js';
@@ -303,6 +308,19 @@ function mountSongsPanel(hostEl, api) {
   } catch (e) {
     library = createLibrary(memoryStore());
   }
+
+  // Gap 2: each song's backing recording, kept in its own database (src/song/backing-store.js).
+  let backingStoreImpl;
+  try {
+    backingStoreImpl = createBackingStore(indexedDbStore(indexedDB, BACKING_DB));
+  } catch (e) {
+    backingStoreImpl = createBackingStore(memoryStore());
+  }
+  let pendingBacking = null;
+  const backing = createBackingController({
+    api, say: (text, kind) => say(text, kind), backings: backingStoreImpl, prefs: api.store('songs-backing'),
+    onChange: () => { if (practice && !practice.recording && !practice.countingIn && practiceSection && !practiceSection.hidden) renderPractice(); },
+  });
 
   const store = api.store('songs');
   // { [songId]: true } for every song whose lesson has been played through
@@ -1031,6 +1049,7 @@ function mountSongsPanel(hostEl, api) {
     // The editor opens built-in songs from starterSongs only, so a groove has no Edit.
     if (!starterGrooves.includes(song)) songHeaderSection.appendChild(headerEditButton(song, libraryId));
     songHeaderSection.appendChild(headerPlayAlongButton(libraryId));
+    if (FEATURES.backingTracks) songHeaderSection.appendChild(headerBackingButton(song));
     songHeaderSection.appendChild(headerExportButton(song, libraryId));
     songHeaderSection.appendChild(headerShareButton(song));
     songHeaderSection.appendChild(headerSaveCopyButton(song));
@@ -1098,6 +1117,24 @@ function mountSongsPanel(hostEl, api) {
   function startPractice(song, partId, instrumentOverride, opts = {}) {
     stopRecording();
     if (refuseIfTooLong(song)) return;
+    // ---- Gap 2: backing track (src/ui/songs/backing-ui.js) ----
+    // A song with a backing decodes it and lines the chart up with it first, then starts again
+    // here with it in opts.backing (null = none, { failed } = could not be used, and why).
+    pendingBacking = null;
+    if (opts.backing === undefined && practice && practice.backing && practice.baseSong && practice.baseSong.id === song.id) opts = { ...opts, backing: practice.backing };
+    if (opts.backing === undefined && FEATURES.backingTracks && backing.has(song.id)) {
+      const token = {};
+      pendingBacking = token;
+      practiceSection.hidden = false;
+      practiceSection.innerHTML = '';
+      practiceSection.appendChild(el('p', { role: 'status', class: 'panel-songs-backing-wait', text: t('songs.backing.preparing') }));
+      backing.prepare(song)
+        .then((b) => { if (pendingBacking === token) startPractice(song, partId, instrumentOverride, { ...opts, backing: b }); })
+        .catch(() => { if (pendingBacking === token) startPractice(song, partId, instrumentOverride, { ...opts, backing: { failed: t('songs.backing.cannotOpen') } }); });
+      return;
+    }
+    if (practice && practice.backing && opts.backing !== practice.backing) practice.backing.player.destroy();
+    // ---- end Gap 2 ----
     practiceSection.hidden = false; // a hand-off skips openSong(), which is what un-hides it for a row click
     // A song lesson has three modes on one control (never saved -- every
     // new open starts in Learn): 'learn' (today's behaviour, assistance
@@ -1138,6 +1175,12 @@ function mountSongsPanel(hostEl, api) {
     // unchanged either way, only which song they were built from differs.
     const arrangedSong = songForArrangement(song, partId, arrangement);
     if (arrangedSong !== song) plan = buildLessonPlan(arrangedSong, partId, instrument, { level });
+    // Gap 2: with a backing, the lesson's tempo follows the recording (src/song/backing-align.js),
+    // so every step is played, counted in and judged on the recording's own beats. The saved-place
+    // key below still uses the chart's tempo, so adding a track keeps a learner's place.
+    const usableBacking = opts.backing && opts.backing.alignment ? opts.backing : null;
+    const playSong = usableBacking ? alignedSong(arrangedSong, usableBacking.alignment) : arrangedSong;
+    if (usableBacking) plan = buildLessonPlan(playSong, partId, instrument, { level });
     // Hands (H3): only a keyboard part whose notes actually name both hands
     // (handsAvailable, src/song/hand-filter.js) offers a choice at all --
     // every other instrument/song keeps `hands` null, which handSplit()
@@ -1188,7 +1231,7 @@ function mountSongsPanel(hostEl, api) {
     // saveLesson() below) -- resuming it would be a false "Picking up where
     // you left off." on a lesson nothing was ever attempted on.
     const resumeEntry = foundEntry && (foundEntry.stepIndex > 0 || foundEntry.tail.length > 0) ? foundEntry : null;
-    if (resumeEntry && resumeEntry.level !== level) plan = buildLessonPlan(arrangedSong, partId, instrument, { level: resumeEntry.level });
+    if (resumeEntry && resumeEntry.level !== level) plan = buildLessonPlan(playSong, partId, instrument, { level: resumeEntry.level });
     // loopTransport/loopTransportStepIndex: the tempo-ladder rung's own
     // src/audio/stretch/loop.js transport (Riff Repeater pattern) -- created
     // fresh the first time renderPractice() sees a given tempo-ladder step
@@ -1210,7 +1253,7 @@ function mountSongsPanel(hostEl, api) {
     // on -- built once per practice session, not per step, so a phrase
     // crossing a tempoMap change plays, counts in and is judged against the
     // same tempo curve throughout.
-    practice = { song: arrangedSong, baseSong: song, partId, instrument, instrumentId, plan, arrangement, results: resumeEntry ? resumeEntry.tail.slice() : [], stepIndex: resumeEntry ? resumeEntry.stepIndex : 0, repair: null, interlude: null, transferNote: null, recording: false, countingIn: false, countInTimer: null, playedEvents: [], recordStartSec: 0, stop: null, loopTransport: null, loopTransportStepIndex: null, clock: createSongClock(arrangedSong), mode, assistance, hands, lastCheckVerdict: null, lessonKey: lessonKeyValue, resumeRate: resumeEntry ? resumeEntry.rate : null, returnTo: opts.returnTo || null, speedSlot: speedKey(song.id, partId), speed: speedFor(speedLedger(), speedKey(song.id, partId)), speedRecord: null };
+    practice = { song: playSong, backing: usableBacking, backingNote: opts.backing && opts.backing.failed ? opts.backing.failed : null, baseSong: song, partId, instrument, instrumentId, plan, arrangement, results: resumeEntry ? resumeEntry.tail.slice() : [], stepIndex: resumeEntry ? resumeEntry.stepIndex : 0, repair: null, interlude: null, transferNote: null, recording: false, countingIn: false, countInTimer: null, playedEvents: [], recordStartSec: 0, stop: null, loopTransport: null, loopTransportStepIndex: null, clock: createSongClock(playSong), mode, assistance, hands, lastCheckVerdict: null, lessonKey: lessonKeyValue, resumeRate: resumeEntry ? resumeEntry.rate : null, returnTo: opts.returnTo || null, speedSlot: speedKey(song.id, partId), speed: speedFor(speedLedger(), speedKey(song.id, partId)), speedRecord: null };
     currentPractice = practice;
     if (resumeEntry) say(t('songs.say.resume'), 'ok');
     saveLesson();
@@ -1475,7 +1518,11 @@ function mountSongsPanel(hostEl, api) {
     // it -- never for an untimed (bpm 0, "pitches") step, which has no
     // tempo to name in the first place. Skipped only when nothing (no
     // notes) is judged in the step at all.
-    if (step.bpm > 0 && practice.clock && step.notes.length) {
+    // Gap 2: with a backing the tempo follows the recording beat by beat, so it is named once
+    // instead of listing every small change the band makes.
+    if (step.bpm > 0 && step.notes.length && backingOn(step)) {
+      practiceSection.appendChild(el('p', { class: 'panel-songs-tempo', text: t('songs.backing.tempo', { bpm: Math.round(effectiveBpm(step)) }) }));
+    } else if (step.bpm > 0 && practice.clock && step.notes.length) {
       const stepEndTick = Math.max(...step.notes.map((n) => n.start + n.dur));
       const changes = practice.clock.changesBetween(step.originTick, stepEndTick);
       if (changes.length) {
@@ -1666,6 +1713,163 @@ function mountSongsPanel(hostEl, api) {
     }
   }
 
+  // ---- Gap 2: backing track helpers ----
+  // A refusal the backing controller has already put into the learner's language (t()).
+  function sayRefusal(text) { say(text, 'no'); }
+  function backingOn(step) {
+    return !!(practice && practice.backing && !practice.backing.off && step && step.bpm > 0 && step.kind !== 'drum-order' && step.kind !== 'pitches');
+  }
+  // A drum kit's mic stops counting once an e-kit is connected (kitMicOff); a MIDI instrument never uses it.
+  function backingUsesMic() {
+    if (practice.instrument.kit) return !(kitMicOff() || api.midiConnected());
+    return practice.instrument.input !== 'midi';
+  }
+  function practiceLatencyMs() {
+    const ms = practice && practice.backing ? backing.latencyMs() : null;
+    return ms != null ? ms : songLatencyMs(api.db());
+  }
+  function stepEndTick(step) {
+    const last = step.notes.reduce((m, n) => Math.max(m, n.start + n.dur), step.originTick);
+    if (!Array.isArray(step.bars)) return last;
+    const bounds = barsOf(practice.song);
+    return Math.max(last, bounds[Math.min(step.bars[1] + 1, bounds.length - 1)]);
+  }
+  function playBackingFor(step, at) {
+    backing.playStep(practice.backing, { song: practice.song, originTick: step.originTick, endTick: stepEndTick(step), scale: effectiveBpm(step) / practice.clock.bpmAt(step.originTick), at });
+  }
+  function restartWithBacking() {
+    startPractice(practice.baseSong, practice.partId, practice.instrument, { mode: practice.mode, backing: practice.backing });
+  }
+  function hearBar1() {
+    const b = practice.backing;
+    if (!api.audio()) return;
+    const bounds = barsOf(practice.song);
+    const n = practice.song.metre.num;
+    const spb = (60 / practice.clock.bpmAt(0)) * (4 / practice.song.metre.den);
+    const at0 = api.now() + 0.15;
+    for (let i = 0; i < n * 2; i++) api.click(at0 + i * spb, i % n === 0);
+    backing.playStep(b, { song: practice.song, originTick: 0, endTick: bounds[Math.min(1, bounds.length - 1)], scale: 1, at: at0 + n * spb });
+  }
+  function parseClock(text) {
+    const m = /^\s*(?:(\d+):)?(\d+(?:\.\d+)?)\s*$/.exec(String(text || ''));
+    return m ? (m[1] ? Number(m[1]) * 60 : 0) + Number(m[2]) : NaN;
+  }
+  function checkbox(label, checked, onchange) {
+    const box = el('input', { type: 'checkbox' });
+    box.checked = !!checked;
+    box.addEventListener('change', () => onchange(box.checked));
+    return el('label', { class: 'panel-songs-backing-opt' }, [box, el('span', { text: ' ' + label })]);
+  }
+  function renderBackingBar() {
+    const b = practice.backing;
+    if (!b && !practice.backingNote) return;
+    const box = el('div', { class: 'panel-songs-backing', role: 'group', 'aria-label': t('songs.backing.group') });
+    practiceSection.appendChild(box);
+    if (!b) { box.appendChild(el('p', { text: practice.backingNote })); return; }
+    box.appendChild(el('p', { text: t('songs.backing.playing', { name: b.record.name }) }));
+    backing.summary(b).forEach((line) => box.appendChild(el('p', { class: 'small', text: line })));
+    const level = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(b.player.level()) });
+    level.addEventListener('input', () => backing.setLevel(b, Number(level.value)));
+    level.addEventListener('change', () => renderPractice());
+    box.appendChild(el('label', { class: 'panel-songs-backing-level' }, [el('span', { text: t('songs.backing.level') + ' ' }), level]));
+    box.appendChild(checkbox(t('songs.backing.guide'), b.guide, (v) => { b.guide = v; }));
+    box.appendChild(checkbox(t('songs.backing.click'), b.click, (v) => { b.click = v; }));
+    box.appendChild(checkbox(t('songs.backing.off'), b.off, (v) => { b.off = v; renderPractice(); }));
+    if (practice.stepIndex === 0 || b.alignment.lowBars.length) {
+      const row = el('div', { class: 'panel-songs-backing-nudge', role: 'group', 'aria-label': t('songs.backing.bar1') });
+      row.appendChild(el('span', { text: t('songs.backing.bar1') + ' ' }));
+      [-0.1, -0.01, 0.01, 0.1].forEach((d) => { const shown = (d > 0 ? '+' : '\u2212') + Math.abs(d) + ' s'; row.appendChild(el('button', {
+        type: 'button', text: shown,
+        // The spoken name starts with the visible text (WCAG label-in-name), then says what it does.
+        'aria-label': shown + ', ' + t(d > 0 ? 'songs.backing.later' : 'songs.backing.earlier', { sec: Math.abs(d) }),
+        onclick: () => backing.setAnchor(practice.baseSong, b, 0, b.alignment.offsetSec + d).then((r) => { if (!r.ok) sayRefusal(r.reason); restartWithBacking(); }),
+      })); });
+      row.appendChild(el('button', { type: 'button', text: t('songs.backing.hearBar1'), onclick: hearBar1 }));
+      box.appendChild(row);
+    }
+    if (b.alignment.lowBars.length) {
+      const barIn = el('input', { type: 'number', min: '1', max: String(b.alignment.barStartSec.length - 1), inputmode: 'numeric', size: '4' });
+      const timeIn = el('input', { type: 'text', inputmode: 'decimal', size: '7', placeholder: '1:02.50' });
+      const pin = () => {
+        const bar = Number(barIn.value) - 1, sec = parseClock(timeIn.value);
+        if (!Number.isInteger(bar) || bar < 0 || !Number.isFinite(sec)) { say(t('songs.backing.pinBad'), 'no'); return; }
+        backing.setAnchor(practice.baseSong, b, bar, sec).then((r) => { if (!r.ok) sayRefusal(r.reason); restartWithBacking(); });
+      };
+      box.appendChild(el('div', { class: 'panel-songs-backing-pin' }, [
+        el('label', {}, [el('span', { text: t('songs.backing.pinBar') + ' ' }), barIn]),
+        el('label', {}, [el('span', { text: ' ' + t('songs.backing.pinAt') + ' ' }), timeIn]),
+        el('button', { type: 'button', text: t('songs.backing.pin'), onclick: pin }),
+      ]));
+    }
+    if (b.off) return;
+    const gate = backing.gateState(b, backingUsesMic());
+    if (gate === 'calibrate') {
+      box.appendChild(el('p', { class: 'panel-songs-backing-gate', text: t('songs.backing.needCal') }));
+      const area = el('div');
+      box.appendChild(el('button', { type: 'button', text: t('songs.backing.setTiming'), onclick: (e) => { e.target.disabled = true; backing.calibrate(area, () => renderPractice()); } }));
+      box.appendChild(area);
+    } else if (gate === 'bleed') {
+      box.appendChild(el('p', { class: 'panel-songs-backing-gate', text: b.bleed && !b.bleed.ok ? b.bleed.message : t('songs.backing.needMic') }));
+      box.appendChild(el('button', { type: 'button', text: t('songs.backing.checkMic'), onclick: (e) => {
+        e.target.disabled = true;
+        e.target.textContent = t('songs.backing.checking');
+        backing.checkBleed(b).then(() => renderPractice());
+      } }));
+    }
+  }
+  function headerBackingButton(song) {
+    let box = null;
+    const label = () => (backing.has(song.id) ? t('songs.backing.header.change') : t('songs.backing.header.add'));
+    const btn = el('button', {
+      type: 'button', class: 'panel-songs-action-backing', text: label(),
+      onclick: () => {
+        if (box) { box.remove(); box = null; return; }
+        box = backingControls(song, () => { btn.textContent = label(); });
+        songHeaderSection.appendChild(box);
+      },
+    });
+    return btn;
+  }
+  function backingControls(song, relabel) {
+    const box = el('div', { class: 'panel-songs-backing-add', role: 'group', 'aria-label': t('songs.backing.group') });
+    box.appendChild(el('p', { class: 'small', text: t('songs.backing.help') }));
+    const status = el('p', { role: 'status' });
+    const input = el('input', { type: 'file', accept: 'audio/*,.mp3,.wav,.m4a,.ogg,.flac' });
+    const removeSlot = el('div');
+    const restartSame = (b) => {
+      if (!(practice && practice.baseSong && practice.baseSong.id === song.id)) return;
+      if (practice.backing) { practice.backing.player.destroy(); practice.backing = null; }
+      startPractice(practice.baseSong, practice.partId, practice.instrument, b === undefined ? { mode: practice.mode } : { mode: practice.mode, backing: b });
+    };
+    const renderRemove = () => {
+      removeSlot.innerHTML = '';
+      if (!backing.has(song.id)) return;
+      removeSlot.appendChild(el('button', {
+        type: 'button', text: t('songs.backing.remove'),
+        onclick: async () => { await backing.remove(song.id); status.textContent = t('songs.backing.removed'); relabel(); renderRemove(); restartSame(null); },
+      }));
+    };
+    input.addEventListener('change', async () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      status.textContent = t('songs.backing.reading');
+      let res;
+      try { res = await backing.addFile(song, file); } catch (e) { res = { ok: false, reason: t('songs.backing.cannotOpen') }; }
+      input.value = '';
+      if (!res.ok) { status.textContent = res.reason; return; }
+      status.textContent = t('songs.backing.added', { name: file.name });
+      relabel();
+      renderRemove();
+      restartSame(undefined);
+    });
+    box.appendChild(el('label', {}, [el('span', { text: t('songs.backing.pick') + ' ' }), input]));
+    box.appendChild(status);
+    box.appendChild(removeSlot);
+    renderRemove();
+    return box;
+  }
+  // ---- end Gap 2 helpers ----
+
   function renderPractice() {
     countEl = null;
     practiceSection.innerHTML = '';
@@ -1673,6 +1877,7 @@ function mountSongsPanel(hostEl, api) {
     practiceSection.appendChild(practiceHeadingEl);
     const arrangementLine = arrangementText(practice.arrangement);
     if (arrangementLine) practiceSection.appendChild(el('p', { class: 'panel-songs-arrangement', text: arrangementLine }));
+    renderBackingBar();
     const { plan, stepIndex } = practice;
     if (!plan.steps.length && plan.fit && plan.fit.unplayable.length) {
       // Every note skipped on this instrument: nothing to play, so say so -- never the "played it" end screen or a passed mark. (A part with no notes at all still finishes at once, as before.)
@@ -1871,6 +2076,8 @@ function mountSongsPanel(hostEl, api) {
     const notes = step.notes;
     if (!notes.length) return;
     const at0 = startAt != null ? startAt : api.now() + 0.15;
+    // Gap 2: the recording plays the phrase; the app's own sound joins only if "Play the part too" is on.
+    if (backingOn(step)) { playBackingFor(step, at0); if (!practice.backing.guide) return; }
     const spacing = 0.55;
     // Schedule by real tick offsets when the step has a tempo -- on the same
     // phrase-local clock the try is judged on (phraseSec from step.originTick,
@@ -2065,6 +2272,13 @@ function mountSongsPanel(hostEl, api) {
   // input until then, so a note played during the clicks is not heard at
   // all -- never counted as an early hit or a stray extra.
   function startRecording(step) {
+    // Gap 2: with a backing, timing must be set for this output device and (for a microphone)
+    // the mic must not hear the track; otherwise the try does not start.
+    if (backingOn(step)) {
+      const gate = backing.gateState(practice.backing, backingUsesMic());
+      if (gate === 'calibrate') { say(t('songs.backing.needCal'), 'no'); renderPractice(); return; }
+      if (gate !== 'ok') { say(t('songs.backing.needMic'), 'no'); renderPractice(); return; }
+    }
     const onsetsOnly = !!step && step.kind === 'rhythm';
     practice.recording = true;
     practice.countingIn = true;
@@ -2093,6 +2307,7 @@ function mountSongsPanel(hostEl, api) {
     // The phrase origin (atSec 0 for judging) is one beat AFTER the last
     // click -- the downbeat the count-in was leading up to.
     practice.recordStartSec = at0 + times[times.length - 1] + spb;
+    if (backingOn(step)) playBackingFor(step, practice.recordStartSec);
     // The beat guide (src/ui/songs/beat-guide.js). Clicks carry on through the
     // try only where nothing can hear them as notes: a mic or a kit's listener
     // would. Check (the no-help contract below) gets only the count-in.
@@ -2112,10 +2327,10 @@ function mountSongsPanel(hostEl, api) {
         rhythmOnly: onsetsOnly,
       }),
       now: api.now,
-      latencyMs: songLatencyMs(api.db()),
+      latencyMs: practiceLatencyMs(),
       click: api.click,
       // A kit clicks through only once a real MIDI hit has stopped the mic counting (clicksThrough, as the trainer's barClickCount does).
-      clicksOn: help && timed && (kit ? () => clicksThrough({ level: 1, levels: 1, micCounts: !kitMicOff() }) : practice.instrument.input === 'midi'),
+      clicksOn: help && timed && !(backingOn(step) && !practice.backing.click) && (kit ? () => clicksThrough({ level: 1, levels: 1, micCounts: !kitMicOff() }) : practice.instrument.input === 'midi'),
     });
     // Hands (H3): the OTHER hand's notes are played back as accompaniment
     // during a chosen-hand try -- same per-note schedule as playPhrase()
@@ -2148,6 +2363,7 @@ function mountSongsPanel(hostEl, api) {
   }
 
   function stopRecording() {
+    if (practice && practice.backing) practice.backing.player.stop();
     if (practice && practice.countInTimer) { clearTimeout(practice.countInTimer); practice.countInTimer = null; }
     if (practice && practice.stop) { practice.stop(); practice.stop = null; }
     if (practice && practice.beatGuide) { practice.beatGuide.stop(); practice.beatGuide = null; }
@@ -2165,7 +2381,7 @@ function mountSongsPanel(hostEl, api) {
     stopRecording();
     practice.lastTry = { step, events: practice.playedEvents.map((e) => ({ midi: e.midi, piece: e.piece, atSec: e.atSec, durSec: e.durSec })) };
     const timed = isTimedStep(step);
-    const result = judgeAttempt(handSplit(step).step.notes, latencyAdjusted(practice.playedEvents, songLatencyMs(api.db())), {
+    const result = judgeAttempt(handSplit(step).step.notes, latencyAdjusted(practice.playedEvents, practiceLatencyMs()), {
       bpm: effectiveBpm(step) || practice.song.bpm,
       ticksPerQuarter: practice.song.ticksPerQuarter,
       policy: practice.instrument.octavePolicy,

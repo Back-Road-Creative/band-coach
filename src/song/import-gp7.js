@@ -42,6 +42,7 @@
 //     the track's tuning, or a <Property name="Midi"><Number/></Property>
 //     when the file already carries an absolute pitch.
 
+import { pieceForMidi } from '../instruments/drum-kit.js';
 import { songIdentity } from './ident.js';
 import { parseXml, elements, element, childText, attr } from './xml-lite.js';
 import { readZipEntries, readZipEntryData } from './unzip-lite.js';
@@ -100,7 +101,17 @@ function readTrack(trackNode, index) {
   const properties = staff ? element(staff, 'Properties') : undefined;
   const tuningProp = propertyNamed(properties, 'Tuning');
   const tuning = tuningProp ? ints(childText(tuningProp, 'Pitches')) : undefined;
-  return { id: attr(trackNode, 'id', String(index)), name, program, tuning };
+  // A drum track (Guitar Pro 7/8): its notes name an articulation of the kit, and the sound that
+  // articulation plays is its OutputMidiNumber (a rim shot is input 91, output 38).
+  const set = element(trackNode, 'InstrumentSet');
+  const drums = !!set && childText(set, 'Type') === 'drumKit';
+  const outputs = [];
+  if (drums) {
+    for (const el of elements(element(set, 'Elements'), 'Element')) {
+      for (const art of elements(element(el, 'Articulations'), 'Articulation')) outputs.push(num(childText(art, 'OutputMidiNumber'), undefined));
+    }
+  }
+  return { id: attr(trackNode, 'id', String(index)), name, program, tuning, drums, outputs };
 }
 
 function rhythmTicks(rhythmNode, warnings) {
@@ -255,7 +266,8 @@ export function importGp7(bytes, options = {}) {
         for (const noteId of noteIds) {
           const noteNode = notesById.get(noteId);
           if (!noteNode) continue;
-          const midi = notePitch(noteNode, trackInfo.tuning, warnings);
+          const artIndex = trackInfo.drums ? num(childText(noteNode, 'InstrumentArticulation'), undefined) : undefined;
+          const midi = artIndex !== undefined && trackInfo.outputs[artIndex] !== undefined ? trackInfo.outputs[artIndex] : notePitch(noteNode, trackInfo.tuning, warnings);
           if (midi === undefined) continue;
           const noteObj = { start: cursor, dur: durTicks, midi };
           const tieNode = element(noteNode, 'Tie');
@@ -274,6 +286,13 @@ export function importGp7(bytes, options = {}) {
     notes.sort((a, b) => a.start - b.start);
     const part = { id: trackInfo.id, name: trackInfo.name, notes };
     if (trackInfo.program !== undefined) part.instrumentHint = `General MIDI program ${trackInfo.program}`;
+    if (trackInfo.drums) {
+      let unmapped = 0;
+      part.notes = notes.map((n) => { const piece = pieceForMidi(n.midi); if (piece === null) unmapped++; return { ...n, piece }; });
+      part.name = trackInfo.name + ' (percussion)';
+      part.role = 'percussion';
+      part.unmapped = unmapped;
+    }
     return part;
   });
 

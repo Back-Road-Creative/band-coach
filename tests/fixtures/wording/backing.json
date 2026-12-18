@@ -1,0 +1,5 @@
+{
+  "_about": "Reviewed wording for every button and label the backing-track feature shows (Gap 2). tests/characterization/songs-backing-ui.test.mjs fails if the screen shows a label that is not here, so a new or changed label is reviewed by being added to this list in the same change.",
+  "header": ["Add backing track", "Backing track", "Recording", "Remove backing track"],
+  "practice": ["Track volume", "Play the part too", "Click", "Play without the track", "Move bar 1:", "−0.1 s", "−0.01 s", "+0.01 s", "+0.1 s", "Hear bar 1 with clicks", "Set timing", "Check the microphone", "Bar", "starts at", "Pin it"]
+}

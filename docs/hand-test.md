@@ -55,6 +55,19 @@ fail, even if every other pad is right. If the line says "learned", a saved pad 
 General MIDI layout for that pad: write the saved list in the "before" row and say so in the
 Heard cell. That is not itself a fail, but a wrong name under a learned pad is.
 
+## 2b. Backing tracks and strum-along (every release)
+
+These four rows go into the release record under exactly these names; the release is refused
+until each has a result (`docs/required-real-use-rows.json`, `build/check-acceptance-record.mjs`).
+Use a real band recording of a song you have a chart for.
+
+| Row | What to do | Pass when | Result |
+|---|---|---|---|
+| W8 backing track in real Chrome | Real Chrome on Windows. Add the recording to the song, Set timing, play a lesson step. | The recording starts on the count-in's downbeat and stays with the clicks to the end of the phrase, at full speed and on the slow step. | |
+| K3 real kit along a backing track | Your e-kit over MIDI, the same song's drum chart, on headphones. Play three steps along with the track. | Hits you play in time are marked in time; a deliberately late bar is marked late. | |
+| G2 real guitar strum-along | Real guitar into the mic, on headphones, a chord-chart song. Then once on speakers. | On headphones, chords played on the beat pass. On speakers, Check the microphone refuses. | |
+| Hand check: backing track and strum-along | Listen to the slowed step and the muted part. | The slow step sounds clean (no warble that hides the beat) and the level never jumps. | |
+
 ## 3. What to send back
 
 1. The filled tables above, verbatim (paste them as they are; do not summarise).

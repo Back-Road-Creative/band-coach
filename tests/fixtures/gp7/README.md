@@ -25,3 +25,13 @@ Files:
   that carry both a String/Fret pair AND an explicit `<Property name="Midi">`
   value side by side, which this importer's own hand-authored fixture never
   exercised.
+
+## drum-tabs.gp
+
+- Source: https://github.com/CoderLine/alphaTab/blob/febdb6633cd9be1817e16406f4ea3de50ea02c8a/packages/alphatab/test-data/guitarpro7/drum-tabs.gp
+- Project: alphaTab (CoderLine/alphaTab), commit `febdb6633cd9be1817e16406f4ea3de50ea02c8a`, MPL-2.0
+- SHA-256: `b5be6f4651e0f018cef0a48d834f5602ffc0b5c2bafc38c6f2a5993c11f1c1d7`
+- Covers: a drum track (`<InstrumentSet><Type>drumKit</Type>`) whose notes name an
+  `InstrumentArticulation`; the sound played is that articulation's `OutputMidiNumber`, which
+  can differ from the note's own `Midi` property (a rim shot is input 91, output 38). Read as a
+  percussion part (`tests/unit/import-gp-drums.test.mjs`).

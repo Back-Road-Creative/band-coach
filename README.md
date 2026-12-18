@@ -859,6 +859,54 @@ mic permission is only asked for on that press; the pure chunk-accumulation logi
 five-minute-capped `Float32Array` out of whatever small buffers the mic hands back) lives in
 `src/audio/take-recorder.js`.
 
+## Backing tracks
+
+A song can carry a recording of itself: the full mix, or a copy with your part taken out (Moises
+and similar tools make one). Open the song, press **Add backing track** in its row of actions, and
+pick the file. Every check runs before anything is kept: an MP3, WAV, M4A, OGG or FLAC file, up to
+60 MB and 12 minutes, that decodes, whose beat can be found and that is long enough for the chart.
+The recording stays in this browser on this device (its own IndexedDB database,
+`bandcoach-backings`, which **Erase all my data** removes too); it is never inside the song, so
+the song, backups and older copies of the app are unchanged by it. Backups do not include the
+recording.
+
+The chart follows the recording, not a flat offset (`src/song/backing-align.js`): the recording's
+beat track (`src/audio/analysis/analyse.js`) is matched beat for beat to the chart, the chart's
+tempo becomes the recording's, and every step is played, counted in and judged on it. A band that
+speeds up or slows down stays in time to the last bar. A beat tracker that locked to double or half
+time is read at the right rate. The lesson screen says where bar 1 starts, names any bars where the
+beat was hard to follow, and has **Move bar 1** buttons (±0.01 s, ±0.1 s), **Hear bar 1 with
+clicks**, and a way to pin any bar to a time.
+
+On each timed step the lesson plays that step's stretch of the recording under your part, slower at
+the same pitch on a slow step (the app's own WSOLA stretcher, phrase by phrase). The recording
+starts at a low level, fades in and goes through a limiter, so it never starts at a sudden full
+volume. **Track volume**, **Play the part too** (the app's own sound on top, off by default),
+**Click** and **Play without the track** sit on the lesson screen. Untimed steps (play the drums in
+order, find the notes) never play it.
+
+Two checks run before a try with a backing starts, and the try does not start until both pass:
+
+- **Timing for this output.** Speakers and Bluetooth headphones have different delays, so
+  **Set timing** (tap along with eight clicks) is asked for once per output device, and again
+  when the device changes. Judging with a backing uses that device's figure.
+- **The microphone does not hear the track.** For a microphone instrument (and an acoustic kit),
+  **Check the microphone** listens to the room, then to the track playing at your volume. If the
+  mic hears the track above what it would judge, the track would be scored as your playing, so the
+  try is refused until you use headphones or turn it down. A MIDI keyboard or an e-kit over MIDI
+  skips this check.
+
+Drum charts come from a MIDI file (channel 10) or a Guitar Pro file: a GP5 drum track (track flag)
+or a GP7/8 drumKit track imports as a drum part, each note played as its articulation's General
+MIDI sound (`src/song/import-gp5.js`, `src/song/import-gp7.js`).
+
+What has been tested: the alignment against synthetic recordings run through the real beat tracker
+(steady, and speeding up and slowing down; every bar within 20 ms), and the whole flow in headless
+Chromium with a synthetic recording (`tests/characterization/songs-backing.test.mjs`,
+`songs-backing-ui.test.mjs`). Not yet tested: a real band recording, a real kit or guitar played
+along, and Bluetooth headphones. Those are the W8, K3 and G2 rows a release now has to record
+(`docs/required-real-use-rows.json`, see "Releasing").
+
 ## Notation engine
 
 `src/notation/` is a pure layout engine for standard notation and tab: given
@@ -1977,6 +2025,11 @@ one section per candidate, signed by whoever ran it. Its D2/E9 ledger lists, per
 accessibility dimension, which tests cover it in headless Chromium and which still need a person
 on a real device. A PR merge is an engineering hand-off; an unsigned record is a draft, not a
 release.
+
+Every candidate also carries the rows listed in `docs/required-real-use-rows.json` (backing track
+in real Chrome, a real kit along a backing track, real guitar strum-along, and the hand check), each
+with a result from a real run (`docs/hand-test.md` section 2b). `build/check-acceptance-record.mjs`
+refuses the release when one is missing, open, or marked device-only.
 
 ## Browser and device support — what has actually been tested
 

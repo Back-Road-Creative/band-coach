@@ -60,3 +60,12 @@ None of the four fixtures exercises bends, grace notes, slides, harmonics,
 trills, chord diagrams or mix-table changes, so those code paths in
 `import-gp5.js` are implemented from the PyGuitarPro reference reader's
 byte layout but are unverified against a real file in this repo.
+
+## percussion-all.gp5
+
+- Source: https://github.com/CoderLine/alphaTab/blob/febdb6633cd9be1817e16406f4ea3de50ea02c8a/packages/alphatab/test-data/guitarpro5/percussion-all.gp5
+- Project: alphaTab (CoderLine/alphaTab)
+- Commit: `febdb6633cd9be1817e16406f4ea3de50ea02c8a`
+- License: MPL-2.0 (see https://github.com/CoderLine/alphaTab/blob/febdb6633cd9be1817e16406f4ea3de50ea02c8a/LICENSE)
+- SHA-256: `4ce32e459575e250fb02271f13f05b1c585ac9ca4a4c638320dfee883921e87a`
+- Covers: a drum track (track flag bit 0 set), one note per General MIDI percussion number, read as a percussion part (`tests/unit/import-gp-drums.test.mjs`).
