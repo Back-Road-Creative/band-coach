@@ -259,6 +259,13 @@
   /* P4-9: the plain-words fingering line shown instead of a tab for a bowed,
      keyboard or harmonica step. */
   .panel-songs-fingering { color: var(--muted); }
+  /* Strum-along (src/ui/songs/strum-view.js): the strums wrap on a phone, the one sounding now is marked. */
+  .panel-songs-strum-row { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; padding: 0; margin: 0; }
+  .panel-songs-strum-cell { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--muted); border-radius: 6px; font-weight: 600; }
+  .panel-songs-strum-cell.is-now { outline: 3px solid currentColor; }
+  .panel-songs-strum-shapes { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; font-family: ui-monospace, monospace; }
+  .panel-songs-strum-note, .panel-songs-strum-next { color: var(--muted); }
+  #songsChordChart { display: block; width: 100%; max-width: 30em; }
   .panel-songs-practice button { align-self: flex-start; }
   .panel-songs-transport { display: flex; flex-wrap: wrap; gap: 5px; }
   /* F14: on a phone the transport (Play it / Your turn / Next) is fixed to the bottom of the screen while a lesson is open (it only exists inside the lesson section); the section's bottom padding leaves room so nothing hides under it, and the inset keeps it clear of a home bar or notch. */

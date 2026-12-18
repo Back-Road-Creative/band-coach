@@ -108,7 +108,7 @@ export function buildChordLessonPlan(song, instrument, opts = {}) {
     const barsRange = [b, lastBar];
     const common = { phraseIndex: pi, bars: barsRange, originTick: from, strum: true };
     steps.push({ ...common, kind: 'chord-shapes', bpm: 0, tempoScale: 0, notes: shapeEvents(song, from, to), passRule: { hitRate: 1, maxMeanErrorMs: null, maxExtras: null } });
-    steps.push({ ...common, kind: 'chord-change', bpm: bpmAt(from, CHANGE_TEMPO_SCALE), tempoScale: CHANGE_TEMPO_SCALE, notes: changeEvents(song, from, to, boundaries), passRule: { hitRate: hitRateFor(level, 0.75), maxMeanErrorMs: 150, maxExtras: null } });
+    steps.push({ ...common, kind: 'chord-change', bpm: bpmAt(from, CHANGE_TEMPO_SCALE), tempoScale: CHANGE_TEMPO_SCALE, notes: changeEvents(song, from, to, boundaries), passRule: { hitRate: hitRateFor(level, 0.85), maxMeanErrorMs: 150, maxExtras: null } });
     const pattern = patternEvents(song, from, to);
     steps.push({ ...common, kind: 'phrase-slow', bpm: bpmAt(from, SLOW_TEMPO_SCALE), tempoScale: SLOW_TEMPO_SCALE, notes: pattern, passRule: { hitRate: hitRateFor(level, 0.8), maxMeanErrorMs: 150, maxExtras: null } });
     LADDER_FRACTIONS.forEach((f) => steps.push({ ...common, kind: 'tempo-ladder', bpm: bpmAt(from, f), tempoScale: f, notes: pattern, passRule: { hitRate: hitRateFor(level, 0.85), maxMeanErrorMs: 120, maxExtras: null } }));

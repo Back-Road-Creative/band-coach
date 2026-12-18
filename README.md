@@ -848,6 +848,42 @@ You do not have to remember to open Songs: in a later session, today's plan line
 first ("Today: review Hot Cross Buns, bars 3-4, then ..."), and a **Review** button beside the
 instrument options opens that song and part at the review, on the instrument it was queued for.
 
+## Strum-along
+
+Strum-along teaches a song by its chords, on a guitar-family instrument or a keyboard. Three ways in:
+Songs' "Add a song" section has a "Type a chord chart" box (`G C G D` for one chord a bar, or bar
+lines such as `| G | C D | % |`, where two chords split a bar evenly and `%` repeats the bar before;
+an optional `3/4` and `100 bpm` before the first chord set the metre and tempo), and "Strum along to
+this chart" saves it to your songs and opens its lesson straight away; two built-in chord charts,
+"Red River Valley (chords)" and "Oh! Susanna (chords)", are listed on the guitar family and the
+keyboard only (`src/song/starter/chord-charts.js`); and any other song that carries chord changes
+offers "Strum the chords" beside its parts. A chart that cannot be read is refused in plain words
+(which bar, which chord) and nothing is saved (`src/song/chord-chart.js`).
+
+The lesson (`src/song/chord-lesson.js`) runs per four bars: the chord shapes in order at any speed,
+then changing chords on the beat (one strum a bar, 75% speed), then the strum pattern at 55% (four
+downs a bar in 4/4, one strum per beat), then a tempo ladder to full speed; then the whole song. Each
+step shows every strum with its chord and a down arrow, the hand shape for each chord (low string to
+high on a guitar, root in the bass, with no muted string in the middle of the shape; the chord's
+notes on a keyboard), and, during a try, the chord coming next one beat before it comes
+(`src/ui/songs/strum-view.js`).
+
+A strum passes when the right chord rings AND a strum lands within 150 ms of the beat
+(`src/song/strum.js`). Strum direction is not judged, and the screen says so: a microphone hears a
+down-strum and an up-strum the same way. Extra strums between the written ones never fail a try. The
+chord is read from the microphone's spectrum with thresholds of its own (weakest chord tone above
+0.10, score above 0.60), measured on synthetic strummed chords: the held-chord trainer's numbers
+(0.17, 0.5) rejected genuine strums and accepted a chord with a wrong note added, so they were left
+for the trainer and strums got their own (`tests/unit/strum.test.mjs` keeps the table). A very
+bass-heavy strum can leave the third under the floor; that has not been checked on a real guitar.
+A keyboard played over MIDI or on the on-screen keys is judged from the keys pressed instead: the
+keys pressed in the last 1.2 seconds make the chord, and a press more than 80 ms after the last one
+counts as a new strum.
+
+Proof: `node --test tests/unit/chord-chart.test.mjs tests/unit/strum.test.mjs tests/unit/chord-lesson.test.mjs tests/unit/strum-view.test.mjs tests/unit/starter-chord-charts.test.mjs tests/characterization/songs-strum-along.test.mjs`.
+The browser test delivers synthetic chord sound through the debug hook; no real guitar, real
+microphone or real keyboard has been tried with strum-along yet.
+
 ## Play along with a recording
 
 The "Play Along" panel (`src/ui/playalong.js`) opens an audio file of a song, works out its

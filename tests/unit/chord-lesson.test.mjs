@@ -72,6 +72,8 @@ test('pass rules: shapes needs every chord; timed steps judge timing; stray stru
     assert.ok(s.passRule.maxMeanErrorMs > 0);
   }
   const allRight = { hitRate: 1, meanErrorMs: 40, judgedCount: 4, extras: { count: 5, list: [] } };
+  // a change step has few chords, so one wrong chord in four is a fail
+  assert.equal(passesRule({ hitRate: 0.75, meanErrorMs: 40, judgedCount: 4, extras: { count: 0, list: [] } }, plan.steps[1].passRule), false);
   assert.equal(passesRule(allRight, plan.steps[1].passRule), true);
 });
 

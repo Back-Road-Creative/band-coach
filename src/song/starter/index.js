@@ -21,6 +21,9 @@
 import { parse } from './notation.js';
 import { starterGrooves } from './grooves.js';
 import { starterFolkTunes } from './folk.js';
+// Strum-along (chord-lesson.js): built-in chord charts, offered only where a chord can be strummed.
+import { starterChordCharts } from './chord-charts.js';
+import { canStrum } from '../chord-lesson.js';
 import { PUBLIC_DOMAIN, traditional, composed } from './wording.js';
 import { transpose } from '../model.js';
 import { feasibility } from '../feasibility.js';
@@ -218,7 +221,7 @@ export function build(def) {
 }
 
 export const starterSongs = starterSongDefs.map(build);
-export { starterGrooves, starterFolkTunes };
+export { starterGrooves, starterFolkTunes, starterChordCharts };
 
 // True when any note in any part of `song` carries an explicit left-hand
 // tag -- i.e. the song was built from a def with an `lh` string above. The
@@ -251,7 +254,7 @@ const families = [...starterSongs, ...starterFolkTunes].map((home) => {
   const find = (slug) => versions.find((v) => v.id.endsWith('-in-' + slug));
   return { home, bFlat: find('b-flat'), eFlat: find('e-flat'), versions };
 });
-const allStarters = [...starterSongs, ...starterFolkTunes, ...families.flatMap((f) => f.versions), ...starterGrooves];
+const allStarters = [...starterSongs, ...starterFolkTunes, ...families.flatMap((f) => f.versions), ...starterGrooves, ...starterChordCharts];
 
 export const starterIds = new Set(allStarters.map((s) => s.id)); // reserved: library.add() never stores a copy under one
 
@@ -262,7 +265,8 @@ export function starterById(id) {
   return allStarters.find((s) => s.id === id);
 }
 
-// The starters for the Songs list on one instrument: `fits` are songs it can
+// The starters for the Songs list on one instrument (strum-along chord charts
+// in `chords`, below): `fits` are songs it can
 // play (as written, else transposed), `others` are home-key songs with notes
 // it cannot play. Per tune, a band instrument (brass, or any transposing one)
 // tries the B-flat and E-flat versions before the home key, first as-written
@@ -280,7 +284,10 @@ export function startersFor(instrument) {
       : candidates[levels.indexOf('as-written')] || candidates[levels.indexOf('transposed')];
     if (pick) fits.push(pick); else others.push(f.home);
   });
-  return { fits, others };
+  // `chords`: the strum-along chord charts, on a guitar-family or keyboard
+  // instrument only. Kept apart from `fits` -- a chord chart is judged by the
+  // chord, not by whether its sounding notes sit in the instrument's range.
+  return { fits, others, chords: canStrum(instrument) ? starterChordCharts.slice() : [] };
 }
 
 // The subset of starterSongs with no left-hand part: the single pool every
