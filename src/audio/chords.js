@@ -88,16 +88,19 @@ export function chroma(db, sampleRate) {
 // ok requires every chord tone individually present (> TONE_FLOOR) AND the
 // energy sitting on chord tones, minus energy sitting outside them, to
 // clear SCORE_THRESHOLD.
-export function judgeChord({ chroma, targetPcs }) {
+// toneFloor/scoreThreshold: optional, for a caller whose input has its own
+// measured numbers (a strummed chord decays and doubles strings, see
+// src/song/strum.js). Left out, the held-chord numbers above apply.
+export function judgeChord({ chroma, targetPcs, toneFloor = TONE_FLOOR, scoreThreshold = SCORE_THRESHOLD }) {
   const wanted = new Set(targetPcs.map(pc));
   let inside = 0, outside = 0;
   const extra = [];
   for (let k = 0; k < 12; k++) {
     const e = chroma[k] || 0;
     if (wanted.has(k)) inside += e;
-    else { outside += e; if (e > TONE_FLOOR) extra.push(k); }
+    else { outside += e; if (e > toneFloor) extra.push(k); }
   }
-  const missing = targetPcs.filter(t => !((chroma[t] || 0) > TONE_FLOOR));
+  const missing = targetPcs.filter(t => !((chroma[t] || 0) > toneFloor));
   const score = inside - outside;
-  return { ok: missing.length === 0 && score > SCORE_THRESHOLD, score, missing, extra };
+  return { ok: missing.length === 0 && score > scoreThreshold, score, missing, extra };
 }
