@@ -1521,7 +1521,7 @@ function mountSongsPanel(hostEl, api) {
     // Gap 2: with a backing the tempo follows the recording beat by beat, so it is named once
     // instead of listing every small change the band makes.
     if (step.bpm > 0 && step.notes.length && backingOn(step)) {
-      practiceSection.appendChild(el('p', { class: 'panel-songs-tempo', text: t('songs.backing.tempo', { bpm: Math.round(effectiveBpm(step)) }) }));
+      practiceSection.appendChild(el('p', { class: 'panel-songs-tempo', text: t('songs.backing.tempo', { beats: Math.round(effectiveBpm(step)) }) }));
     } else if (step.bpm > 0 && practice.clock && step.notes.length) {
       const stepEndTick = Math.max(...step.notes.map((n) => n.start + n.dur));
       const changes = practice.clock.changesBetween(step.originTick, stepEndTick);
