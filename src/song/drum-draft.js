@@ -11,6 +11,10 @@
 //                     r.unsure [{ bar, beat, tick, timeSec, reasonKey, params }] in time order,
 //                     r.bar1Sec (where bar 1 starts in the recording; negative for a pickup bar
 //                     that starts before the recording does).
+//   draftCheckList(r.unsure) -> { lines: [{ key, params }], count }: the review screen's check
+//                     list. It already lists each unsure note in the chart ("Note N ... not
+//                     sure"), so those get ONE summary line; each drum left out gets its own.
+//                     count is every unsure hit, the number of things to check.
 //
 // Method: src/audio/drum-classify.js's classifyHits (onset detection + band-energy classifier)
 // finds and names every hit, and a closed hi-hat struck in the same hit as a kick or snare
@@ -188,4 +192,13 @@ export function draftDrumChart({ samples, sampleRate, beats, downbeats = [], tit
   };
   if (tempo.length > 1) song.tempoMap = tempo.slice(1);
   return { ok: true, song, unsure, bar1Sec: grid.timeOf(first) };
+}
+
+export function draftCheckList(unsure) {
+  const list = Array.isArray(unsure) ? unsure : [];
+  const leftOut = list.filter((u) => u.reasonKey === REASON.unknownDrum);
+  const inChart = list.length - leftOut.length;
+  const lines = inChart ? [{ key: 'songs.drumDraft.unsureSummary' + (inChart === 1 ? '.one' : ''), params: { count: inChart } }] : [];
+  for (const u of leftOut) lines.push({ key: u.reasonKey, params: u.params });
+  return { lines, count: list.length };
 }

@@ -170,7 +170,7 @@ export function classifyHits(samples, { sampleRate, frameSize, hop } = {}) {
 // so a little is a hat; the snare's wires reach into it, so a hat must add more. Short decay:
 // at least HAT_DECAY_DB down half a frame later, so a cymbal wash or a sustained hiss is not a
 // hat. -> 0.5 at the share threshold rising to 1 at HAT_FULL times it, or null for no hat.
-export function layeredHatConfidence(kind, airShare, decayDb) {
+function layeredHatConfidence(kind, airShare, decayDb) {
   const floor = HAT_SHARE[kind];
   if (!floor || !(airShare >= floor) || !(decayDb >= HAT_DECAY_DB)) return null;
   return Math.min(1, 0.5 + 0.5 * Math.log(airShare / floor) / Math.log(HAT_FULL));

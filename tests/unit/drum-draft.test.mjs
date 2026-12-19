@@ -5,7 +5,7 @@
 // own checks accept.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { draftDrumChart } from '../../src/song/drum-draft.js';
+import { draftDrumChart, draftCheckList } from '../../src/song/drum-draft.js';
 import { validateSong, normalizeSong } from '../../src/song/model.js';
 import { finishImport } from '../../src/song/import-common.js';
 import { en, es } from '../../src/core/i18n.js';
@@ -296,8 +296,20 @@ test('a layered hat it is unsure of is drafted and listed as unsure; its drum is
   assert.deepEqual([r.unsure[0].bar, r.unsure[0].beat, r.unsure[0].tick], [2, 2, 5 * 480]);
 });
 
+test('the check list for the review screen: one summary line for the unsure hits in the chart, one line per drum left out', () => {
+  const at = (bar, beat, reason) => ({ bar, beat, tick: 0, timeSec: 0, params: { bar, beat }, reasonKey: 'songs.drumDraft.unsure.' + reason });
+  // The review screen already lists each unsure note in the chart, so they are summed up, not repeated.
+  assert.deepEqual(draftCheckList([at(1, 2, 'between'), at(2, 1, 'unknownDrum'), at(2, 3, 'lowConfidence'), at(3, 1, 'noBeat')]), {
+    lines: [{ key: 'songs.drumDraft.unsureSummary', params: { count: 3 } }, { key: 'songs.drumDraft.unsure.unknownDrum', params: { bar: 2, beat: 1 } }],
+    count: 4,
+  });
+  assert.deepEqual(draftCheckList([at(1, 2, 'lowConfidence')]), { lines: [{ key: 'songs.drumDraft.unsureSummary.one', params: { count: 1 } }], count: 1 });
+  assert.deepEqual(draftCheckList([at(2, 1, 'unknownDrum')]), { lines: [{ key: 'songs.drumDraft.unsure.unknownDrum', params: { bar: 2, beat: 1 } }], count: 1 });
+  assert.deepEqual(draftCheckList([]), { lines: [], count: 0 });
+});
+
 test('every reason key the draft can give is translated in English and Spanish with the same placeholders', () => {
-  const keys = ['songs.drumDraft.tooFewHits', 'songs.drumDraft.unsure.between', 'songs.drumDraft.unsure.lowConfidence', 'songs.drumDraft.unsure.unknownDrum', 'songs.drumDraft.unsure.noBeat', 'songs.backing.noBeat'];
+  const keys = ['songs.drumDraft.unsureSummary', 'songs.drumDraft.unsureSummary.one', 'songs.drumDraft.tooFewHits', 'songs.drumDraft.unsure.between', 'songs.drumDraft.unsure.lowConfidence', 'songs.drumDraft.unsure.unknownDrum', 'songs.drumDraft.unsure.noBeat', 'songs.backing.noBeat'];
   const tokens = (s) => (s.match(/\{\w+\}/g) || []).sort();
   for (const k of keys) {
     assert.equal(typeof en[k], 'string', k + ' in en');
@@ -306,4 +318,5 @@ test('every reason key the draft can give is translated in English and Spanish w
   }
   for (const k of keys.filter((x) => x.includes('.unsure.'))) assert.deepEqual(tokens(en[k]), ['{bar}', '{beat}'], k);
   assert.deepEqual(tokens(en['songs.drumDraft.tooFewHits']), ['{found}']);
+  assert.deepEqual(tokens(en['songs.drumDraft.unsureSummary']), ['{count}']);
 });

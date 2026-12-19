@@ -16,11 +16,14 @@ import { t } from '../../core/i18n.js';
 // transcription still has unresolved check items (warnings, from
 // report.needsCheck) must not be sent straight to practice with doubtful
 // notes uncorrected -- it has to go through "Fix it up" first. No DOM in it,
-// tested the same way src/ui/editor.js's chooseSaveTarget is.
-export function practiceGate(warnings) {
+// tested the same way src/ui/editor.js's chooseSaveTarget is. `count`, when
+// one line stands for several things (a drum draft's one summary line for its
+// unsure hits), is the number to name; never fewer than the lines shown.
+export function practiceGate(warnings, count) {
   const list = Array.isArray(warnings) ? warnings : [];
-  if (!list.length) return { allowed: true, reason: null };
-  return { allowed: false, reason: 'Fix up the ' + list.length + ' thing' + (list.length === 1 ? '' : 's') + ' to check first, then practice.' };
+  const n = Math.max(list.length, Number.isInteger(count) ? count : 0);
+  if (!n) return { allowed: true, reason: null };
+  return { allowed: false, reason: 'Fix up the ' + n + ' thing' + (n === 1 ? '' : 's') + ' to check first, then practice.' };
 }
 
 // Opening another panel from a review screen: the caller only ever has its
@@ -68,11 +71,12 @@ export function makeHandoffs(api) {
 // on, wherever it was learned -- a check list, a confidence-coloured note
 // strip when the result carries per-note confidence, the "Play it on…"
 // instrument-card row, and the "Practise this" / "Fix it up" / "Play along
-// with this recording" buttons. `onPractise`/`onEditNotes`/`onPlayAlong` do
+// with this recording" buttons. `checkCount` (optional) is practiceGate's
+// count. `onPractise`/`onEditNotes`/`onPlayAlong` do
 // the actual panel hand-off (see makeHandoffs above) and report back
 // whether a panel switch really happened, so `say` (the caller's own status
 // line) can tell the learner where to go by hand if it did not.
-export function renderReview(resultEl, { song, warnings, audioRec, api, onPractise, onEditNotes, onPlayAlong, say }) {
+export function renderReview(resultEl, { song, warnings, checkCount, audioRec, api, onPractise, onEditNotes, onPlayAlong, say }) {
   resultEl.innerHTML = '';
   resultEl.hidden = false;
   resultEl.appendChild(el('h4', { text: song.title }));
@@ -177,7 +181,7 @@ export function renderReview(resultEl, { song, warnings, audioRec, api, onPracti
   // practice with doubtful notes uncorrected -- see practiceGate, above. The
   // button stays visible (never a dead end) but disabled, with the reason
   // spelled out in plain language right next to it.
-  const gate = practiceGate(warnings);
+  const gate = practiceGate(warnings, checkCount);
   const practiseBtn = el('button', { type: 'button', class: 'panel-learn-practise-btn', text: 'Practice this' });
   if (!gate.allowed) practiseBtn.disabled = true;
   practiseBtn.addEventListener('click', () => {
