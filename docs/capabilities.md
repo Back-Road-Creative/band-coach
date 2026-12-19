@@ -76,6 +76,21 @@ yet checked". Tier names never appear in the app.
 | mallet-percussion | Mallet percussion (bells) | true | mic-single-note | computed | false | accessible-unvalidated |
 | drum-kit | Drum kit | true | midi | typed-unreviewed | false | supported-untested |
 
+## Editions
+
+What each edition offers where it differs or could differ. `tests/unit/edition-matrix.test.mjs` checks
+each cell against `src/core/features.js` and `muteOffer()` in `src/core/mute-gates.js`. The Windows app
+is the one edition whose shell exposes the separator (`window.bandCoachSeparator`, from `store/`).
+
+| Feature | Downloaded file | Phone copy | Windows app |
+| --- | --- | --- | --- |
+| Backing tracks | yes | yes | yes |
+| Mute a part | no (one line: works in the Windows app) | no (one line: works in the Windows app) | yes |
+
+"Mute a part" is tested in headless Chromium with a mock separator only
+(`tests/characterization/songs-mute-part.test.mjs`); the real separator in the packaged Windows app,
+and how a muted track sounds, are not yet checked (`docs/hand-test.md`, "Hand check: muted part").
+
 ## Measured detection figures
 
 What the test suite actually measures about note detection today. Every number below is generated into

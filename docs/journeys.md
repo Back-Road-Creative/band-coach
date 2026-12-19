@@ -298,6 +298,30 @@ chord that changes on each bar line, `tests/helpers/backing-wav.mjs`), proof
 J-B3 (a band that speeds up and slows down) is a unit cross check through the real analysis:
 `node --test tests/unit/backing-pipeline.test.mjs`.
 
+## Mute a part (Gap 1, Windows app)
+
+Real clicks through the built page with a mock of the Windows app's separator injected
+(`tests/helpers/fake-separator.mjs`: returns the input at half level, reports progress, honours
+Cancel), proof `node --test tests/characterization/songs-mute-part.test.mjs tests/characterization/songs-mute-ui.test.mjs`:
+
+- **J-A1** Hot Cross Buns: **Add backing track**, pick the recording under **Recording to mute**
+  (Drums ticked to start with), **Mute and keep as backing track**. Cancelled mid-way first: the
+  status says nothing was kept, there is no backing track and no drum part. Run again: the separator
+  gets 44.1 kHz stereo and `mute: ['drums']`, the drums come back on the `bandcoach:drums-muted`
+  event, the lesson plays the kept track with bar 1 found on the original mix (1.00 s, ±50 ms), and a
+  try played on its beat counts toward Progress (keyboard readiness goes up).
+- **J-A2** The separator answers `model-missing`: the reinstall message shows, nothing is kept and
+  the controls come back. The button with no file picked says to pick one.
+- **J-A3** No separator (downloaded file, phone copy): one line says muting works in the Windows
+  app; no Mute controls.
+- UI checks: the button shows one click from an open song; every label is in
+  `tests/fixtures/wording/mute.json`; none of the feature's lines shows twice (idle, running, done);
+  tick, start and cancel by keyboard alone, with focus on **Cancel** while it runs; axe (WCAG 2.1 AA)
+  passes idle, running and done.
+
+The checks before separating and the run itself are unit tests with a fake bridge:
+`node --test tests/unit/mute-part.test.mjs`.
+
 ## Known gaps
 
 - **F1 — closed.** Progress now also renders a "Tries with help / Passed on your own / Retained

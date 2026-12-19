@@ -69,6 +69,15 @@ Use a real band recording of a song you have a chart for.
 | Hand check: backing track and strum-along | Listen to the slowed step and the muted part. | The slow step sounds clean (no warble that hides the beat) and the level never jumps. | |
 | S1: packaged app separates a real song on Joe's PC | The installed Store package (not the browser file) on Joe's PC. Load a real band recording, mute the drums, then mute the vocals instead. Note how long each took. | Each finishes with no error, the kept track plays in time with the song, the muted part is clearly quieter (a faint trace is expected), and the rest does not warble or drop out. | |
 
+### Mute a part (Windows app)
+
+Not yet a required release row: it joins `docs/required-real-use-rows.json` with the Windows app's
+separator (S1). Run it in the installed Windows app with a real band recording.
+
+| Row | What to do | Pass when | Result |
+|---|---|---|---|
+| Hand check: muted part | Open a song, press **Add backing track**, pick the recording under **Recording to mute**, leave **Drums** ticked and press **Mute and keep as backing track**. Play the lesson's first step. Does the muted track sound right to you? | The drums are gone or faint, the rest sounds like the song (no warble, dropouts or a jump in level), and the lesson stays in time with it. | |
+
 ## 3. What to send back
 
 1. The filled tables above, verbatim (paste them as they are; do not summarise).

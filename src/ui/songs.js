@@ -76,6 +76,8 @@ import { el } from './dom.js';
 import { createBackingStore, BACKING_DB } from '../song/backing-store.js';
 import { alignedSong } from '../song/backing-align.js';
 import { createBackingController } from './songs/backing-ui.js';
+import { muteSection } from './songs/mute-part.js';
+import { muteOffer } from '../core/mute-gates.js';
 import { FEATURES } from '../core/features.js';
 import { renderPlayItOnCards, requestOpenSong, OPEN_REQUEST_STORE_ID } from './songs/open-request.js';
 import { sanitizeStatusLedger, markDraft, markChecked, statusFor, statusLabel, plainImportWarning } from './songs/song-status.js';
@@ -1939,14 +1941,16 @@ function mountSongsPanel(hostEl, api) {
       input.value = '';
       if (!res.ok) { status.textContent = res.reason; return; }
       status.textContent = t('songs.backing.added', { name: file.name });
-      relabel();
-      renderRemove();
-      restartSame(undefined);
+      kept();
     });
+    const kept = () => { relabel(); renderRemove(); restartSame(undefined); };
     box.appendChild(el('label', {}, [el('span', { text: t('songs.backing.pick') + ' ' }), input]));
     box.appendChild(status);
     box.appendChild(removeSlot);
     renderRemove();
+    // Gap 1: Mute a part where the Windows app's separator exists; elsewhere one line says so.
+    const offer = muteOffer(FEATURES.muteParts, window.bandCoachSeparator);
+    if (offer) box.appendChild(muteSection(offer, { bridge: window.bandCoachSeparator, backing, song, onKept: kept }));
     return box;
   }
   // ---- end Gap 2 helpers ----

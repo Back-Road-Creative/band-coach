@@ -95,7 +95,11 @@ export function createBackingController({ api, say, backings, prefs, onChange })
     let buffer;
     try { buffer = await decode(bytes); } catch (e) { return { ok: false, reason: t('songs.backing.cannotDecode', { name: file.name }) }; }
     const { beats, downbeats } = await readBeats(buffer, song);
-    const r = await attachBacking(backings, song, { bytes, name: file.name, type: file.type, durationSec: buffer.duration, beats, downbeats });
+    return keep(song, { bytes, name: file.name, type: file.type, durationSec: buffer.duration, beats, downbeats });
+  }
+
+  async function keep(song, rec) {
+    const r = await attachBacking(backings, song, rec);
     if (!r.ok) return { ok: false, reason: why(r) };
     ids.add(song.id);
     return { ok: true, alignment: r.alignment };
@@ -233,6 +237,11 @@ export function createBackingController({ api, say, backings, prefs, onChange })
     refresh,
     has: (songId) => ids.has(songId),
     addFile,
+    // Gap 1 (mute-part.js) runs the same steps around the Windows app's separator.
+    decode,
+    readBeats,
+    keep,
+    align: (song, b) => alignChartToRecording({ song, beats: b.beats, downbeats: b.downbeats, anchors: [] }),
     remove,
     prepare,
     setAnchor,
