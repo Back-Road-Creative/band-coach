@@ -265,7 +265,8 @@ part uses `1 − sum(muted masks)`, so kept + muted is the input (the null test)
 - **A full-length job on Windows:** the launch check (`--smoke-test`) also runs a 12-minute song (the
   gate's longest) through the packaged app and samples the working set of every app process
   (`app.getAppMetrics()`); it fails (exit 8) if the job fails, comes back short, or the peak passes
-  `LONG_PEAK_MB_CEILING` in `lib/smoke.js`.
+  `LONG_PEAK_MB_CEILING` in `lib/smoke.js` (4,800 MB). First measurement on the GitHub Windows runner: a
+  12-minute song in 28.5 s, 3,183 MB peak across all app processes.
 
 ### Utility process and the `runAsNode` fuse
 

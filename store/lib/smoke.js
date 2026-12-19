@@ -78,9 +78,10 @@ const LONG_PROBE = `(async () => {
 })()`;
 
 // Peak memory (MB, all app processes together, working set) the 12-minute run
-// may use. Set from the first Windows measurement (store/README.md,
-// "Separation"); a change that needs more fails the package job.
-const LONG_PEAK_MB_CEILING = 6000;
+// may use. First Windows measurement (2026-12-19, GitHub windows runner, store-
+// package run 50531808703): 3,183 MB peak, 28.5 s. The ceiling is that plus
+// about half; a change that needs more fails the package job.
+const LONG_PEAK_MB_CEILING = 4800;
 
 function longPassed(long) {
   return Boolean(
