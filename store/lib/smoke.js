@@ -53,6 +53,47 @@ const SEPARATION_PROBE = `(async () => {
   return { ok: true, nullDb: 10 * Math.log10(num / den + 1e-30), progress, seconds: (Date.now() - t0) / 1000 };
 })()`;
 
+// Run in the loaded page after SEPARATION_PROBE: the longest song the gate
+// allows (12 minutes of 44.1 kHz stereo) through the same bridge, muting the
+// drums. Proves a full-length job completes on Windows and comes back at full
+// length; main.js samples the memory of every app process while it runs
+// (peakMB), so a song that would exhaust a PC's memory fails here first.
+const LONG_PROBE = `(async () => {
+  const api = window.bandCoachSeparator;
+  if (!api) return { ok: false, code: 'no bridge' };
+  const sr = 44100, n = 12 * 60 * sr;
+  const left = new Float32Array(n), right = new Float32Array(n);
+  let s = 7;
+  for (let i = 0; i < n; i++) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    const burst = i % 22050 < 2000 ? 0.4 * (s / 4294967296 - 0.5) : 0;
+    left[i] = 0.25 * Math.sin(i * 0.0157) + burst;
+    right[i] = 0.25 * Math.sin(i * 0.0235) + burst;
+  }
+  const t0 = Date.now();
+  const res = await api.start({ left, right, sampleRate: sr, mute: ['drums'], wantMuted: false });
+  if (!res || !res.ok) return { ok: false, code: res && res.code };
+  const samples = res.left.length === res.right.length ? res.left.length : -1;
+  return { ok: true, seconds: (Date.now() - t0) / 1000, samples, expected: n };
+})()`;
+
+// Peak memory (MB, all app processes together, working set) the 12-minute run
+// may use. Set from the first Windows measurement (store/README.md,
+// "Separation"); a change that needs more fails the package job.
+const LONG_PEAK_MB_CEILING = 6000;
+
+function longPassed(long) {
+  return Boolean(
+    long &&
+      typeof long === 'object' &&
+      long.ok === true &&
+      long.samples === long.expected &&
+      typeof long.peakMB === 'number' &&
+      Number.isFinite(long.peakMB) &&
+      long.peakMB <= LONG_PEAK_MB_CEILING
+  );
+}
+
 // The separation ran, reported progress, and its parts sum back to the input
 // below -90 dB.
 function separationPassed(separation) {
@@ -77,15 +118,17 @@ function midiWasGranted(midi) {
 
 // 0 only when the page finished loading, nothing failed to load, the
 // renderer never went away, the page logged no errors, the shell granted MIDI,
-// and a separation through the real models passed its null test.
-function smokeExitCode({ loaded, failedLoad, rendererGone, pageErrors, midi, separation }) {
+// a separation through the real models passed its null test, and the 12-minute
+// run completed at full length under the memory ceiling.
+function smokeExitCode({ loaded, failedLoad, rendererGone, pageErrors, midi, separation, long }) {
   if (rendererGone) return 3;
   if (failedLoad) return 2;
   if (!loaded) return 4;
   if (pageErrors && pageErrors.length) return 5;
   if (!midiWasGranted(midi)) return 6;
   if (!separationPassed(separation)) return 7;
+  if (!longPassed(long)) return 8;
   return 0;
 }
 
-module.exports = { SMOKE_FLAG, MIDI_PROBE, SEPARATION_PROBE, separationPassed, smokeExitCode };
+module.exports = { SMOKE_FLAG, MIDI_PROBE, SEPARATION_PROBE, LONG_PROBE, LONG_PEAK_MB_CEILING, separationPassed, longPassed, smokeExitCode };
