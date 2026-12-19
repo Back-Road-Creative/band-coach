@@ -2714,7 +2714,8 @@ function mountSongsPanel(hostEl, api) {
     // missed note, the late note, the hold/tune reason, or the extra note
     // -- instead of the generic retry prompt, so the learner knows the
     // ONE thing to work on next.
-    const correction = !passed && result ? (step.strum ? strumCorrection(result) : firstCorrection(result, step.passRule)) : null;
+    const strumFix = !passed && result && step.strum ? strumCorrection(result) : null;
+    const correction = !passed && result ? (step.strum ? (strumFix && t(strumFix.key, strumFix.params)) : firstCorrection(result, step.passRule)) : null;
     sayVerdict(passed
       ? (result ? t(step.strum ? 'songs.say.verdictNiceChords' : 'songs.say.verdictNiceNotes', { hit: result.hitCount, judged: result.judgedCount }) : t('songs.say.verdictNice'))
       : correction || t('songs.say.verdictRetry'), passed ? 'ok' : 'no');
