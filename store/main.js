@@ -276,12 +276,34 @@ function runSmokeTest(win) {
         (answer) => { clearInterval(timer); sample(); state.long = answer && typeof answer === 'object' ? { ...answer, peakMB } : answer; },
         (error) => { clearInterval(timer); state.long = 'probe failed: ' + error.message; }
       );
+    }).then(async () => {
+      // S1: a real recording (a WAV named by BC_SMOKE_SONG, 44.1 kHz) through
+      // the separator service with the drums muted; kept.wav and muted.wav go
+      // to BC_SMOKE_SONG_OUT. Only this smoke check reads a file; the page's
+      // bridge never takes a path.
+      const songPath = process.env.BC_SMOKE_SONG;
+      if (!songPath) return;
+      state.songRequested = true;
+      try {
+        const fs = require('node:fs');
+        const { readWav, writeWav16 } = require('./lib/wav.js');
+        const w = readWav(fs.readFileSync(songPath));
+        const t0 = Date.now();
+        const res = await separatorService().start({ left: w.left, right: w.right, sampleRate: w.sampleRate, mute: ['drums'], wantMuted: true }, () => {});
+        if (!res.ok) { state.song = { ok: false, code: res.code }; return; }
+        const out = process.env.BC_SMOKE_SONG_OUT || path.dirname(songPath);
+        fs.writeFileSync(path.join(out, 'kept.wav'), writeWav16({ left: res.left, right: res.right, sampleRate: 44100 }));
+        fs.writeFileSync(path.join(out, 'muted.wav'), writeWav16({ left: res.muted.left, right: res.muted.right, sampleRate: 44100 }));
+        state.song = { ok: true, seconds: (Date.now() - t0) / 1000, samples: res.left.length, expected: w.left.length };
+      } catch (error) {
+        state.song = { ok: false, code: 'threw: ' + error.message };
+      }
     });
     // Give start-up scripts a moment to throw before the verdict.
     const settle = new Promise((resolve) => setTimeout(resolve, 3000));
     Promise.all([askMidi, askSeparation, settle]).then(finish);
   });
-  setTimeout(finish, 420000);
+  setTimeout(finish, process.env.BC_SMOKE_SONG ? 840000 : 420000);
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
