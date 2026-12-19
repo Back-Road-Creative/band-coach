@@ -940,6 +940,14 @@ Drum charts come from a MIDI file (channel 10) or a Guitar Pro file: a GP5 drum 
 or a GP7/8 drumKit track imports as a drum part, each note played as its articulation's General
 MIDI sound (`src/song/import-gp5.js`, `src/song/import-gp7.js`).
 
+Not on any screen yet: `src/song/drum-draft.js` drafts a drum chart from a recording of the drums
+alone (for the Windows app's part separation, still to come). It finds each hit with the mic drum
+classifier, places it on the original mix's beats (sixteenths), and lists every hit it is unsure
+of: one between two grid places, a doubtful call, a hit outside the beat track, or a tom, crash or
+ride, which the classifier cannot name and which is left out for you to add. It names only kick,
+snare and closed hi-hat, one drum per hit, so a hat played with a kick or snare is missing. Tested
+on synthesized drums only (`tests/unit/drum-draft.test.mjs`), not on a real separated drum track.
+
 What has been tested: the alignment against synthetic recordings run through the real beat tracker
 (steady, and speeding up and slowing down; every bar within 20 ms), and the whole flow in headless
 Chromium with a synthetic recording (`tests/characterization/songs-backing.test.mjs`,
