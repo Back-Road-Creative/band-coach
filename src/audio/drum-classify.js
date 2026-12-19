@@ -7,7 +7,8 @@
 // Wiring: createDrumClassifier({ sampleRate, frameSize }).classify(frame) for one frame;
 // classifyHits(samples, { sampleRate, frameSize, hop }) runs src/audio/onset.js's
 // createOnsetDetector over a whole buffer and classifies each onset -> [{ t, kind,
-// confidence }] (kind may be null: an onset was heard but could not be named).
+// confidence, hat }] (kind may be null: an onset was heard but could not be named; hat is the
+// confidence, 0.5-1, that a closed hi-hat sounds in the same kick or snare hit, else null).
 //
 // Method: band-energy SHARES from one Hann-windowed FFT (FFTProcessor, the shared
 // src/audio/analysis/fft.js, reused rather than a second FFT): low 40-150 Hz, mid
@@ -20,6 +21,16 @@
 // kick (or snare) plus the hat riding on it is reported as 'kick' (or 'snare'): the hat
 // plays every eighth anyway, so the drum the learner was asked for on that beat is the
 // one that counts. The rules are checked in that order, so this is by construction.
+// classifyHits() then looks for the hat on its own (layeredHatConfidence, below): the AIR
+// share, 10-20 kHz over the hit's in-band energy (bands.air, beside the three shares and not
+// part of their sum), and how far that air has fallen half a frame later. Measured over 60
+// seeds, hat summed onto the drum, 2048 frame at 44.1 kHz: kick alone air 1e-9 (no hat);
+// kick+hat at -6/-12/-18/-21 dB found 60/60 each (air 6e-4 or more, 15-16 dB down); snare
+// alone air 1.4e-3 to 3.2e-3, never a hat (the threshold is 3.5e-3, only ~10% above the
+// loudest snare); snare+hat at -6 and -12 dB 60/60, at -18 dB 59/60 (4 of them under 0.6
+// confidence), at -24 dB 16/60. A slow cymbal wash over a kick (~1.5 s decay) is no hat. The
+// synthesized snare's wires stop near 8 kHz; real wires reach higher, so a real snare may
+// need the threshold raised, and a real kick's beater click may read as a hat.
 //
 // Frame alignment: classify() expects a frame that starts just before the attack (the
 // Hann window weights the middle, so an attack at the very end of the frame is mostly
@@ -54,7 +65,12 @@
 import { FFTProcessor } from './analysis/fft.js';
 import { createOnsetDetector } from './onset.js';
 
-const BANDS = { low: [40, 150], mid: [150, 1500], high: [3000, 12000] };
+const BANDS = { low: [40, 150], mid: [150, 1500], high: [3000, 12000], air: [10000, 20000] };
+// Layered hi-hat (see classifyHits): the air share a hat must add on top of a kick or snare,
+// the factor above it that reads as full confidence, and how fast its air must die away.
+const HAT_SHARE = { kick: 2e-4, snare: 3.5e-3 };
+const HAT_FULL = 4;
+const HAT_DECAY_DB = 6;
 const ATTACK_BLOCK = 64;
 const HISTORY_S = 0.1;
 const MIN_FLUX = 0.0005;
@@ -68,8 +84,9 @@ export function createDrumClassifier({ sampleRate, frameSize } = {}) {
   const bin = (hz) => Math.min(nyq, Math.max(1, Math.round(hz / binHz)));
   const lowA = bin(BANDS.low[0]), lowB = bin(BANDS.low[1]), midB = bin(BANDS.mid[1]);
   const highA = bin(BANDS.high[0]), highB = bin(BANDS.high[1]);
-  const bands = { low: 0, mid: 0, high: 0 };
-  const result = { kind: null, confidence: 0, bands };
+  const airA = bin(BANDS.air[0]), airB = bin(BANDS.air[1]);
+  const bands = { low: 0, mid: 0, high: 0, air: 0 };
+  const result = { kind: null, confidence: 0, bands, air: 0 };
   const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
   const sumSq = (mag, a, b) => { let s = 0; for (let i = a; i < b; i++) s += mag[i] * mag[i]; return s; };
 
@@ -84,8 +101,10 @@ export function createDrumClassifier({ sampleRate, frameSize } = {}) {
       const low = sumSq(mag, lowA, lowB), mid = sumSq(mag, lowB, midB), high = sumSq(mag, highA, highB);
       const total = low + mid + high;
       result.kind = null; result.confidence = 0;
+      result.air = sumSq(mag, airA, airB); // empty when the rate cannot hold 10 kHz
       // Only (near-)digital silence is refused here; the shares below carry no level.
-      if (!(total > 1e-9)) { bands.low = 0; bands.mid = 0; bands.high = 0; return result; }
+      if (!(total > 1e-9)) { bands.low = 0; bands.mid = 0; bands.high = 0; bands.air = 0; return result; }
+      bands.air = result.air / total; // beside the three shares, not part of their sum
       // Rules in priority order (kick > snare > hi-hat). Confidence is 0.5 at a rule's
       // threshold rising to 1 with the margin past it (for the snare, its weaker margin).
       const L = low / total, M = mid / total, H = high / total;
@@ -133,7 +152,26 @@ export function classifyHits(samples, { sampleRate, frameSize, hop } = {}) {
     if (o.strength < REL_JUMP * Math.sqrt(frameE / frameSize)) continue;
     const from = Math.max(0, attack - preroll);
     const r = clf.classify(samples.subarray(from, from + frameSize));
-    hits.push({ t: attack / sampleRate, kind: r.kind, confidence: r.confidence });
+    const kind = r.kind, confidence = r.confidence, airShare = r.bands.air, air = r.air;
+    let hat = null;
+    if ((kind === 'kick' || kind === 'snare') && air > 0) {
+      const later = from + (frameSize >> 1); // ~23 ms on: a hat's air has mostly gone
+      const airLater = later + frameSize <= samples.length ? clf.classify(samples.subarray(later, later + frameSize)).air : 0;
+      hat = layeredHatConfidence(kind, airShare, 10 * Math.log10(air / Math.max(airLater, 1e-30)));
+    }
+    hits.push({ t: attack / sampleRate, kind, confidence, hat });
   }
   return hits;
+}
+
+// A closed hi-hat struck in the same hit as a kick or snare: classify() names the drum, so the
+// hat is judged on its own feature, the AIR share (10-20 kHz over the hit's in-band energy, so
+// it does not depend on level) and how fast that air dies away. The kick has no air of its own,
+// so a little is a hat; the snare's wires reach into it, so a hat must add more. Short decay:
+// at least HAT_DECAY_DB down half a frame later, so a cymbal wash or a sustained hiss is not a
+// hat. -> 0.5 at the share threshold rising to 1 at HAT_FULL times it, or null for no hat.
+export function layeredHatConfidence(kind, airShare, decayDb) {
+  const floor = HAT_SHARE[kind];
+  if (!floor || !(airShare >= floor) || !(decayDb >= HAT_DECAY_DB)) return null;
+  return Math.min(1, 0.5 + 0.5 * Math.log(airShare / floor) / Math.log(HAT_FULL));
 }

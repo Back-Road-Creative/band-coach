@@ -13,7 +13,8 @@
 //                     that starts before the recording does).
 //
 // Method: src/audio/drum-classify.js's classifyHits (onset detection + band-energy classifier)
-// finds and names every hit; each hit's time is placed on the beat grid (sixteenths by default)
+// finds and names every hit, and a closed hi-hat struck in the same hit as a kick or snare
+// (its `hat`, layeredHatConfidence) becomes a second note at the same tick; each hit's time is placed on the beat grid (sixteenths by default)
 // by interpolating between the two recording beats around it, so a band that drifts stays on
 // its beats. Bar 1 starts on the first downbeat, moved back a whole bar at a time when there
 // are hits before it (a pickup). The metre is beats-per-bar from the downbeat spacing over a
@@ -32,11 +33,16 @@
 // So exactly the notes listed as unsure are below 0.4, the line the review screen
 // (src/ui/songs/review.js, review-playback.js) colours and lists as unsure.
 //
+// A layered hat is judged like any other hit (its own confidence, the same timing and unsure
+// reasons), so a faint one is drafted and listed as unsure.
+//
 // Limits (measured on synthesized hits only, tests/unit/drum-draft.test.mjs; NOT on a real
-// separated stem): one drum per hit -- the classifier reports kick over snare over hi-hat when
-// they sound together, so a hat played with a kick or snare is not in the draft; hi-hat and
-// cymbals both come out as a closed hi-hat; two hits closer than the onset detector's 90 ms
-// apart are one hit; no velocity is measured.
+// separated stem): a four-bar rock beat with the hat on every eighth, summed onto the kick and
+// snare at -6, -12 and -18 dB, drafts all 32 hats with no false ones (3 seeds each); kick and
+// snare alone, 5 seeds at 3 levels, draft no hat. Only a closed hat is added on top of a kick or
+// snare: a snare with a ride or crash, or two drums together other than with a hat, is still one
+// note; hi-hat and cymbals both come out as a closed hi-hat; two hits closer than the onset
+// detector's 90 ms apart are one hit; no velocity is measured.
 import { classifyHits } from '../audio/drum-classify.js';
 import { tempoMapFromBeats } from '../audio/analysis/tempo-map.js';
 import { canonicalMidi } from '../instruments/drum-kit.js';
@@ -137,10 +143,15 @@ export function draftDrumChart({ samples, sampleRate, beats, downbeats = [], tit
     if (!h.kind) { unknown.push({ ...where, reasonKey: REASON.unknownDrum }); continue; }
     const outside = pos < -0.5 / sub || pos > grid.n;
     const timing = 1 - 2 * off;
-    let confidence = Math.min(namedScore(h.confidence), timing);
-    if (outside) confidence *= UNSURE;
-    const reason = outside ? 'noBeat' : off > BETWEEN ? 'between' : h.confidence < LOW_CONF ? 'lowConfidence' : null;
-    placed.push({ where, piece: KIND_PIECE[h.kind], confidence, reason });
+    const place = (piece, c) => {
+      let confidence = Math.min(namedScore(c), timing);
+      if (outside) confidence *= UNSURE;
+      const reason = outside ? 'noBeat' : off > BETWEEN ? 'between' : c < LOW_CONF ? 'lowConfidence' : null;
+      placed.push({ where, piece, confidence, reason });
+    };
+    place(KIND_PIECE[h.kind], h.confidence);
+    // A closed hat heard in the same hit as a kick or snare (drum-classify.js layeredHatConfidence).
+    if (h.hat) place(KIND_PIECE.hihat, h.hat);
   }
 
   // One note per piece per slot: two hits quantized together keep the surer one.

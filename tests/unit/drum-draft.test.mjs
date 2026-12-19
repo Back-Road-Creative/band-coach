@@ -223,6 +223,79 @@ test('a hit well before the first beat found is placed on a grid continued backw
   assert.equal(r.song.parts[0].notes[0].start, 960);
 });
 
+// Layered hits: a real rock beat plays the hat on every eighth, ON the kick and snare too. The
+// hat is summed onto the drum at -6 to -18 dB relative to it (and plays at that level alone on
+// the off-beats); a kick or snare alone must never get one. Counts are printed with DRUM_REPORT.
+const layerReport = [];
+process.on('exit', () => { if (process.env.DRUM_REPORT) console.log(layerReport.join('\n')); });
+
+function layeredRock(bars, beats, { hatDb = -6, seed = 1, hats = true, peak = 0.5 } = {}) {
+  const hits = [], expected = [];
+  const hatGain = peak * 10 ** (hatDb / 20);
+  for (let b = 0; b < bars; b++) {
+    for (let e = 0; e < 8; e++) {
+      const pos = b * 4 + e / 2, i = Math.floor(pos), t = beats[i] + (pos - i) * (beats[i + 1] - beats[i]), start = Math.round(pos * 480);
+      if (hats) { hits.push({ t, make: () => hihat(seed * 100 + b * 8 + e), gain: hatGain }); expected.push({ start, piece: 'hihat-closed' }); }
+      if (e % 4 === 0) { hits.push({ t, make: kick, gain: peak }); expected.push({ start, piece: 'kick' }); }
+      if (e % 4 === 2) { hits.push({ t, make: () => snare(seed + b * 8 + e), gain: peak }); expected.push({ start, piece: 'snare' }); }
+    }
+  }
+  expected.sort((a, z) => a.start - z.start || (a.piece < z.piece ? -1 : 1));
+  return { hits, expected };
+}
+
+function hatCounts(song, expected) {
+  const want = new Set(expected.filter((n) => n.piece === 'hihat-closed').map((n) => n.start));
+  const got = new Set(song.parts[0].notes.filter((n) => n.piece === 'hihat-closed').map((n) => n.start));
+  return { missed: [...want].filter((x) => !got.has(x)).length, falseHats: [...got].filter((x) => !want.has(x)).length };
+}
+
+test('a rock beat with the hat on every eighth, kick and snare included, drafts a hat on every eighth', () => {
+  const beats = beatsAt(17);
+  for (const hatDb of [-6, -12, -18]) {
+    for (const seed of [1, 2, 3]) {
+      const { hits, expected } = layeredRock(4, beats, { hatDb, seed });
+      const r = draftDrumChart({ samples: drumTrack(hits), sampleRate: SR, beats, downbeats: everyFourth(beats), title: 'Layered' });
+      assert.equal(r.ok, true, JSON.stringify(r));
+      const c = hatCounts(r.song, expected);
+      layerReport.push(`layered rock, hat ${hatDb} dB, seed ${seed}: ${c.missed} missed hats, ${c.falseHats} false hats of 32; ${r.unsure.length} unsure`);
+      assert.deepEqual(notesOf(r.song), expected, `hat ${hatDb} dB seed ${seed}`);
+      // A layered hat sounds at the same tick as its drum, and only hits it is unsure of are listed.
+      const low = r.song.parts[0].notes.filter((n) => n.confidence < 0.4).map((n) => n.start + '|' + n.piece);
+      assert.equal(r.unsure.length, low.length, 'exactly the low-confidence notes are listed: ' + JSON.stringify(r.unsure));
+    }
+  }
+});
+
+test('a kick or snare alone (no hat anywhere) never drafts a hat, at several seeds and levels', () => {
+  const beats = beatsAt(17);
+  for (const peak of [0.5, 0.125, 0.03]) {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const { hits, expected } = layeredRock(4, beats, { hats: false, seed, peak });
+      const r = draftDrumChart({ samples: drumTrack(hits), sampleRate: SR, beats, downbeats: everyFourth(beats), title: 'No hats' });
+      assert.equal(r.ok, true, JSON.stringify(r));
+      const c = hatCounts(r.song, expected);
+      layerReport.push(`kick and snare alone, peak ${peak}, seed ${seed}: ${c.falseHats} false hats of 16 hits`);
+      assert.deepEqual(notesOf(r.song), expected, `peak ${peak} seed ${seed}`);
+      assert.deepEqual(r.unsure, []);
+    }
+  }
+});
+
+test('a layered hat it is unsure of is drafted and listed as unsure; its drum is not', () => {
+  const beats = beatsAt(9);
+  const hits = beats.slice(0, 8).map((t, i) => ({ t, make: i % 2 ? snare : kick }));
+  hits.push({ t: beats[5], make: () => hihat(2), gain: 0.5 * 10 ** (-21 / 20) }); // measured: hat at confidence 0.56
+  const r = draftDrumChart({ samples: drumTrack(hits), sampleRate: SR, beats, downbeats: everyFourth(beats), title: 'Faint hat' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const at = r.song.parts[0].notes.filter((n) => n.start === 5 * 480);
+  assert.deepEqual(at.map((n) => n.piece), ['hihat-closed', 'snare']);
+  assert.ok(at[0].confidence < 0.4 && at[1].confidence >= 0.4, JSON.stringify(at));
+  assert.equal(r.unsure.length, 1, JSON.stringify(r.unsure));
+  assert.equal(r.unsure[0].reasonKey, 'songs.drumDraft.unsure.lowConfidence');
+  assert.deepEqual([r.unsure[0].bar, r.unsure[0].beat, r.unsure[0].tick], [2, 2, 5 * 480]);
+});
+
 test('every reason key the draft can give is translated in English and Spanish with the same placeholders', () => {
   const keys = ['songs.drumDraft.tooFewHits', 'songs.drumDraft.unsure.between', 'songs.drumDraft.unsure.lowConfidence', 'songs.drumDraft.unsure.unknownDrum', 'songs.drumDraft.unsure.noBeat', 'songs.backing.noBeat'];
   const tokens = (s) => (s.match(/\{\w+\}/g) || []).sort();
