@@ -290,7 +290,8 @@ test('createLibrary works end to end over indexedDbStore', async () => {
 // library reserves.
 const homeStarters = [...starter.starterSongs, ...starter.starterFolkTunes];
 const keyVersionIds = homeStarters.flatMap((s) => ['b-flat', 'e-flat'].map((k) => `${s.id}-in-${k}`)).filter((id) => starter.starterById(id));
-const starterIdSet = new Set([...homeStarters, ...starter.starterGrooves].map((s) => s.id).concat(keyVersionIds));
+// starterChordCharts: the strum-along chord charts are built-in songs too, so their ids are reserved.
+const starterIdSet = new Set([...homeStarters, ...starter.starterGrooves, ...starter.starterChordCharts].map((s) => s.id).concat(keyVersionIds));
 
 test('starter ids: the module exports the set of every starter song id', () => {
   assert.ok(starter.starterSongs.length > 0);
@@ -301,7 +302,7 @@ test('starter ids: the module exports the set of every starter song id', () => {
 test('add: a song carrying a starter tune\'s id is stored under a different id, for every starter', async () => {
   const library = createLibrary(memoryStore());
   let ran = 0;
-  for (const s of [...homeStarters, ...starter.starterGrooves, ...keyVersionIds.map((id) => starter.starterById(id))]) {
+  for (const s of [...homeStarters, ...starter.starterGrooves, ...starter.starterChordCharts, ...keyVersionIds.map((id) => starter.starterById(id))]) {
     const r = await library.add(song(s.id), { now: 1 });
     ran++;
     assert.notEqual(r, s.id, 'starter "' + s.id + '": the copy must not be stored under the starter\'s id');

@@ -272,6 +272,26 @@ never drift out of step with what the app actually does; no code changed to "fix
 whether N should mean "this song's steps" or "this pathway's one qualifying row" is a product
 decision this unit's scope does not cover.
 
+## Backing tracks (Gap 2)
+
+Real clicks through the built page with a synthetic band recording (a click on every beat and a
+chord that changes on each bar line, `tests/helpers/backing-wav.mjs`), proof
+`node --test tests/characterization/songs-backing.test.mjs tests/characterization/songs-backing-ui.test.mjs`:
+
+- **J-B1** Hot Cross Buns (a 100 bpm chart) gets a 90 bpm recording: bar 1 is found at 1.00 s
+  (±50 ms), "Play it" plays the recording, the try plays it from the phrase's downbeat (±20 ms) for
+  one bar at full speed, and notes played on the recording's 90 bpm beat pass.
+- **J-B2** Removing the track brings back the app's own sound; nothing from the recording plays.
+- **J-B4** A guitar (microphone) cannot start a try until **Check the microphone** passes.
+- **J-B5** No timing for this output yet: **Your turn** asks for **Set timing** and starts nothing.
+- A file that is not audio is refused and nothing is kept.
+- UI checks: the add button is in the open song's own action row; every lesson control is on the
+  lesson screen with nothing to open; every label is in `tests/fixtures/wording/backing.json`; no
+  backing line shows twice; axe (WCAG 2.1 AA) passes with the controls showing.
+
+J-B3 (a band that speeds up and slows down) is a unit cross check through the real analysis:
+`node --test tests/unit/backing-pipeline.test.mjs`.
+
 ## Known gaps
 
 - **F1 — closed.** Progress now also renders a "Tries with help / Passed on your own / Retained

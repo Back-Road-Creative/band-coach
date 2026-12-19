@@ -259,6 +259,16 @@
   /* P4-9: the plain-words fingering line shown instead of a tab for a bowed,
      keyboard or harmonica step. */
   .panel-songs-fingering { color: var(--muted); }
+  /* Strum-along (src/ui/songs/strum-view.js): the strums wrap on a phone, the one sounding now is marked. */
+  .panel-songs-strum-row { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; padding: 0; margin: 0; }
+  .panel-songs-strum-cell { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--muted); border-radius: 6px; font-weight: 600; }
+  .panel-songs-strum-cell.is-now { outline: 3px solid currentColor; }
+  .panel-songs-strum-shapes { list-style: none; padding: 0; display: grid; gap: 6px; margin: 0.5rem 0; }
+  /* Typed chord chart: its own block in Add a song, label above each box. */
+  .panel-songs-chart { display: grid; gap: 0.35rem; justify-items: start; margin: 1rem 0 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--muted); }
+  .panel-songs-chart textarea { width: min(100%, 30rem); }
+  .panel-songs-strum-note, .panel-songs-strum-next { color: var(--muted); }
+  #songsChordChart { display: block; width: 100%; max-width: 30em; }
   .panel-songs-practice button { align-self: flex-start; }
   .panel-songs-transport { display: flex; flex-wrap: wrap; gap: 5px; }
   /* F14: on a phone the transport (Play it / Your turn / Next) is fixed to the bottom of the screen while a lesson is open (it only exists inside the lesson section); the section's bottom padding leaves room so nothing hides under it, and the inset keeps it clear of a home bar or notch. */
@@ -771,6 +781,10 @@
     body.printing-song .songs-print-sheet { display: block; position: absolute; top: 0; left: 0; width: 100%; color: #000; background: #fff; }
   }
   .panel-songs-rate { color: var(--muted); font-size: 0.8125rem; margin: 0; }
+  /* Gap 2: backing-track controls. Each option keeps its box and words together; options wrap between, never inside. */
+  .panel-songs-backing-opt, .panel-songs-backing-level { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; margin: 0.25rem 0.9rem 0.25rem 0; }
+  .panel-songs-backing-nudge, .panel-songs-backing-pin { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0.35rem 0; }
+  .panel-songs-backing-nudge button { min-width: 4.2rem; }
 .midi-details pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
 
   .kit-setup { flex: 1 1 100%; min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: 6px; padding: 10px; }

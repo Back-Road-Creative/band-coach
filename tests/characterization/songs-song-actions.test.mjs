@@ -41,8 +41,8 @@ test('an open song shows one row of named actions', async (t) => {
   const actionTexts = await page.evaluate(
     "Array.from(document.querySelectorAll('.panel-songs-song-actions button')).map(b => b.textContent)"
   );
-  // P3-9 adds Print; the SVG sheet download follows it.
-  assert.deepEqual(actionTexts, ['Edit notes', 'Play along', 'Export', 'Share', 'Save a copy', 'Print', 'Download sheet (SVG)']);
+  // P3-9 adds Print; the SVG sheet download follows it. Gap 2 adds "Add backing track" after Play along.
+  assert.deepEqual(actionTexts, ['Edit notes', 'Play along', 'Add backing track', 'Export', 'Share', 'Save a copy', 'Print', 'Download sheet (SVG)']);
 
   const practiceVisible = await page.evaluate("document.querySelector('.panel-songs-practice').hidden === false");
   assert.ok(practiceVisible, 'the practice section is visible below the action row');

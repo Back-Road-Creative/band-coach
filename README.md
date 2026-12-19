@@ -848,6 +848,42 @@ You do not have to remember to open Songs: in a later session, today's plan line
 first ("Today: review Hot Cross Buns, bars 3-4, then ..."), and a **Review** button beside the
 instrument options opens that song and part at the review, on the instrument it was queued for.
 
+## Strum-along
+
+Strum-along teaches a song by its chords, on a guitar-family instrument or a keyboard. Three ways in:
+Songs' "Add a song" section has a "Type a chord chart" box (`G C G D` for one chord a bar, or bar
+lines such as `| G | C D | % |`, where two chords split a bar evenly and `%` repeats the bar before;
+an optional `3/4` and `100 bpm` before the first chord set the metre and tempo), and "Strum along to
+this chart" saves it to your songs and opens its lesson straight away; two built-in chord charts,
+"Red River Valley (chords)" and "Oh! Susanna (chords)", are listed on the guitar family and the
+keyboard only (`src/song/starter/chord-charts.js`); and any other song that carries chord changes
+offers "Strum the chords" beside its parts. A chart that cannot be read is refused in plain words
+(which bar, which chord) and nothing is saved (`src/song/chord-chart.js`).
+
+The lesson (`src/song/chord-lesson.js`) runs per four bars: the chord shapes in order at any speed,
+then changing chords on the beat (one strum a bar, 75% speed), then the strum pattern at 55% (four
+downs a bar in 4/4, one strum per beat), then a tempo ladder to full speed; then the whole song. Each
+step shows every strum with its chord and a down arrow, the hand shape for each chord (low string to
+high on a guitar, root in the bass, with no muted string in the middle of the shape; the chord's
+notes on a keyboard), and, during a try, the chord coming next one beat before it comes
+(`src/ui/songs/strum-view.js`).
+
+A strum passes when the right chord rings AND a strum lands within 150 ms of the beat
+(`src/song/strum.js`). Strum direction is not judged, and the screen says so: a microphone hears a
+down-strum and an up-strum the same way. Extra strums between the written ones never fail a try. The
+chord is read from the microphone's spectrum with thresholds of its own (weakest chord tone above
+0.10, score above 0.60), measured on synthetic strummed chords: the held-chord trainer's numbers
+(0.17, 0.5) rejected genuine strums and accepted a chord with a wrong note added, so they were left
+for the trainer and strums got their own (`tests/unit/strum.test.mjs` keeps the table). A very
+bass-heavy strum can leave the third under the floor; that has not been checked on a real guitar.
+A keyboard played over MIDI or on the on-screen keys is judged from the keys pressed instead: the
+keys pressed in the last 1.2 seconds make the chord, and a press more than 80 ms after the last one
+counts as a new strum.
+
+Proof: `node --test tests/unit/chord-chart.test.mjs tests/unit/strum.test.mjs tests/unit/chord-lesson.test.mjs tests/unit/strum-view.test.mjs tests/unit/starter-chord-charts.test.mjs tests/characterization/songs-strum-along.test.mjs`.
+The browser test delivers synthetic chord sound through the debug hook; no real guitar, real
+microphone or real keyboard has been tried with strum-along yet.
+
 ## Play along with a recording
 
 The "Play Along" panel (`src/ui/playalong.js`) opens an audio file of a song, works out its
@@ -858,6 +894,54 @@ a duet with yourself, with no file to save or open first. The capture never leav
 mic permission is only asked for on that press; the pure chunk-accumulation logic (one bounded,
 five-minute-capped `Float32Array` out of whatever small buffers the mic hands back) lives in
 `src/audio/take-recorder.js`.
+
+## Backing tracks
+
+A song can carry a recording of itself: the full mix, or a copy with your part taken out (Moises
+and similar tools make one). Open the song, press **Add backing track** in its row of actions, and
+pick the file. Every check runs before anything is kept: an MP3, WAV, M4A, OGG or FLAC file, up to
+60 MB and 12 minutes, that decodes, whose beat can be found and that is long enough for the chart.
+The recording stays in this browser on this device (its own IndexedDB database,
+`bandcoach-backings`, which **Erase all my data** removes too); it is never inside the song, so
+the song, backups and older copies of the app are unchanged by it. Backups do not include the
+recording.
+
+The chart follows the recording, not a flat offset (`src/song/backing-align.js`): the recording's
+beat track (`src/audio/analysis/analyse.js`) is matched beat for beat to the chart, the chart's
+tempo becomes the recording's, and every step is played, counted in and judged on it. A band that
+speeds up or slows down stays in time to the last bar. A beat tracker that locked to double or half
+time is read at the right rate. The lesson screen says where bar 1 starts, names any bars where the
+beat was hard to follow, and has **Move bar 1** buttons (±0.01 s, ±0.1 s), **Hear bar 1 with
+clicks**, and a way to pin any bar to a time.
+
+On each timed step the lesson plays that step's stretch of the recording under your part, slower at
+the same pitch on a slow step (the app's own WSOLA stretcher, phrase by phrase). The recording
+starts at a low level, fades in and goes through a limiter, so it never starts at a sudden full
+volume. **Track volume**, **Play the part too** (the app's own sound on top, off by default),
+**Click** and **Play without the track** sit on the lesson screen. Untimed steps (play the drums in
+order, find the notes) never play it.
+
+Two checks run before a try with a backing starts, and the try does not start until both pass:
+
+- **Timing for this output.** Speakers and Bluetooth headphones have different delays, so
+  **Set timing** (tap along with eight clicks) is asked for once per output device, and again
+  when the device changes. Judging with a backing uses that device's figure.
+- **The microphone does not hear the track.** For a microphone instrument (and an acoustic kit),
+  **Check the microphone** listens to the room, then to the track playing at your volume. If the
+  mic hears the track above what it would judge, the track would be scored as your playing, so the
+  try is refused until you use headphones or turn it down. A MIDI keyboard or an e-kit over MIDI
+  skips this check.
+
+Drum charts come from a MIDI file (channel 10) or a Guitar Pro file: a GP5 drum track (track flag)
+or a GP7/8 drumKit track imports as a drum part, each note played as its articulation's General
+MIDI sound (`src/song/import-gp5.js`, `src/song/import-gp7.js`).
+
+What has been tested: the alignment against synthetic recordings run through the real beat tracker
+(steady, and speeding up and slowing down; every bar within 20 ms), and the whole flow in headless
+Chromium with a synthetic recording (`tests/characterization/songs-backing.test.mjs`,
+`songs-backing-ui.test.mjs`). Not yet tested: a real band recording, a real kit or guitar played
+along, and Bluetooth headphones. Those are the W8, K3 and G2 rows a release now has to record
+(`docs/required-real-use-rows.json`, see "Releasing").
 
 ## Notation engine
 
@@ -1977,6 +2061,11 @@ one section per candidate, signed by whoever ran it. Its D2/E9 ledger lists, per
 accessibility dimension, which tests cover it in headless Chromium and which still need a person
 on a real device. A PR merge is an engineering hand-off; an unsigned record is a draft, not a
 release.
+
+Every candidate also carries the rows listed in `docs/required-real-use-rows.json` (backing track
+in real Chrome, a real kit along a backing track, real guitar strum-along, and the hand check), each
+with a result from a real run (`docs/hand-test.md` section 2b). `build/check-acceptance-record.mjs`
+refuses the release when one is missing, open, or marked device-only.
 
 ## Browser and device support — what has actually been tested
 

@@ -16,7 +16,9 @@ const DEVICE = /\*\*device-only\b([^*]*)\*\*/i;
 
 const exact = (full) => (h) => (full.startsWith(h.toLowerCase()) ? null : 'not the tag commit');
 
-export function checkRecord(text, sha, { accepts = exact(String(sha).toLowerCase()) } = {}) {
+// `required`: row names (docs/required-real-use-rows.json) that must be in the candidate with a
+// result -- not missing, not open, and not waved through as device-only.
+export function checkRecord(text, sha, { accepts = exact(String(sha).toLowerCase()), required = [] } = {}) {
   const problems = [];
   const lines = text.split('\n');
   let start = -1;
@@ -42,6 +44,12 @@ export function checkRecord(text, sha, { accepts = exact(String(sha).toLowerCase
       if (!dev[1].replace(/^[\s:]+/, '').trim()) problems.push(`row "${row}": device-only needs a reason (**device-only: why only a person on a device can close it**)`);
     } else if (OPEN.test(value)) problems.push(`row "${row}": still open and agent-executable; close it, or mark it **device-only: <reason>**`);
   }
+  for (const name of required) {
+    const line = section.find((l) => l.startsWith('|') && l.split('|').slice(1, -1).map((c) => c.trim())[0] === name);
+    if (!line) { problems.push(`row "${name}": missing; this release needs it run and its result recorded`); continue; }
+    const value = line.split('|').slice(2, -1).join(' | ');
+    if (OPEN.test(value) || DEVICE.test(value) || !value.trim()) problems.push(`row "${name}": needs a result from a real run (open and device-only do not count)`);
+  }
   return { ok: problems.length === 0, problems };
 }
 
@@ -62,7 +70,8 @@ export function gitAccepts(tag, cwd) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [file, sha] = process.argv.slice(2);
   if (!file || !sha) { console.error('usage: check-acceptance-record.mjs <record.md> <sha>'); process.exit(2); }
-  const r = checkRecord(readFileSync(file, 'utf8'), sha, { accepts: gitAccepts(sha, process.cwd()) });
+  const required = JSON.parse(readFileSync(new URL('../docs/required-real-use-rows.json', import.meta.url), 'utf8')).rows;
+  const r = checkRecord(readFileSync(file, 'utf8'), sha, { accepts: gitAccepts(sha, process.cwd()), required });
   for (const p of r.problems) console.error(`::error::acceptance record: ${p}`);
   if (r.ok) console.log(`acceptance record names ${sha.slice(0, 7)} and has no open agent-executable rows`);
   process.exit(r.ok ? 0 : 1);

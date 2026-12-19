@@ -1,0 +1,9 @@
+{
+  "_about": "Rows every release's acceptance record (docs/release-acceptance-record.md) must carry with a real result. build/check-acceptance-record.mjs blocks the release when one is missing, open, or marked device-only. Each is a real run on real hardware; docs/hand-test.md says how to do it.",
+  "rows": [
+    "W8 backing track in real Chrome",
+    "K3 real kit along a backing track",
+    "G2 real guitar strum-along",
+    "Hand check: backing track and strum-along"
+  ]
+}

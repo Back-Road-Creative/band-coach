@@ -44,6 +44,7 @@
 // handled -- 5.1 added a chunk of RSE (Realistic Sound Engine) fields that
 // 5.0 files don't have.
 
+import { pieceForMidi } from '../instruments/drum-kit.js';
 import { songIdentity } from './ident.js';
 import { TICKS_PER_QUARTER } from './model.js';
 import { finishImport, IMPORT_DEFAULT_BPM } from './import-common.js';
@@ -401,7 +402,7 @@ function readMeasureHeader(reader, carry, isFirst) {
 // unreadable.
 function readTrackHeader(reader, isFirst, minor) {
   if (isFirst || minor === 0) reader.u8(); // separator byte
-  reader.u8(); // track flags: percussion/12-string/banjo/visible/solo/mute/RSE/tuning-visible
+  const flags = reader.u8(); // track flags: percussion/12-string/banjo/visible/solo/mute/RSE/tuning-visible
   const name = readFixedString(reader, 40);
   const stringCount = reader.i32();
   if (stringCount < 1 || stringCount > 7) {
@@ -431,7 +432,8 @@ function readTrackHeader(reader, isFirst, minor) {
     reader.skip(4); // 3-band equalizer (3 knobs + gain)
     skipRSEInstrumentEffect(reader, minor);
   }
-  return { name, tuning, channelIndex };
+  // Bit 0 marks a drum track; channel 10 (index 9) is the General MIDI percussion channel.
+  return { name, tuning, channelIndex, drums: (flags & 1) === 1 || channelIndex === 9 };
 }
 
 // Beat duration byte -> quarter notes: -2 whole, -1 half, 0 quarter,
@@ -599,6 +601,17 @@ export function importGp5(bytes, options = {}) {
   tracks.forEach((track, ti) => {
     const instrument = channels[track.channelIndex] ? channels[track.channelIndex].instrument : 0;
     const strings = [...notesByTrackString[ti].keys()].sort((a, b) => a - b);
+    // A drum track's "fret" is the General MIDI percussion number (its strings are tuned to 0),
+    // so every string joins one drum part, each note tagged with its kit piece -- the same shape
+    // a channel-10 MIDI track gets (src/song/import-midi.js).
+    if (track.drums) {
+      const all = strings.flatMap((si) => notesByTrackString[ti].get(si)).sort((a, b) => a.start - b.start || a.midi - b.midi);
+      if (all.length === 0) return;
+      let unmapped = 0;
+      const notes = all.map((n) => { const piece = pieceForMidi(n.midi); if (piece === null) unmapped++; return { ...n, piece }; });
+      parts.push({ id: `track-${ti + 1}-drums`, name: `${track.name || `Track ${ti + 1}`} (percussion)`, role: 'percussion', notes, unmapped });
+      return;
+    }
     for (const stringIndex of strings) {
       const notes = notesByTrackString[ti].get(stringIndex);
       if (notes.length === 0) continue;

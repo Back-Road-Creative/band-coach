@@ -122,7 +122,14 @@ test('the voices budget fails loudly if its module is renamed away', async () =>
 // U34a (learn the keyboard's lowest and highest key, both languages) measured
 // 1,368,304 on top of it, +5,655, which is 5,156 over. 1.35MB leaves about
 // 47KB past U34a and still no room for a media library.
-const TOTAL_BUDGET_BYTES = Math.floor(1.35 * 1024 * 1024);
+// Raised again to 1.45MB (2026-12-18), measured the same way: main (24d558c)
+// built to 1,413,247 bytes, 2,330 under. PR 1 of the play-real-songs plan --
+// backing tracks under song lessons (align, store, gates, player, Songs wiring,
+// Guitar Pro drum import, English and Spanish strings) plus strum-along (typed
+// chord charts, strummed-chord judging, chord lessons, strum view) -- built to
+// 1,491,838, +78,591, which is 76,261 over. The release file it ships as is
+// 853,289 bytes (comments stripped). 1.45MB leaves about 28KB past PR 1.
+const TOTAL_BUDGET_BYTES = Math.floor(1.45 * 1024 * 1024);
 
 test('the built single-file app stays under its total size ceiling', async () => {
   const outDir = mkdtempSync(join(tmpdir(), 'band-coach-total-budget-'));

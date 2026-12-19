@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +41,9 @@ ${rows}
 | 320 px | x | **open** |
 `;
 const good = '| Automated checks | CI green |\n| Manual runs | **device-only: needs a real MIDI keyboard** |';
+// A good record for the CLI also carries every required real-use row with a result.
+const requiredRows = JSON.parse(readFileSync(new URL('../../docs/required-real-use-rows.json', import.meta.url), 'utf8')).rows;
+const goodCli = good + requiredRows.map((r) => '\n| ' + r + ' | PASS, recorded run |').join('');
 
 test('a correct record passes, short or full sha, older and ledger open cells ignored', () => {
   assert.deepEqual(checkRecord(rec(good), SHA), { ok: true, problems: [] });
@@ -81,8 +84,8 @@ test('the CLI exits non-zero on a stale record and zero on a good one, and says 
     writeFileSync(f, text);
     return spawnSync('node', [script, f, SHA], { encoding: 'utf8' });
   };
-  assert.equal(run(rec(good)).status, 0);
-  const bad = run(rec(good, 'e504c75'));
+  assert.equal(run(rec(goodCli)).status, 0);
+  const bad = run(rec(goodCli, 'e504c75'));
   assert.notEqual(bad.status, 0);
   assert.match(bad.stderr, /does not name 1874d63/);
 });
@@ -108,7 +111,7 @@ test('the CLI accepts a candidate recorded by a docs-only commit and refuses one
   };
   git('init', '-q');
   const cand = commit('src/app.js', 'v1\n', 'code');
-  const recorded = commit('docs/release-acceptance-record.md', rec(good, cand.slice(0, 7)), 'docs: record candidate');
+  const recorded = commit('docs/release-acceptance-record.md', rec(goodCli, cand.slice(0, 7)), 'docs: record candidate');
   const check = (tag) => spawnSync('node', [script, join(repo, 'docs/release-acceptance-record.md'), tag], { cwd: repo, encoding: 'utf8' });
   const ok = check(recorded);
   assert.equal(ok.status, 0, ok.stderr);
@@ -116,4 +119,28 @@ test('the CLI accepts a candidate recorded by a docs-only commit and refuses one
   const stale = check(later);
   assert.notEqual(stale.status, 0, 'code changed after the candidate: the record is stale');
   assert.match(stale.stderr, /src\/app\.js/, 'names the file that changed after the candidate');
+});
+
+// Real-use rows (backing tracks, strum-along): a release must name each one with a result. A
+// missing row, an open one, or one waved through as device-only all block the release, because
+// these are exactly the checks only a real run on real hardware can close.
+test('required real-use rows: present with a result passes', () => {
+  const rows = '| W8 backing track in real Chrome | PASS 2026-12-20, lane report run-42 |\n| Hand check: backing track and strum-along | PASS, Joe, 2026-12-20 |';
+  assert.deepEqual(checkRecord(rec(rows), SHA, { required: ['W8 backing track in real Chrome', 'Hand check: backing track and strum-along'] }).problems, []);
+});
+
+test('required real-use rows: missing, open or device-only each block', () => {
+  const required = ['W8 backing track in real Chrome', 'K3 real kit along a backing track', 'G2 real guitar strum-along'];
+  const rows = '| W8 backing track in real Chrome | **open** |\n| K3 real kit along a backing track | **device-only: needs a kit** |';
+  const r = checkRecord(rec(rows), SHA, { required });
+  assert.equal(r.ok, false);
+  assert.ok(r.problems.some((p) => /W8 backing track in real Chrome/.test(p) && /result/.test(p)), r.problems.join('\n'));
+  assert.ok(r.problems.some((p) => /K3 real kit along a backing track/.test(p) && /result/.test(p)), r.problems.join('\n'));
+  assert.ok(r.problems.some((p) => /G2 real guitar strum-along/.test(p) && /missing/.test(p)), r.problems.join('\n'));
+});
+
+test('the CLI requires the rows listed in docs/required-real-use-rows.json', async () => {
+  const { readFileSync } = await import('node:fs');
+  const list = JSON.parse(readFileSync(new URL('../../docs/required-real-use-rows.json', import.meta.url), 'utf8')).rows;
+  for (const name of ['W8 backing track in real Chrome', 'K3 real kit along a backing track', 'G2 real guitar strum-along', 'Hand check: backing track and strum-along']) assert.ok(list.includes(name), name);
 });
