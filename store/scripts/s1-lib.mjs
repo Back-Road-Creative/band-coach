@@ -43,3 +43,26 @@ export function halfRateMono(left, right) {
   }
   return out;
 }
+
+// The entries of a zip's central directory (zip64 sizes and offsets included).
+export function parseZipDirectory(buf) {
+  const out = [];
+  for (let at = 0; at + 46 <= buf.length && buf.readUInt32LE(at) === 0x02014b50;) {
+    const nameLen = buf.readUInt16LE(at + 28), extraLen = buf.readUInt16LE(at + 30), commentLen = buf.readUInt16LE(at + 32);
+    let csize = buf.readUInt32LE(at + 20), usize = buf.readUInt32LE(at + 24), offset = buf.readUInt32LE(at + 42);
+    const extraEnd = at + 46 + nameLen + extraLen;
+    for (let x = at + 46 + nameLen; x + 4 <= extraEnd;) {
+      const id = buf.readUInt16LE(x), len = buf.readUInt16LE(x + 2);
+      if (id === 1) {
+        let o = x + 4;
+        if (usize === 0xffffffff) { usize = Number(buf.readBigUInt64LE(o)); o += 8; }
+        if (csize === 0xffffffff) { csize = Number(buf.readBigUInt64LE(o)); o += 8; }
+        if (offset === 0xffffffff) { offset = Number(buf.readBigUInt64LE(o)); }
+      }
+      x += 4 + len;
+    }
+    out.push({ name: buf.toString('utf8', at + 46, at + 46 + nameLen), method: buf.readUInt16LE(at + 10), crc: buf.readUInt32LE(at + 16), csize, usize, offset });
+    at = extraEnd + commentLen;
+  }
+  return out;
+}
