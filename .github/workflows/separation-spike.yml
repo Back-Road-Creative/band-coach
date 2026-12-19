@@ -20,12 +20,13 @@ jobs:
       MODEL_REPO: Best-Practice/spleeter-4stems-onnx
       MODEL_REVISION: 486643021f18a4d057d282fff1d11b89a30e9887
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The runner's own Python in a venv (no extra action to pin).
       - name: Install
-        run: pip install numpy onnxruntime soundfile scipy huggingface_hub
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install numpy onnxruntime soundfile scipy huggingface_hub
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - name: Fetch the pinned pipeline
         run: |
           git clone --filter=blob:none "$PIPELINE_REPO" pipeline
@@ -47,7 +48,7 @@ jobs:
       - name: Summary
         run: |
           { echo '## Separation spike (CPU)'; echo '```json'; cat pipeline/spike-result.json; echo '```'; echo '```'; cat model-sha256.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: separation-spike
           path: |
