@@ -4,4 +4,6 @@
 export const FEATURES = Object.freeze({
   // Gap 2: a song's backing recording under its lessons (src/ui/songs/backing-ui.js).
   backingTracks: true,
+  // Gap 1: mute a part of a recording, Windows app only (src/ui/songs/mute-part.js).
+  muteParts: true,
 });
