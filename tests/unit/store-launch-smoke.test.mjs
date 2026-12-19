@@ -20,8 +20,14 @@ const workflow = readFileSync(
   'utf8',
 );
 
+// Changed for Gap 1 (2026-12-19): a passing launch now also needs the
+// separation probe to pass (store/lib/smoke.js, exit code 7 otherwise; see
+// tests/unit/store-smoke-separation.test.mjs), so the passing cases here carry
+// a passing separation. The failing cases are unchanged.
+const SEPARATED = { ok: true, nullDb: -140, progress: 1 };
+
 test('a page that loaded with no errors passes', () => {
-  assert.equal(smokeExitCode({ loaded: true, pageErrors: [], midi: 'ok, inputs 0' }), 0);
+  assert.equal(smokeExitCode({ loaded: true, pageErrors: [], midi: 'ok, inputs 0', separation: SEPARATED }), 0);
 });
 
 test('a page that never loaded fails', () => {
@@ -54,8 +60,8 @@ test('a MIDI request that never answers or never ran fails the launch check', ()
 });
 
 test('a machine with no MIDI devices or no MIDI service still passes: permission was granted', () => {
-  assert.equal(smokeExitCode({ loaded: true, pageErrors: [], midi: 'ok, inputs 0' }), 0);
-  assert.equal(smokeExitCode({ loaded: true, pageErrors: [], midi: 'InvalidStateError: Platform dependent initialization failed.' }), 0);
+  assert.equal(smokeExitCode({ loaded: true, pageErrors: [], midi: 'ok, inputs 0', separation: SEPARATED }), 0);
+  assert.equal(smokeExitCode({ loaded: true, pageErrors: [], midi: 'InvalidStateError: Platform dependent initialization failed.', separation: SEPARATED }), 0);
 });
 
 test('main.js asks for MIDI in the loaded page during the smoke check', () => {

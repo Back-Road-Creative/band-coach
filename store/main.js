@@ -24,7 +24,7 @@ const { app, BrowserWindow, Menu, session, shell, ipcMain, utilityProcess } = re
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { isAllowed, ALLOWED_PERMISSIONS } = require('./lib/permission-policy.js');
-const { SMOKE_FLAG, MIDI_PROBE, smokeExitCode } = require('./lib/smoke.js');
+const { SMOKE_FLAG, MIDI_PROBE, SEPARATION_PROBE, smokeExitCode } = require('./lib/smoke.js');
 const { isSafeExternalUrl } = require('./lib/external-url.js');
 const { createSeparatorService } = require('./lib/separator-service.js');
 
@@ -221,9 +221,24 @@ function createWindow() {
 // shows an error dialog and never exits, which the workflow's timeout
 // catches.
 function runSmokeTest(win) {
-  const state = { loaded: false, failedLoad: null, rendererGone: null, pageErrors: [] };
+  const state = { loaded: false, failedLoad: null, rendererGone: null, pageErrors: [], separation: null };
   const wc = win.webContents;
-  const finish = () => app.exit(smokeExitCode(state));
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    // BC_SMOKE_REPORT (set by store-package.yml) names a file for the verdict's
+    // inputs, so a failed run says why; nothing is written without it.
+    const report = process.env.BC_SMOKE_REPORT;
+    if (report) {
+      try {
+        require('node:fs').writeFileSync(report, JSON.stringify({ ...state, exitCode: smokeExitCode(state) }, null, 2));
+      } catch {
+        // The exit code alone still fails the run.
+      }
+    }
+    app.exit(smokeExitCode(state));
+  };
   wc.on('console-message', (event, level, message) => {
     const lvl = typeof level === 'number' ? level : event && event.level;
     if (lvl === 3 || lvl === 'error') {
@@ -243,11 +258,16 @@ function runSmokeTest(win) {
       (answer) => { state.midi = answer; },
       (error) => { state.midi = 'probe failed: ' + error.message; }
     );
+    // A 5 s CPU separation through the real bridge and models (lib/smoke.js).
+    const askSeparation = wc.executeJavaScript(SEPARATION_PROBE, true).then(
+      (answer) => { state.separation = answer; },
+      (error) => { state.separation = 'probe failed: ' + error.message; }
+    );
     // Give start-up scripts a moment to throw before the verdict.
     const settle = new Promise((resolve) => setTimeout(resolve, 3000));
-    Promise.all([askMidi, settle]).then(finish);
+    Promise.all([askMidi, askSeparation, settle]).then(finish);
   });
-  setTimeout(finish, 45000);
+  setTimeout(finish, 150000);
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
