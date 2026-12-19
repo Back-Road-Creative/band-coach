@@ -101,8 +101,9 @@ export function plainImportWarning(w) {
 // its own copy here, not an import, so src/ui/learn.js stays untouched by
 // this unit (tests/unit/learn-source.test.mjs and every learn.js
 // characterization test are unaffected).
-export function reviewGate(warnings) {
+export function reviewGate(warnings, count) {
   const list = Array.isArray(warnings) ? warnings : [];
-  if (!list.length) return { allowed: true, reason: null };
-  return { allowed: false, reason: 'Fix up the ' + list.length + ' thing' + (list.length === 1 ? '' : 's') + ' to check first, then practice.' };
+  const n = Math.max(list.length, Number.isInteger(count) ? count : 0);
+  if (!n) return { allowed: true, reason: null };
+  return { allowed: false, reason: 'Fix up the ' + n + ' thing' + (n === 1 ? '' : 's') + ' to check first, then practice.' };
 }

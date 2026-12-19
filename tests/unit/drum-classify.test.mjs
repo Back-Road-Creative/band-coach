@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDrumClassifier, classifyHits } from '../../src/audio/drum-classify.js';
-import { SR, noise, normalizePeak, kick, snare, hihat } from '../helpers/drum-hits.mjs';
+import { SR, noise, normalizePeak, biquad, kick, snare, hihat, tom } from '../helpers/drum-hits.mjs';
 
 const FRAME = 2048;
 const HOP = 512;
@@ -132,3 +132,61 @@ test('a sustained 440 Hz sine (a held guitar note) is not heard as a kick or sna
   assert.ok(hits.filter((h) => h.kind === 'kick' || h.kind === 'snare').length <= 1, JSON.stringify(hits));
 });
 
+
+// Layered hits: a hi-hat struck together with a kick or snare. classify() names one drum per
+// hit (kick over snare over hi-hat), so classifyHits() also reports `hat` on a kick or snare
+// hit: the confidence (0.5-1) that a closed hi-hat sounds in the same hit, or null. The hat is
+// summed onto the drum at -6 to -18 dB relative to it; the drum alone must never get one.
+const layered = (drum, hatDb, hatSeed, peakDb = -6) => {
+  const d = drum(), h = hihat(hatSeed), g = hatDb === null ? 0 : Math.pow(10, hatDb / 20);
+  const out = new Float32Array(256 + d.length);
+  for (let i = 0; i < d.length; i++) out[256 + i] = d[i] + g * h[i];
+  return normalizePeak(out, Math.pow(10, peakDb / 20));
+};
+const SEEDS = [1, 7, 13, 29, 41];
+
+test('a kick or snare alone never reports a layered hi-hat (several snare seeds and levels)', () => {
+  for (const peakDb of [-6, -18, -30]) {
+    for (const seed of SEEDS) {
+      for (const [name, drum] of [['kick', kick], ['snare', () => snare(seed)]]) {
+        const hits = classifyHits(layered(drum, null, 0, peakDb), { sampleRate: SR, frameSize: FRAME, hop: HOP });
+        assert.equal(hits.length, 1, `${name} seed ${seed} at ${peakDb}: ${JSON.stringify(hits)}`);
+        assert.equal(hits[0].kind, name);
+        assert.equal(hits[0].hat, null, `${name} seed ${seed} at ${peakDb} dBFS: false hat ${hits[0].hat}`);
+      }
+    }
+  }
+});
+
+test('a hi-hat summed onto a kick or snare at -6 to -18 dB is reported as a layered hat', () => {
+  for (const hatDb of [-6, -12, -18]) {
+    for (const seed of SEEDS) {
+      for (const [name, drum] of [['kick', kick], ['snare', () => snare(seed)]]) {
+        const hits = classifyHits(layered(drum, hatDb, seed + 100), { sampleRate: SR, frameSize: FRAME, hop: HOP });
+        measured.push(`${name}+hat ${hatDb} dB seed ${seed}: ${JSON.stringify(hits)}`);
+        assert.equal(hits.length, 1);
+        assert.equal(hits[0].kind, name, 'the drum is still named first');
+        assert.ok(hits[0].hat >= 0.5 && hits[0].hat <= 1, `${name}+hat at ${hatDb} dB seed ${seed}: hat ${hits[0].hat}`);
+      }
+    }
+  }
+});
+
+test('high-frequency energy that does not die away fast (a cymbal wash) is not a layered hat', () => {
+  // A kick over a slow, crash-like wash above 8 kHz (~1.5 s decay), loud enough to pass the share test.
+  const k = kick(), air = biquad(biquad(noise(k.length, 5), 'hp', 8000), 'hp', 8000);
+  const tau = 1.5 / Math.log(100), wash = new Float32Array(256 + k.length);
+  for (let i = 0; i < k.length; i++) wash[256 + i] = k[i] + 0.05 * air[i] * Math.exp(-i / SR / tau);
+  const hits = classifyHits(wash, { sampleRate: SR, frameSize: FRAME, hop: HOP });
+  measured.push(`kick over a slow wash: ${JSON.stringify(hits)}`);
+  assert.equal(hits[0].kind, 'kick');
+  assert.equal(hits[0].hat, null);
+});
+
+test('a hi-hat alone, or a hit that is not named, carries no layered hat', () => {
+  const hits = classifyHits(layered(() => hihat(3), null, 0), { sampleRate: SR, frameSize: FRAME, hop: HOP });
+  assert.equal(hits[0].kind, 'hihat');
+  assert.equal(hits[0].hat, null);
+  const unnamed = classifyHits(layered(tom, -6, 3), { sampleRate: SR, frameSize: FRAME, hop: HOP });
+  assert.equal(unnamed[0].hat, null, JSON.stringify(unnamed));
+});

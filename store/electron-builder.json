@@ -15,7 +15,9 @@
     "package.json",
     "!node_modules/onnxruntime-node/bin/napi-v*/linux/**",
     "!node_modules/onnxruntime-node/bin/napi-v*/darwin/**",
-    "!node_modules/onnxruntime-node/bin/napi-v*/win32/arm64/**"
+    "!node_modules/onnxruntime-node/bin/napi-v*/win32/arm64/**",
+    "!node_modules/onnxruntime-node/bin/napi-v*/win32/x64/DirectML.dll",
+    "!node_modules/onnxruntime-node/bin/napi-v*/win32/x64/dxcompiler.dll"
   ],
   "asarUnpack": [
     "node_modules/onnxruntime-node/bin/**"
