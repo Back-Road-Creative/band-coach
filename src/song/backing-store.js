@@ -33,7 +33,7 @@ export function checkBackingFile(file, { maxBytes = MAX_BACKING_BYTES, maxSecond
 }
 
 // FNV-1a over the bytes: enough to tell two files apart, never used for security.
-function hashBytes(buf) {
+export function hashBytes(buf) {
   const u8 = new Uint8Array(buf);
   let h = 0x811c9dc5;
   for (let i = 0; i < u8.length; i++) { h ^= u8[i]; h = Math.imul(h, 0x01000193) >>> 0; }

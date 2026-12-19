@@ -16,6 +16,7 @@ import { step as stepHandsTogether } from './core/hands-together-stage.js';
 import { createMidiParser, createHitGuard, describeOutputs, scheduleSong, playOnOutput } from './core/midi.js';
 import { createMidiOutPlayer } from './core/midi-out-player.js';
 import { exportBackup, backupSaveOutcome, restoreBackup } from './core/backup.js';
+import { createBackingStore, BACKING_DB } from './song/backing-store.js';
 import { createNoteState } from './core/note-state.js';
 import { PCKEYS } from './core/pckeys.js';
 import { createTeardown } from './core/session-teardown.js';
@@ -3019,7 +3020,12 @@ import { register as registerPathway } from './ui/pathway.js';
   }
   function noteBackupMade(t) { lastBackupAt = t; try { localStorage.setItem(BACKUP_AT_KEY, String(t)); } catch (e) {} }
   function backupLibrary() { try { return createLibrary(indexedDbStore(indexedDB, 'bandcoach-songs')); } catch (e) { return createLibrary(memoryStore()); } }
-  async function doExportProgress() { return exportBackup({ library: backupLibrary, exportProgressFile, db: DB, appVersion: APP_VERSION, now: Date.now }); }
+  // Songs' backing recordings (src/song/backing-store.js), in a backup only when the learner ticks the box.
+  function backupBackings() { try { return createBackingStore(indexedDbStore(indexedDB, BACKING_DB)); } catch (e) { return createBackingStore(memoryStore()); } }
+  async function doExportProgress() {
+    const includeBackings = !!($('backupIncludeBackings') && $('backupIncludeBackings').checked);
+    return exportBackup({ library: backupLibrary, exportProgressFile, db: DB, appVersion: APP_VERSION, now: Date.now, backings: backupBackings, includeBackings, maxBytes: MAX_IMPORT_BYTES });
+  }
   async function saveBackup() {
     const env = await doExportProgress();
     const blob = new Blob([JSON.stringify(env)], { type: 'application/json' });
@@ -3029,10 +3035,10 @@ import { register as registerPathway } from './ui/pathway.js';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     if (outcome.counted) { noteBackupMade(Date.now()); $('backupNudge').hidden = true; }
-    coach(t(outcome.messageId));
+    coach(t(outcome.messageId, outcome.params));
   }
   async function doImportProgress(textOrChecked) {
-    const r = await restoreBackup(textOrChecked, { library: backupLibrary, importProgressFile, en, applyProfile, writeDB,
+    const r = await restoreBackup(textOrChecked, { library: backupLibrary, backings: backupBackings, importProgressFile, en, applyProfile, writeDB,
       // The profile as it is now, current instrument included, so Undo can put it back.
       snapshot: () => { if (MODS[mod]) DB.mods[mod] = S = sanitizeModel(mod, S, modelNow); return JSON.parse(JSON.stringify(DB)); } });
     if (r.undo) { restoreUndoProfile = r.undo; $('restoreUndo').hidden = false; }

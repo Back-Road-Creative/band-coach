@@ -289,6 +289,12 @@ chord that changes on each bar line, `tests/helpers/backing-wav.mjs`), proof
   lesson screen with nothing to open; every label is in `tests/fixtures/wording/backing.json`; no
   backing line shows twice; axe (WCAG 2.1 AA) passes with the controls showing.
 
+- **J-B7** Play Along: a recording opened there becomes Hot Cross Buns' backing track with
+  **Use as a song's backing track**, and the lesson opens with it; a recording that does not cover
+  the song is refused there and nothing is kept (`tests/characterization/playalong-backing.test.mjs`).
+- **J-B8** Backups: with the box clear the file has no recordings; ticked, the recording goes in and
+  restoring the file puts it back under the song (`tests/characterization/backup-backings.test.mjs`).
+
 J-B3 (a band that speeds up and slows down) is a unit cross check through the real analysis:
 `node --test tests/unit/backing-pipeline.test.mjs`.
 

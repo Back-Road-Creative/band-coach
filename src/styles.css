@@ -785,6 +785,7 @@
   .panel-songs-backing-opt, .panel-songs-backing-level { display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; margin: 0.25rem 0.9rem 0.25rem 0; }
   .panel-songs-backing-nudge, .panel-songs-backing-pin { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0.35rem 0; }
   .panel-songs-backing-nudge button { min-width: 4.2rem; }
+  .pa-backing-list { list-style: none; padding: 0; margin: 0.4rem 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .midi-details pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
 
   .kit-setup { flex: 1 1 100%; min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
