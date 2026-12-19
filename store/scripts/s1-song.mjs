@@ -5,16 +5,16 @@
 // -> truth-drums.wav (one common gain, so the three stay exactly consistent).
 // Usage: node s1-song.mjs <work dir> [song folder pattern, default "01"]
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
-import { Readable } from 'node:stream';
 import { createRequire } from 'node:module';
 import { join, posix } from 'node:path';
 import { isDrumStem } from './s1-lib.mjs';
 
 const { readWav, writeWav16 } = createRequire(import.meta.url)('../lib/wav.js');
 const URL_ZIP = 'https://zenodo.org/records/19683001/files/stems_mixed.zip?download=1';
+const URL_API = 'https://zenodo.org/api/records/19683001/files/stems_mixed.zip/content';
 const MD5 = 'a6ddc38004047879622542f41ab691ed';
 const work = process.argv[2];
 const pattern = new RegExp(process.argv[3] || '(^|[^0-9])0?1([^0-9]|$)');
@@ -23,9 +23,13 @@ mkdirSync(work, { recursive: true });
 const zip = join(work, 'stems_mixed.zip');
 
 if (!existsSync(zip)) {
-  const res = await fetch(URL_ZIP);
-  if (!res.ok) throw new Error('download failed: HTTP ' + res.status);
-  await pipeline(Readable.fromWeb(res.body), createWriteStream(zip));
+  // curl with a named user agent: Zenodo answers Node's default fetch with 403.
+  const agent = 'band-coach-ci (https://github.com/Back-Road-Creative/band-coach)';
+  let lastError;
+  for (const url of [URL_API, URL_ZIP]) {
+    try { execFileSync('curl', ['-L', '--fail', '--retry', '3', '-sS', '-A', agent, '-o', zip, url], { stdio: 'inherit' }); lastError = null; break; } catch (e) { lastError = e; }
+  }
+  if (lastError) throw new Error('download failed: ' + lastError.message);
 }
 const md5 = createHash('md5');
 await pipeline(createReadStream(zip), md5);
