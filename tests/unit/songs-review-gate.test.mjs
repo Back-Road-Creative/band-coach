@@ -16,4 +16,6 @@ test('review.js and song-status.js give the same practice decision', () => {
   for (const warnings of [[], ['Bar 2 beat 3 note unclear'], undefined]) {
     assert.deepEqual(gateFromReview(warnings), gateFromLedger(warnings));
   }
+  // a drum draft's one summary line standing for several unsure hits
+  assert.deepEqual(gateFromReview(['4 hits are marked not sure.', 'A drum left out.'], 5), gateFromLedger(['4 hits are marked not sure.', 'A drum left out.'], 5));
 });

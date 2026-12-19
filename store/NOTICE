@@ -78,3 +78,10 @@ through the onnxruntime-node package:
 
     Copyright (c) Microsoft Corporation. All rights reserved.
     Licensed under the MIT License.
+
+Microsoft Visual C++ runtime
+  msvcp140.dll, msvcp140_1.dll, msvcp140_atomic_wait.dll, vcruntime140.dll and
+  vcruntime140_1.dll are Microsoft's redistributable Visual C++ runtime files
+  (the Visual Studio redist Microsoft.VC*.CRT folder), copied app-local next to onnxruntime so the separator
+  loads on a PC without the Visual C++ Redistributable. They are redistributed
+  under the Microsoft Visual Studio licence terms for redistributable code.

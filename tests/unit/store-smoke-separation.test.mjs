@@ -14,7 +14,10 @@ const { SEPARATION_PROBE, separationPassed, smokeExitCode } = require('../../sto
 const mainJs = readFileSync(new URL('../../store/main.js', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../../.github/workflows/store-package.yml', import.meta.url), 'utf8');
 
-const good = { loaded: true, pageErrors: [], midi: 'ok, inputs 0' };
+// Changed after Gap 1 (2026-12-19): a passing launch also needs the 12-minute
+// run (exit 8 otherwise, tests/unit/store-windows-runtime.test.mjs); `good`
+// carries a passing one so these cases still test the 5 s check alone.
+const good = { loaded: true, pageErrors: [], midi: 'ok, inputs 0', long: { ok: true, seconds: 80, samples: 31752000, expected: 31752000, peakMB: 2000 } };
 
 test('a separation whose parts sum back to the input below -90 dB passes', () => {
   assert.equal(separationPassed({ ok: true, nullDb: -140.2, progress: 1 }), true);

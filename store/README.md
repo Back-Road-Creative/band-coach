@@ -254,6 +254,19 @@ part uses `1 − sum(muted masks)`, so kept + muted is the input (the null test)
   it builds for a non-Windows target (`getNodeModuleExcludedExts` in
   `node_modules/app-builder-lib/out/util/appFileCopier.js`), so a Linux trial build is not a guide to
   what the Windows package carries.
+- **Windows DLLs (after Gap 1):** `onnxruntime.dll` and `onnxruntime_binding.node` import the Visual
+  C++ runtime (`MSVCP140*.dll`, `VCRUNTIME140*.dll`), and Electron ships none (its exe imports no C++
+  runtime; checked on electron-v45.5.0-win32-x64.zip). The package job copies the redistributable
+  runtime (the redist `Microsoft.VC*.CRT` folder, found with vswhere) next to onnxruntime, so the separator loads on a
+  PC without the VC++ Redistributable (`NOTICE`). `DirectML.dll` is delay-loaded by `onnxruntime.dll`
+  (only for the DirectML provider) and `dxcompiler.dll` is not imported, so both (~36 MB) are left
+  out. Import tables read with pefile from the onnxruntime-node 1.31.1 package. A step after packaging
+  fails if a runtime file is missing or a left-out DLL is present.
+- **A full-length job on Windows:** the launch check (`--smoke-test`) also runs a 12-minute song (the
+  gate's longest) through the packaged app and samples the working set of every app process
+  (`app.getAppMetrics()`); it fails (exit 8) if the job fails, comes back short, or the peak passes
+  `LONG_PEAK_MB_CEILING` in `lib/smoke.js` (4,800 MB). First measurement on the GitHub Windows runner: a
+  12-minute song in 28.5 s, 3,183 MB peak across all app processes.
 
 ### Utility process and the `runAsNode` fuse
 

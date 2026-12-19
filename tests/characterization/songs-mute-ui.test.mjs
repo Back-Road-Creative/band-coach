@@ -95,3 +95,40 @@ test('Mute a part: reach, reviewed wording, no duplicates, label in name, keyboa
   await scan(page, 'Mute a part, done');
   assert.deepEqual(page.exceptions, []);
 });
+
+// Layout: the four "Leave out:" boxes sit in one row on a desktop and in two rows of two under the
+// "Leave out:" label on a phone (390 px), instead of wrapping onto three ragged lines.
+test('Mute a part: the Leave out boxes are one row on a desktop and a two-by-two grid on a phone', async (t) => {
+  for (const [name, vp, rows] of [['desktop', { width: 1280, height: 900 }, 1], ['phone', { width: 390, height: 844, mobile: true, deviceScaleFactor: 2 }, 2]]) {
+    const page = await launchPage(HTML_PATH, { initScript: FAKE_MIDI_INIT + FAKE_SEPARATOR_INIT });
+    t.after(() => page.close());
+    await page.setViewport(vp);
+    await midiAddPort(page, 'kbd-1', 'Test keyboard');
+    await page.evaluate("window.__coach.setMod('kbd')");
+    await page.evaluate("window.__coach.openPanel('songs')");
+    await page.waitFor("document.querySelectorAll('.panel-songs-row button').length > 0");
+    await page.evaluate("Array.from(document.querySelectorAll('.panel-songs-row button')).find(b => b.textContent === 'Hot Cross Buns').click()");
+    await page.waitFor("document.querySelector('.panel-songs-practice h4')");
+    await page.evaluate("document.querySelector('.panel-songs-song-actions .panel-songs-action-backing').click()");
+    await page.waitFor(`!!${GO} && ${GO}.offsetParent !== null`);
+    const box = await page.evaluate(`(() => {
+      const g = document.querySelector('.panel-songs-mute-parts');
+      const r = (e) => e.getBoundingClientRect();
+      const boxes = Array.from(g.querySelectorAll('label')).map((l) => ({ left: Math.round(r(l.querySelector('input')).left), top: Math.round(r(l.querySelector('input')).top), right: r(l).right, size: Math.round(r(l.querySelector('input')).width) }));
+      const lead = r(g.querySelector(':scope > span'));
+      return { boxes, leadBottom: Math.round(lead.bottom), groupRight: r(g).right };
+    })()`);
+    const tops = [...new Set(box.boxes.map((b) => b.top))];
+    assert.equal(box.boxes.length, 4, name);
+    assert.equal(tops.length, rows, name + ': rows of boxes ' + JSON.stringify(box.boxes));
+    assert.equal(new Set(box.boxes.map((b) => b.size)).size, 1, name + ': every box the same size (a wrapped label must not squeeze its box) ' + JSON.stringify(box.boxes));
+    assert.ok(box.boxes.every((b) => b.right <= box.groupRight + 1), name + ': no box spills past the group ' + JSON.stringify(box));
+    if (rows === 2) {
+      assert.deepEqual(box.boxes.map((b) => b.top), [tops[0], tops[0], tops[1], tops[1]], name + ': two to a row, in order');
+      assert.equal(box.boxes[0].left, box.boxes[2].left, name + ': first column lines up');
+      assert.equal(box.boxes[1].left, box.boxes[3].left, name + ': second column lines up');
+      assert.ok(box.leadBottom <= Math.min(...box.boxes.map((b) => b.top)), name + ': "Leave out:" sits above the boxes');
+    }
+    assert.deepEqual(page.exceptions, [], name);
+  }
+});

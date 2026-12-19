@@ -24,7 +24,7 @@ const { app, BrowserWindow, Menu, session, shell, ipcMain, utilityProcess } = re
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { isAllowed, ALLOWED_PERMISSIONS } = require('./lib/permission-policy.js');
-const { SMOKE_FLAG, MIDI_PROBE, SEPARATION_PROBE, smokeExitCode } = require('./lib/smoke.js');
+const { SMOKE_FLAG, MIDI_PROBE, SEPARATION_PROBE, LONG_PROBE, smokeExitCode } = require('./lib/smoke.js');
 const { isSafeExternalUrl } = require('./lib/external-url.js');
 const { createSeparatorService } = require('./lib/separator-service.js');
 
@@ -221,7 +221,7 @@ function createWindow() {
 // shows an error dialog and never exits, which the workflow's timeout
 // catches.
 function runSmokeTest(win) {
-  const state = { loaded: false, failedLoad: null, rendererGone: null, pageErrors: [], separation: null };
+  const state = { loaded: false, failedLoad: null, rendererGone: null, pageErrors: [], separation: null, long: null };
   const wc = win.webContents;
   let done = false;
   const finish = () => {
@@ -259,15 +259,29 @@ function runSmokeTest(win) {
       (error) => { state.midi = 'probe failed: ' + error.message; }
     );
     // A 5 s CPU separation through the real bridge and models (lib/smoke.js).
+    // Then a 12-minute one (the gate's longest), with the peak memory of every
+    // app process sampled while it runs (lib/smoke.js LONG_PROBE, longPassed).
     const askSeparation = wc.executeJavaScript(SEPARATION_PROBE, true).then(
       (answer) => { state.separation = answer; },
       (error) => { state.separation = 'probe failed: ' + error.message; }
-    );
+    ).then(() => {
+      let peakMB = 0;
+      const sample = () => {
+        const kb = app.getAppMetrics().reduce((sum, m) => sum + ((m.memory && m.memory.workingSetSize) || 0), 0);
+        peakMB = Math.max(peakMB, Math.round(kb / 1024));
+      };
+      sample();
+      const timer = setInterval(sample, 250);
+      return wc.executeJavaScript(LONG_PROBE, true).then(
+        (answer) => { clearInterval(timer); sample(); state.long = answer && typeof answer === 'object' ? { ...answer, peakMB } : answer; },
+        (error) => { clearInterval(timer); state.long = 'probe failed: ' + error.message; }
+      );
+    });
     // Give start-up scripts a moment to throw before the verdict.
     const settle = new Promise((resolve) => setTimeout(resolve, 3000));
     Promise.all([askMidi, askSeparation, settle]).then(finish);
   });
-  setTimeout(finish, 150000);
+  setTimeout(finish, 420000);
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
