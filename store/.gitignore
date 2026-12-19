@@ -2,3 +2,4 @@ node_modules/
 app/
 release/
 electron-builder.generated.json
+models/
