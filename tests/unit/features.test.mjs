@@ -14,3 +14,9 @@ test('Songs checks the switch before offering or using a backing track', () => {
   assert.match(src, /FEATURES\.backingTracks && backing\.has\(song\.id\)/);
   assert.match(src, /if \(FEATURES\.backingTracks\) songHeaderSection\.appendChild\(headerBackingButton\(song\)\)/);
 });
+
+test('muting a part has its own switch, on by default, and Songs checks it before offering it', () => {
+  assert.equal(FEATURES.muteParts, true);
+  const src = readFileSync(new URL('../../src/ui/songs.js', import.meta.url), 'utf8');
+  assert.match(src, /muteOffer\(FEATURES\.muteParts, window\.bandCoachSeparator\)/);
+});

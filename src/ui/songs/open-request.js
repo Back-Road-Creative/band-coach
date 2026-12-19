@@ -18,8 +18,13 @@ export function renderPlayItOnCards(song, partId, currentInstrumentId, onPick) {
   const section = el('section', { class: 'panel-songs-play-on', 'aria-label': 'Play it on…' });
   section.appendChild(el('h5', { text: 'Play it on…' }));
   const list = el('ul', { class: 'panel-songs-play-on-list' });
+  // A drum part lists only the instruments that can play some of it (the kit); a card per melodic
+  // instrument with every note skipped says nothing.
+  const part = (song.parts || []).find((p) => p.id === partId);
+  const drums = !!part && part.role === 'percussion';
   READY_INSTRUMENTS.forEach((instrument) => {
     const f = feasibility(song, partId, instrument);
+    if (drums && f.level === 'unplayable') return;
     const isCurrent = instrument.id === currentInstrumentId;
     const card = el('li', {
       class: 'panel-songs-instrument-card' + (isCurrent ? ' panel-songs-instrument-card-current' : ''),

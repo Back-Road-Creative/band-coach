@@ -59,8 +59,72 @@ jobs:
           echo "release.yml never finished for $GITHUB_SHA within the wait, so the Store package is blocked. Once release.yml passes for this tag, re-run this workflow's failed jobs, or push a fixed commit and a new tag." >&2
           exit 1
 
+  # Gap 1 ("mute a part of any song"): the separator's quality gate with the
+  # REAL models. Fetches the four pinned Spleeter models (SHA-256 checked by
+  # store/scripts/fetch-models.mjs), runs the separator tests with
+  # onnxruntime-node required (BC_REQUIRE_ORT turns the real-runtime test's skip
+  # into a failure), then separates a 3-minute mix of known parts and fails
+  # unless the null test is below -90 dB, "minus drums" scores SDR >= 9 dB and
+  # the drums SDR >= 7 dB (store/scripts/separation-known-answer.mjs). The
+  # package job waits for it, so no .appx is built on an engine that fails.
+  # ELECTRON_SKIP_BINARY_DOWNLOAD: nothing here starts Electron.
+  # ONNXRUNTIME_NODE_INSTALL=skip: onnxruntime-node's install script otherwise
+  # fetches CUDA binaries on linux/x64; only the bundled CPU build is used.
+  separation-known-answer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # The same guard as the package job: nothing installs for a tag that
+      # does not match package.json (tests/unit/tag-workflow-version-guard.test.mjs).
+      - name: tag must match package.json version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          pkg_version="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$pkg_version" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $pkg_version" >&2
+            exit 1
+          fi
+
+      - name: install the store shell
+        working-directory: store
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+          ONNXRUNTIME_NODE_INSTALL: skip
+        run: npm ci
+
+      - name: fetch the pinned models
+        working-directory: store
+        run: node scripts/fetch-models.mjs
+
+      - name: separator tests on the real runtime
+        env:
+          BC_REQUIRE_ORT: '1'
+        run: node --test tests/unit/store-separate-stft.test.mjs tests/unit/store-separate-pipeline.test.mjs tests/unit/store-separate-gate.test.mjs tests/unit/store-separate-models.test.mjs tests/unit/store-separator-worker.test.mjs tests/unit/store-separation-known-answer.test.mjs
+
+      - name: known-answer separation with the real models
+        working-directory: store
+        run: node scripts/separation-known-answer.mjs --out known-answer.json
+
+      - name: summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## Separation known-answer check (real models, CPU)'
+            echo '```json'
+            cat store/known-answer.json 2>/dev/null || echo '{"error": "no result written"}'
+            echo '```'
+            nproc
+          } >> "$GITHUB_STEP_SUMMARY"
+
   package:
-    needs: release-gate
+    needs: [release-gate, separation-known-answer]
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
@@ -94,6 +158,12 @@ jobs:
       - name: install the store shell
         working-directory: store
         run: npm ci
+
+      # The four Spleeter models ship in the package as extraResources
+      # (resources/models). Pinned by SHA-256; a mismatch fails here.
+      - name: fetch the pinned separation models
+        working-directory: store
+        run: node scripts/fetch-models.mjs
 
       # A PR has no Store identity (repository variables are not the point of a
       # dependency bump, and a fork PR cannot read them), so it packages with
@@ -148,15 +218,21 @@ jobs:
       - name: launch the packaged app (must load the page and exit 0)
         working-directory: store
         shell: pwsh
+        # The check now also separates 5 s of synthetic stereo through the
+        # packaged app's bridge, utility process and real models (exit 7 if the
+        # null test is not below -90 dB). BC_SMOKE_REPORT makes main.js write
+        # what it saw, printed here so a failure says why.
         run: |
           $exe = 'release/win-unpacked/Band Coach.exe'
           if (-not (Test-Path $exe)) { throw "no packaged exe at $exe" }
+          $env:BC_SMOKE_REPORT = Join-Path $PWD 'smoke-report.json'
           $p = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
           $null = $p.Handle
-          if (-not $p.WaitForExit(90000)) {
+          if (-not $p.WaitForExit(240000)) {
             Stop-Process -Id $p.Id -Force
-            throw 'the packaged app did not exit within 90s (a launch crash leaves an error dialog open)'
+            throw 'the packaged app did not exit within 240s (a launch crash leaves an error dialog open)'
           }
+          if (Test-Path $env:BC_SMOKE_REPORT) { Get-Content $env:BC_SMOKE_REPORT }
           if ($p.ExitCode -ne 0) { throw "the packaged app's smoke check exited $($p.ExitCode) (see store/lib/smoke.js)" }
 
       # Partner Center runs the Windows App Certification Kit on every

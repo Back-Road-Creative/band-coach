@@ -135,3 +135,20 @@ test('clicking a card hands that card\'s instrument to onPick', () => {
     delete globalThis.document;
   }
 });
+
+// A drum part (role 'percussion', as the MIDI/GP drum importers and the drum draft make it) lists
+// only the instruments that can play some of it: a card per melodic instrument reading "N notes
+// skipped" for every note said nothing and pushed the review screen's buttons far down.
+test('a drum part shows only the instruments that can play some of it', () => {
+  globalThis.document = { createElement: fakeNode };
+  try {
+    const s = song();
+    s.parts = [{ id: 'drums', name: 'Drums (percussion)', role: 'percussion', notes: [{ start: 0, dur: 120, midi: 36, piece: 'kick' }, { start: 480, dur: 120, midi: 38, piece: 'snare' }] }];
+    const names = all(renderPlayItOnCards(s, 'drums', null, () => {}), (n) => n.attrs.class === 'panel-songs-instrument-name').map((n) => n.textContent);
+    const playable = READY.filter((inst) => feasibility(s, 'drums', inst).level !== 'unplayable').map((inst) => inst.name);
+    assert.ok(playable.length >= 1 && playable.length < READY.length, 'fixture: some but not all instruments can play a drum part');
+    assert.deepEqual(names, playable);
+  } finally {
+    delete globalThis.document;
+  }
+});

@@ -1,0 +1,20 @@
+{
+  "_about": "Reviewed wording for every button, label and heading the Mute a part feature shows (Gap 1). tests/characterization/songs-mute-ui.test.mjs fails if the screen shows one that is not here, so a new or changed label is reviewed by being added to this list in the same change.",
+  "controls": [
+    "Mute a part",
+    "Recording to mute",
+    "Leave out:",
+    "Drums",
+    "Bass line",
+    "Vocals",
+    "Other (guitar, keys and the rest)",
+    "Mute and keep as backing track",
+    "Cancel"
+  ],
+  "afterDrumsMuted": [
+    "Draft a drum chart from the drums"
+  ],
+  "otherEditions": [
+    "Muting a part of a recording (the drums, say) works in the Band Coach Windows app."
+  ]
+}

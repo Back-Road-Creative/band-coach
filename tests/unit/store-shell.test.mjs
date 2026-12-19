@@ -59,13 +59,21 @@ test('main.js denies navigation and window.open away from the app file', () => {
   assert.match(mainJs, /action:\s*['"]deny['"]/);
 });
 
-test('preload.js exists and does not call contextBridge (nothing to expose)', () => {
+// Changed for Gap 1 (2026-12-19): this used to assert that preload.js never
+// calls contextBridge, because the shell had nothing to expose. The separator
+// bridge is now the one deliberate exception, so the check is narrowed rather
+// than dropped: exactly one exposeInMainWorld call, named bandCoachSeparator.
+// Its three calls and their channels are pinned in
+// tests/unit/store-shell-separator.test.mjs.
+test('preload.js exposes only the separator bridge through contextBridge', () => {
   const preload = readFileSync(join(storeRoot, 'preload.js'), 'utf8');
   const code = preload
     .split('\n')
     .filter(line => !line.trim().startsWith('//'))
     .join('\n');
-  assert.doesNotMatch(code, /contextBridge\.exposeInMainWorld/);
+  const calls = [...code.matchAll(/contextBridge\.exposeInMainWorld\(\s*['"]([^'"]+)['"]/g)].map(m => m[1]);
+  assert.deepEqual(calls, ['bandCoachSeparator']);
+  assert.equal((code.match(/exposeInMainWorld/g) || []).length, 1);
 });
 
 const builderConfig = JSON.parse(readFileSync(join(storeRoot, 'electron-builder.json'), 'utf8'));
