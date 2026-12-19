@@ -27,6 +27,7 @@ import { createTakeAccumulator } from '../audio/take-recorder.js';
 import { checkFileSize } from './songs/import-route.js';
 // Gap 2 follow-up: keep the open recording as a song's backing track.
 import { t } from '../core/i18n.js';
+import { escapeHtml } from '../core/escape.js';
 import { INSTRUMENTS } from '../instruments/index.js';
 import { startersForKind } from '../song/starter/for-kind.js';
 import { starterById } from '../song/starter/index.js';
@@ -63,7 +64,7 @@ export function register(panels) {
   panels.register({
     id: 'playalong',
     name: 'Play Along',
-    tag: 'Loop a recording, slower',
+    get tag() { return t('playalong.tag'); },
     color: '#f3c52f',
     mount(el, api) {
       return mountPlayalong(el, api);
@@ -72,49 +73,50 @@ export function register(panels) {
 }
 
 function mountPlayalong(el, api) {
+  const tx = (id) => escapeHtml(t(id));
   el.innerHTML =
     '<div class="panel-playalong">' +
     // P3-11: this panel is reached only from inside Songs, so its heading
     // takes focus in show() (screen readers announce "Play along" the
     // moment it opens, same as editor.js's) and Back to songs sits in the
     // first row, alongside Edit notes' own Back to songs.
-    '<h2 id="paHeading" tabindex="-1">Play along</h2>' +
-    '<p class="pa-intro">Open a recording of a song, or record yourself playing one — a duet with your own earlier take. This finds its tempo, key and chords, then lets you loop any section slower — without changing the pitch — to learn your part. The recording never leaves this device.</p>' +
+    '<h2 id="paHeading" tabindex="-1">' + tx('playalong.title') + '</h2>' +
+    '<p class="pa-intro">' + tx('playalong.intro') + '</p>' +
     '<p id="paSavedHint" class="pa-note" hidden></p>' +
     '<div class="row pa-open">' +
-    '<button type="button" id="paBackToSongsBtn" class="small">Back to songs</button>' +
-    '<label class="small file-label" for="paFileInput" tabindex="0" role="button">Open a recording</label>' +
+    '<button type="button" id="paBackToSongsBtn" class="small">' + tx('playalong.backToSongs') + '</button>' +
+    '<label class="small file-label" for="paFileInput" tabindex="0" role="button">' + tx('playalong.open') + '</label>' +
     '<input type="file" accept="audio/*" id="paFileInput" hidden>' +
-    '<button type="button" id="paRecordBtn" class="small">Record a take</button>' +
+    '<button type="button" id="paRecordBtn" class="small">' + tx('playalong.record') + '</button>' +
     '<span id="paFileName" class="pa-filename"></span>' +
     '</div>' +
     '<p id="paRecordNote" class="pa-note" hidden></p>' +
     '<div id="paProgress" class="pa-progress" hidden>' +
     '<div class="pa-progress-track"><div id="paProgressFill" class="pa-progress-fill"></div></div>' +
-    '<span id="paProgressLabel">Listening&hellip;</span>' +
-    '<button type="button" id="paCancelBtn" class="small">Cancel</button>' +
+    '<span id="paProgressLabel">' + tx('playalong.listening') + '</span>' +
+    '<button type="button" id="paCancelBtn" class="small">' + tx('playalong.cancel') + '</button>' +
     '</div>' +
     '<p id="paError" class="pa-note pa-error" hidden></p>' +
     '<div id="paResults" class="pa-results" hidden>' +
     '<div class="pa-facts row" id="paFacts"></div>' +
     '<div class="row pa-backing"><button type="button" id="paUseBackingBtn" class="small" aria-expanded="false" aria-controls="paBackingPick"></button></div>' +
     '<div id="paBackingPick" class="pa-backing-pick" hidden></div>' +
-    '<p id="paUnsure" class="pa-note" hidden>I&rsquo;m not sure about this one &mdash; the recording may be quiet, noisy, or without a clear beat.</p>' +
-    '<div id="paTimeline" class="pa-timeline" tabindex="0" role="group" aria-label="Song timeline: beats, bars and chords. Drag to select a section to loop."></div>' +
+    '<p id="paUnsure" class="pa-note" hidden>' + tx('playalong.unsure') + '</p>' +
+    '<div id="paTimeline" class="pa-timeline" tabindex="0" role="group" aria-label="' + tx('playalong.timeline') + '"></div>' +
     '<div class="row pa-playhead-row">' +
-    '<label for="paPlayhead" class="small">Playhead</label>' +
+    '<label for="paPlayhead" class="small">' + tx('playalong.playhead') + '</label>' +
     '<input type="range" id="paPlayhead" min="0" max="1000" value="0" step="1">' +
     '<span id="paPlayheadTime">0:00</span>' +
-    '<button type="button" id="paSetStart" class="small">Set loop start here</button>' +
-    '<button type="button" id="paSetEnd" class="small">Set loop end here</button>' +
+    '<button type="button" id="paSetStart" class="small">' + tx('playalong.setStart') + '</button>' +
+    '<button type="button" id="paSetEnd" class="small">' + tx('playalong.setEnd') + '</button>' +
     '</div>' +
     '<p id="paLoopRange" class="pa-note"></p>' +
     '<div class="row pa-practice-controls">' +
-    '<button type="button" id="paPlayBtn" class="primary small">Play loop</button>' +
-    '<label class="small">Speed <input type="range" id="paSpeed" min="50" max="100" step="5" value="80"> <span id="paSpeedVal">80%</span></label>' +
-    '<label class="small"><input type="checkbox" id="paCountIn" checked> Count-in click</label>' +
+    '<button type="button" id="paPlayBtn" class="primary small">' + tx('playalong.play') + '</button>' +
+    '<label class="small">' + tx('playalong.speed') + ' <input type="range" id="paSpeed" min="50" max="100" step="5" value="80"> <span id="paSpeedVal">80%</span></label>' +
+    '<label class="small"><input type="checkbox" id="paCountIn" checked> ' + tx('playalong.countIn') + '</label>' +
     '</div>' +
-    '<p class="pa-note">No pitch change (transpose) here: the slow-down keeps the recording&rsquo;s own pitch, and this panel has no separate pitch-shift control.</p>' +
+    '<p class="pa-note">' + tx('playalong.noTranspose') + '</p>' +
     '</div>' +
     '</div>';
 
@@ -175,8 +177,7 @@ function mountPlayalong(el, api) {
   function showSavedHint() {
     const saved = store.get();
     if (saved && typeof saved.fileName === 'string') {
-      savedHintEl.textContent =
-        'Last time: "' + saved.fileName + '" looped ' + formatTime(saved.loopStart) + '–' + formatTime(saved.loopEnd) + '. Open that file again to pick up where you left off.';
+      savedHintEl.textContent = t('playalong.savedHint', { name: saved.fileName, start: formatTime(saved.loopStart), end: formatTime(saved.loopEnd) });
       savedHintEl.hidden = false;
     } else {
       savedHintEl.hidden = true;
@@ -201,9 +202,9 @@ function mountPlayalong(el, api) {
       d.textContent = text;
       factsEl.appendChild(d);
     };
-    add(result.bpm > 0 ? Math.round(result.bpm) + ' beats a minute' : 'Tempo: not found');
-    add(isLowConfidence(result.key.confidence) ? "Key: I'm not sure" : 'Key: ' + NOTE_NAMES[result.key.tonic] + ' ' + result.key.mode);
-    add(Math.abs(result.tuningCents) < 3 ? 'Tuning: standard (A440)' : 'Tuning: ' + (result.tuningCents > 0 ? '+' : '') + Math.round(result.tuningCents) + ' cents from A440');
+    add(result.bpm > 0 ? t('playalong.tempo', { count: Math.round(result.bpm) }) : t('playalong.tempoNone'));
+    add(isLowConfidence(result.key.confidence) ? t('playalong.keyUnsure') : t(result.key.mode === 'minor' ? 'playalong.keyMinor' : 'playalong.keyMajor', { note: NOTE_NAMES[result.key.tonic] }));
+    add(Math.abs(result.tuningCents) < 3 ? t('playalong.tuningStandard') : t('playalong.tuningCents', { cents: (result.tuningCents > 0 ? '+' : '') + Math.round(result.tuningCents) }));
     unsureEl.hidden = !isLowConfidence(result.confidence);
   }
 
@@ -241,7 +242,7 @@ function mountPlayalong(el, api) {
       region.style.left = pct(loop.start);
       region.style.width = Math.max(0, ((loop.end - loop.start) / duration) * 100) + '%';
       timelineEl.appendChild(region);
-      loopRangeEl.textContent = 'Loop: ' + formatTime(loop.start) + '–' + formatTime(loop.end);
+      loopRangeEl.textContent = t('playalong.loop', { start: formatTime(loop.start), end: formatTime(loop.end) });
     }
   }
 
@@ -296,12 +297,12 @@ function mountPlayalong(el, api) {
   setStartBtn.addEventListener('click', () => {
     if (!transport) return;
     const loop = transport.getLoop();
-    applyLoop(playheadSeconds(), loop.end, 'The loop start has to come before the loop end. Move the playhead earlier, or set the end later first.');
+    applyLoop(playheadSeconds(), loop.end, t('playalong.startAfterEnd'));
   });
   setEndBtn.addEventListener('click', () => {
     if (!transport) return;
     const loop = transport.getLoop();
-    applyLoop(loop.start, playheadSeconds(), 'The loop end has to come after the loop start. Move the playhead later, or set the start earlier first.');
+    applyLoop(loop.start, playheadSeconds(), t('playalong.endBeforeStart'));
   });
 
   speedInput.addEventListener('input', () => {
@@ -331,14 +332,14 @@ function mountPlayalong(el, api) {
       }
       currentGain = null;
     }
-    playBtn.textContent = 'Play loop';
+    playBtn.textContent = t('playalong.play');
   }
 
   function playLoop() {
     if (!recording || !transport) return;
     const actx = api.audio();
     if (!actx) {
-      api.say('Audio is not available right now.', 'no');
+      api.say(t('playalong.noAudio'), 'no');
       return;
     }
     stopLoop();
@@ -372,7 +373,7 @@ function mountPlayalong(el, api) {
     src.start(startAt);
     currentSource = src;
     currentGain = gain;
-    playBtn.textContent = 'Stop';
+    playBtn.textContent = t('playalong.stop');
   }
 
   playBtn.addEventListener('click', () => {
@@ -402,7 +403,7 @@ function mountPlayalong(el, api) {
     fileNameEl.textContent = rec.fileName;
     progressEl.hidden = false;
     setProgress(0);
-    progressLabel.textContent = 'Listening…';
+    progressLabel.textContent = t('playalong.listening');
     cancelled = false;
     try {
       const onProgress = makeCancellableProgress(
@@ -437,10 +438,10 @@ function mountPlayalong(el, api) {
     } catch (e) {
       if (destroyed) return; // nothing left to show an error on
       if (e instanceof AnalysisCancelledError) {
-        errorEl.textContent = 'Analysis cancelled.';
+        errorEl.textContent = t('playalong.cancelled');
       } else {
         api.recordError('playalong:load', e);
-        errorEl.textContent = 'That recording could not be opened or analysed.';
+        errorEl.textContent = t('playalong.cannotOpen');
       }
       errorEl.hidden = false;
     } finally {
@@ -465,7 +466,7 @@ function mountPlayalong(el, api) {
       resetForNewFile();
       fileNameEl.textContent = file.name;
       api.recordError('playalong:load', e);
-      errorEl.textContent = 'That recording could not be opened or analysed.';
+      errorEl.textContent = t('playalong.cannotOpen');
       errorEl.hidden = false;
     }
   }
@@ -581,11 +582,11 @@ function mountPlayalong(el, api) {
   function startRecordingCapture() {
     const actx = api.audio();
     if (!actx) {
-      api.say('Audio is not available right now.', 'no');
+      api.say(t('playalong.noAudio'), 'no');
       return;
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      recordNoteEl.textContent = 'This browser cannot open a microphone here. Open the standalone copy in Chrome.';
+      recordNoteEl.textContent = t('playalong.noMicHere');
       recordNoteEl.hidden = false;
       return;
     }
@@ -594,7 +595,7 @@ function mountPlayalong(el, api) {
       const analysers = api.analysers();
       if (!analysers || !analysers.time) {
         recordBtn.disabled = false;
-        recordNoteEl.textContent = 'The microphone could not be opened.';
+        recordNoteEl.textContent = t('playalong.micFailed');
         recordNoteEl.hidden = false;
         return;
       }
@@ -611,7 +612,7 @@ function mountPlayalong(el, api) {
       const tailSamples = Math.max(1, Math.round((RECORD_CAPTURE_INTERVAL_MS / 1000) * sampleRate));
       const buf = new Float32Array(analysers.time.fftSize);
       recordBtn.disabled = false;
-      recordBtn.textContent = 'Stop recording';
+      recordBtn.textContent = t('playalong.stopRecording');
       captureTimer = setInterval(() => {
         analysers.time.getFloatTimeDomainData(buf);
         const n = Math.min(tailSamples, buf.length);
@@ -621,7 +622,7 @@ function mountPlayalong(el, api) {
       }, RECORD_CAPTURE_INTERVAL_MS);
     }, () => {
       recordBtn.disabled = false;
-      recordNoteEl.textContent = 'The microphone was blocked. Allow it to record a take.';
+      recordNoteEl.textContent = t('playalong.micBlocked');
       recordNoteEl.hidden = false;
     });
   }
@@ -629,16 +630,16 @@ function mountPlayalong(el, api) {
   function stopRecordingCapture() {
     if (captureTimer) clearInterval(captureTimer);
     captureTimer = null;
-    recordBtn.textContent = 'Record a take';
+    recordBtn.textContent = t('playalong.record');
     if (!takeAccumulator) return;
     const took = takeAccumulator.finish();
     takeAccumulator = null;
     if (took.duration < 0.2) {
-      recordNoteEl.textContent = 'That take was too short to use.';
+      recordNoteEl.textContent = t('playalong.takeShort');
       recordNoteEl.hidden = false;
       return;
     }
-    const fileName = 'My take (' + new Date().toLocaleTimeString() + ')';
+    const fileName = t('playalong.takeName', { time: new Date().toLocaleTimeString() });
     analyzeRecording({ pcm: took.pcm, sampleRate: took.sampleRate, duration: took.duration, fileName });
   }
 
