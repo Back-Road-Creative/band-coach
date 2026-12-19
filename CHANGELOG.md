@@ -3,6 +3,16 @@
 Built from the published GitHub releases, newest first. Each section is a short
 summary of that release's notes; the full list is on the release page.
 
+## Unreleased
+
+- New (Windows app): the shell can separate a song into drums, bass, vocals and other on the
+  CPU, fully offline, and give back the song without the parts you mute. It runs Deezer's
+  Spleeter 4-stem models (MIT) on onnxruntime-node in a utility process; the page reaches it
+  only through a three-call bridge, and main checks every request. The page's controls come
+  separately.
+- CI: a known-answer separation check with the real models, and the packaged app's launch check
+  now separates a short synthetic song. The throwaway separation spike is removed.
+
 ## 1.11.0 - 2026-10-26
 
 - New: one screenshot per instrument and state (#544)

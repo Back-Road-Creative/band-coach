@@ -30,7 +30,13 @@ no paid CI, no paid services anywhere in this path.
   "Permission decision" below. Menu: Quit, Reload, Toggle Full Screen, About.
 - `lib/permission-policy.js` — the pure allow/deny decision for `getUserMedia`/Web MIDI requests
   (no Electron import; see "Permission decision" below).
-- `preload.js` — empty on purpose; nothing is exposed via `contextBridge`.
+- `preload.js` — marks `<html>` as the Store shell (`data-shell="store"`) and exposes one bridge,
+  `window.bandCoachSeparator` (three calls; see "Separation" below). Nothing else goes through
+  `contextBridge`, and `ipcRenderer` itself is never exposed.
+- `separator-worker.js`, `lib/separator-service.js`, `lib/separate/*.js` — the separator
+  ("mute a part of any song"); see "Separation" below.
+- `NOTICE` — third-party attributions (the ported STFT code, the Spleeter models, ONNX Runtime).
+  Shipped in the package next to the models (`resources/NOTICE`).
 - `electron-builder.json` — the `appx` packaging config. Identity fields
   (`identityName`/`publisher`/`publisherDisplayName`) are **safe placeholders**
   (`PLACEHOLDER.BandCoach` / `CN=PLACEHOLDER` / `PLACEHOLDER PUBLISHER`); real values come from
@@ -177,6 +183,120 @@ Connect with "the answer was no", with no prompt anywhere. Electron shows no per
 handler is the only answer the page ever gets. `--smoke-test` now makes that call on the packaged
 exe and exits 6 if it is refused, so `store-package` fails before upload if this breaks again.
 
+## Separation: mute a part of any song (Gap 1)
+
+The page hands the shell a song's samples and gets back the song without the parts the player
+muted (drums, bass, vocals and/or other), plus, if asked, what was taken out. It runs fully
+offline, on the CPU, in an Electron **utility process**, so the page stays on `file://`, in the
+sandbox, with the network block, permission handler and fuses unchanged.
+
+### The bridge (`preload.js`)
+
+`window.bandCoachSeparator` has exactly three calls:
+
+| Call | Answer |
+|---|---|
+| `start({ left, right, sampleRate: 44100, mute: [...], wantMuted })` | `Promise` of `{ ok: true, left, right, muted }` or `{ ok: false, code }` |
+| `cancel()` | `Promise` of `{ ok: true }`; the running job then answers `cancelled` |
+| `onProgress(fn)` | an unsubscribe function; `fn` gets `{ done, total }` (splits of about 11.9 s) |
+
+`left`/`right` are `Float32Array` samples at 44100 Hz; `mute` is one to three distinct names from
+`drums`, `bass`, `vocals`, `other`; `wantMuted` is a boolean. The answer's `left`/`right` are the
+kept part as `Float32Array`s of the same length, and `muted` is `{ left, right }` or `null` when
+`wantMuted` is false. `code` is one of `busy`, `too-long`, `bad-input`, `cancelled`,
+`model-missing`, `model-hash`, `failed`. No file paths cross the bridge, and there is no other API.
+
+### What main checks (never trusting the page)
+
+`main.js` answers `separator:start` / `separator:cancel` only from the app's own page
+(`event.senderFrame.url` must be the app file). `lib/separate/gate.js` then refuses anything but a
+plain object with exactly those five keys, two equal-length `Float32Array`s of 1 to
+12 × 60 × 44100 samples (`too-long` past that), all finite, `sampleRate` 44100, a valid `mute`
+list and a boolean `wantMuted` (`bad-input` otherwise: strings, paths, plain arrays, other typed
+arrays, extra keys). One job runs at a time (`busy`). The utility process is forked on the first
+job that passes, and again if it dies (that job answers `failed`). The model directory is main's
+own: `resources/models` when packaged, `store/models` in development.
+
+### The worker and the engine
+
+`separator-worker.js` reads each model file once, checks the bytes against its pinned SHA-256
+(`lib/separate/models.js`) and only then loads them, so nothing can be swapped between the check and
+the load (`model-missing`, `model-hash`). It loads the four `onnxruntime-node` sessions on the CPU
+provider once and keeps them. Audio crosses `process.parentPort` as `ArrayBuffer`s (Electron
+structured-clones them; `utilityProcess` transfers only message ports).
+
+`lib/separate/` is pure (no Electron, no onnxruntime): `stft.js` is a port of the pinned
+pipeline's `stft.py` (periodic Hann 4096, hop 1024, 3072 samples of padding, least-squares
+overlap-add inverse; `istft(stft(x))` matches `x` to 1e-9). `pipeline.js` runs the model contract
+of `separate.py`/`separate4.py` (input `x`, output `y`, float32 `[2, splits, 512, 1024]`, the
+magnitude of the first 1024 of 2049 bins) one 512-frame split at a time, so a 12-minute song never
+holds its whole complex spectrogram. Masks are Spleeter's ratio masks (exponent 2, EPS 1e-10),
+extended above bin 1024 with each frame's mean ("average", `separate4.py`'s default). The kept
+part uses `1 − sum(muted masks)`, so kept + muted is the input (the null test).
+
+### Models and licences
+
+- **Models:** Deezer's Spleeter 4stems, as fp16 ONNX from
+  [Best-Practice/spleeter-4stems-onnx](https://huggingface.co/Best-Practice/spleeter-4stems-onnx)
+  at revision `486643021f18a4d057d282fff1d11b89a30e9887`, about 20 MB each. Spleeter's code and
+  pre-trained models are MIT, Copyright (c) 2019-present Deezer SA (Deezer's JOSS paper says the
+  pre-trained models are MIT too; see `NOTICE`). Pinned SHA-256s are in `lib/separate/models.js`.
+  `node scripts/fetch-models.mjs` downloads them into `store/models/` (gitignored) and fails on a
+  mismatch; they ship as `extraResources`, outside the asar.
+- **Pipeline:** the ONNX packaging and the STFT/mask pipeline are Apache-2.0, from
+  [madewith-bestpractice/spleeter-4stems-onnx](https://github.com/madewith-bestpractice/spleeter-4stems-onnx)
+  at `f59d8480fbf5e5bb20dece0cb1eab02adb725af2` (Copyright 2026 Brendan Fitzpatrick). `stft.js`
+  is a port of its `stft.py`, attributed in `NOTICE` with the changes made.
+- **Runtime:** `onnxruntime-node` 1.31.1 (MIT, Microsoft), exact-pinned in `package.json`. It is
+  an N-API addon (`bin/napi-v6`), so it is not tied to Electron's Node ABI. Its binaries are
+  unpacked from the asar (`asarUnpack`), and the `files` list drops its linux, darwin and win32/arm64
+  binaries, so only win32/x64 ships. electron-builder also drops `.dll` files from `node_modules` when
+  it builds for a non-Windows target (`getNodeModuleExcludedExts` in
+  `node_modules/app-builder-lib/out/util/appFileCopier.js`), so a Linux trial build is not a guide to
+  what the Windows package carries.
+
+### Utility process and the `runAsNode` fuse
+
+`electronFuses.runAsNode` stays `false`. Electron's fuse documentation
+(https://www.electronjs.org/docs/latest/tutorial/fuses, "runAsNode") says the fuse controls whether
+`ELECTRON_RUN_AS_NODE` is respected, that with it disabled `child_process.fork` throws, and points to
+Utility Processes as the replacement for a standalone Node.js process. The `utilityProcess` API
+page (https://www.electronjs.org/docs/latest/api/utility-process) describes `utilityProcess.fork` as a
+child process with Node.js and message ports enabled. Neither page mentions asar or native modules,
+so those were checked by running a packaged build (below).
+
+### CI checks
+
+- `store-package.yml`, job `separation-known-answer` (ubuntu): fetches the pinned models, runs the
+  separator tests with `onnxruntime-node` required (`BC_REQUIRE_ORT=1`), then
+  `scripts/separation-known-answer.mjs`: a 3-minute mix of known parts (a port of the spike's
+  synthesizer; bass and keys match it sample for sample) must give a null test below −90 dB,
+  "minus drums" SDR ≥ 9 dB and drums SDR ≥ 7 dB. The JSON result goes to the run summary. The
+  Windows `package` job waits for it.
+- The `package` job fetches the models before packaging, and the packaged app's `--smoke-test`
+  separates 5 s of synthetic stereo through `window.bandCoachSeparator` (bridge, IPC, gate, utility
+  process, real models) and exits 7 unless kept + muted matches the input below −90 dB
+  (`lib/smoke.js`). The workflow prints the smoke report (`BC_SMOKE_REPORT`).
+- Unit tests (`tests/unit/store-separate-*.test.mjs`, `store-separator-*.test.mjs`,
+  `store-shell-separator.test.mjs`, `store-smoke-separation.test.mjs`, `store-fetch-models.test.mjs`)
+  run in `npm test`. The end-to-end worker test uses the real `onnxruntime-node` with a 4 KB
+  hand-encoded model of the same shape, and skips where `store/node_modules` has no runtime.
+
+### What was checked here, and what was not
+
+Checked on Linux (2026-12-19), not Windows: a packaged `electron-builder --linux dir` build of this
+config, with the fuses applied and the tiny test models swapped in for the real ones (pins patched
+in a throwaway copy, not in this repo), run with `--smoke-test` under Xvfb. The page's bridge call
+went through IPC, the gate, `utilityProcess.fork` of the worker inside `app.asar`, and
+`onnxruntime-node` loaded from `app.asar.unpacked`: null test −154.8 dB, exit 0. A tampered model
+answered `model-hash` and a missing one `model-missing` (exit 7). A 12-minute stereo job (about
+254 MB in, 508 MB back) went through the same path in 24 s with the tiny models on an 8 GB machine.
+
+Not checked: anything on Windows (the first proof is a `store-package` run); the real models in a
+packaged app (CI's smoke step is the first); the real models' quality numbers in JavaScript (CI's
+known-answer job is the first); the speed of a real song on Joe's PC; and whether a separated real
+song sounds right, which is row **S1** in `docs/hand-test.md`.
+
 ## Building a Store submission package
 
 `npm run dist:appx` builds successfully with the committed placeholder identity when
@@ -294,6 +414,8 @@ Store's own install path — see below.
 
 ## What was NOT verified here
 
+- **Separation** on Windows, with the real models in a packaged app, and on a real song: see
+  "Separation: mute a part of any song", "What was checked here, and what was not".
 - **The package has never been built.** This Linux box cannot run `electron-builder --win appx`
   (it needs `makeappx.exe`/`makepri.exe` from the Windows SDK). The first real proof this all
   works is the first `store-package` workflow run on `windows-latest`.

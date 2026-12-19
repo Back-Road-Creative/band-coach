@@ -63,6 +63,12 @@ function bootMain() {
     Menu: { setApplicationMenu() {}, buildFromTemplate: t => t },
     session: { defaultSession: { webRequest: { onBeforeRequest() {} }, setPermissionRequestHandler() {}, setPermissionCheckHandler() {} } },
     shell: { openExternal: url => { opened.push(url); return Promise.resolve(); } },
+    // Added for Gap 1 (2026-12-19): main.js now registers the separator IPC
+    // handlers at startup and forks its utility process on the first job.
+    // These are inert stand-ins; tests/unit/store-shell-separator.test.mjs
+    // exercises them.
+    ipcMain: { handle() {} },
+    utilityProcess: { fork() { throw new Error('not forked in this test'); } },
   };
   const mainPath = join(storeRoot, 'main.js');
   const origLoad = Module._load;
@@ -105,7 +111,9 @@ function runPreload() {
   };
   const sandboxRequire = id => {
     if (id !== 'electron') throw new Error('a sandboxed preload can only require electron, not ' + id);
-    return {};
+    // Added for Gap 1 (2026-12-19): preload.js now also exposes the separator
+    // bridge, so electron must provide contextBridge and ipcRenderer here.
+    return { contextBridge: { exposeInMainWorld() {} }, ipcRenderer: { invoke() {}, on() {}, removeListener() {} } };
   };
   vm.runInNewContext(readFileSync(join(storeRoot, 'preload.js'), 'utf8'), { require: sandboxRequire, document: doc, window: {} });
   parsed = true;
