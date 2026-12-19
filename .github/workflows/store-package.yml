@@ -1,7 +1,18 @@
 name: store-package
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      # S1 (docs/hand-test.md): also separate a real, CC BY 4.0 recording in the
+      # packaged app and score it against its true drumless mix.
+      real_song:
+        description: 'S1: separate a real recording in the packaged app and score it'
+        type: boolean
+        default: false
+      print_clips:
+        description: 'S1: also print the listening clips to the log as base64'
+        type: boolean
+        default: false
   push:
     tags:
       - 'v*'
@@ -321,3 +332,46 @@ jobs:
           name: band-coach-appx
           path: store/release/*.appx
           if-no-files-found: error
+
+      # S1 (real-use row): a real recording through the packaged app. The mix is
+      # built from the stems of a CC BY 4.0 album (store/scripts/s1-song.mjs,
+      # pinned by MD5), the app mutes the drums (exit 9 if it fails or comes
+      # back short), and s1-score.mjs scores the kept track against the true
+      # drumless mix and cuts listening clips. Dispatch-only: a release build
+      # never depends on an outside download.
+      - name: S1 build a real mix with known parts
+        if: github.event_name == 'workflow_dispatch' && inputs.real_song
+        working-directory: store
+        run: node scripts/s1-song.mjs s1
+
+      - name: S1 separate the real song in the packaged app
+        if: github.event_name == 'workflow_dispatch' && inputs.real_song
+        working-directory: store
+        shell: pwsh
+        run: |
+          $exe = 'release/win-unpacked/Band Coach.exe'
+          $env:BC_SMOKE_REPORT = Join-Path $PWD 's1/smoke-report.json'
+          $env:BC_SMOKE_SONG = Join-Path $PWD 's1/mix.wav'
+          $env:BC_SMOKE_SONG_OUT = Join-Path $PWD 's1'
+          $p = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(900000)) { Stop-Process -Id $p.Id -Force; throw 'the packaged app did not finish the real song in 900s' }
+          if (Test-Path $env:BC_SMOKE_REPORT) { Get-Content $env:BC_SMOKE_REPORT }
+          if ($p.ExitCode -ne 0) { throw "the real-song run exited $($p.ExitCode) (see store/lib/smoke.js)" }
+
+      - name: S1 score the kept track and cut listening clips
+        if: github.event_name == 'workflow_dispatch' && inputs.real_song
+        working-directory: store
+        env:
+          PRINT_CLIPS: ${{ inputs.print_clips && '1' || '0' }}
+        run: node scripts/s1-score.mjs s1
+
+      - name: S1 upload the result and clips
+        if: github.event_name == 'workflow_dispatch' && inputs.real_song
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: s1-real-song
+          path: |
+            store/s1/s1-result.json
+            store/s1/song.json
+            store/s1/clip-*.wav

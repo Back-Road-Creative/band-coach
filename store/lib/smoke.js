@@ -95,6 +95,14 @@ function longPassed(long) {
   );
 }
 
+// S1 (real song): when BC_SMOKE_SONG names a WAV, main.js separates it through
+// the separator service and writes what was kept and what was muted next to
+// the report. It must finish and come back at full length; how good it is is
+// scored outside the app (scripts/s1-score.mjs).
+function songPassed(song) {
+  return Boolean(song && typeof song === 'object' && song.ok === true && song.samples === song.expected && song.expected > 0);
+}
+
 // The separation ran, reported progress, and its parts sum back to the input
 // below -90 dB.
 function separationPassed(separation) {
@@ -121,7 +129,7 @@ function midiWasGranted(midi) {
 // renderer never went away, the page logged no errors, the shell granted MIDI,
 // a separation through the real models passed its null test, and the 12-minute
 // run completed at full length under the memory ceiling.
-function smokeExitCode({ loaded, failedLoad, rendererGone, pageErrors, midi, separation, long }) {
+function smokeExitCode({ loaded, failedLoad, rendererGone, pageErrors, midi, separation, long, songRequested, song }) {
   if (rendererGone) return 3;
   if (failedLoad) return 2;
   if (!loaded) return 4;
@@ -129,7 +137,8 @@ function smokeExitCode({ loaded, failedLoad, rendererGone, pageErrors, midi, sep
   if (!midiWasGranted(midi)) return 6;
   if (!separationPassed(separation)) return 7;
   if (!longPassed(long)) return 8;
+  if (songRequested && !songPassed(song)) return 9;
   return 0;
 }
 
-module.exports = { SMOKE_FLAG, MIDI_PROBE, SEPARATION_PROBE, LONG_PROBE, LONG_PEAK_MB_CEILING, separationPassed, longPassed, smokeExitCode };
+module.exports = { SMOKE_FLAG, MIDI_PROBE, SEPARATION_PROBE, LONG_PROBE, LONG_PEAK_MB_CEILING, separationPassed, longPassed, songPassed, smokeExitCode };
