@@ -122,8 +122,12 @@ export function importProgress(text) {
   if (Array.isArray(parsed.songs) && !parsed.songs.every(isPlainObject)) {
     return { ok: false, error: 'That backup file has a damaged song in it, so nothing was changed.', errorId: 'backup.err.damagedSong' };
   }
+  // Backing recordings are optional ("Include backing recordings"); a backup without them has none.
+  if (parsed.backings !== undefined && !(Array.isArray(parsed.backings) && parsed.backings.every(isPlainObject))) {
+    return { ok: false, error: 'That backup file has a damaged recording in it, so nothing was changed.', errorId: 'backup.err.damagedBacking' };
+  }
   const migrated = migrateEnvelope(parsed);
-  return { ok: true, db: migrate(migrated.db), songs: Array.isArray(migrated.songs) ? migrated.songs : [], exportedAt: readExportedAt(parsed.exportedAt) };
+  return { ok: true, db: migrate(migrated.db), songs: Array.isArray(migrated.songs) ? migrated.songs : [], backings: Array.isArray(parsed.backings) ? parsed.backings : [], exportedAt: readExportedAt(parsed.exportedAt) };
 }
 
 // The day the backup was made, in ms, for the restore question; null when the

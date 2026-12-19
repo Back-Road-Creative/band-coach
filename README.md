@@ -392,7 +392,7 @@ restoring one brings both back — a restore replaces your progress and songs to
 songs in the backup cannot be stored on this device, nothing changes: your current progress and
 songs are left exactly as they were. A single song Band Coach can no longer open (one saved before a
 length limit, say) is left out and counted in the message; everything else restores, and that song stays in
-the file. A backup too big to restore (over 64 MB) says so when you save it, and the reminder to back up stays on. An older backup made before songs were included still restores —
+the file. A backup too big to restore (over 64 MB) says so when you save it, and the reminder to back up stays on. Songs' backing recordings (see "Backing tracks") are left out unless **Include backing recordings (larger file)** is ticked; ticked, each goes in with its name, line-up and a hash, as many as keep the file under 64 MB (the save says how many were left out), and restoring puts each back under its song only if its bytes still match that hash (a damaged one is refused and counted in the message). A backup without recordings -- every backup made before, and every one made with the box clear -- restores exactly as it always has. An older backup made before songs were included still restores —
 it just has no songs to bring back. Restoring a backup that holds a song you already have (identical notes and title) keeps the one copy instead of adding a "(2)" duplicate; picking a file again, or "Save a copy", still adds a second song. A backup file that is damaged or was written by a newer Band
 Coach is refused with a message explaining why (in the language you chose), before any "replace your progress" question is asked, and your current progress is left untouched. That question names the day the backup was made, so an old file picked by mistake is easy to spot, and once a restore is done Settings offers "Undo restore", which puts your progress back as it was just before (songs the backup added stay in your library). A quiet reminder appears at the end of a session long enough to be logged (8 answers or more) when you have not saved a
 backup in the last week — never after a session too short to log, since there is nothing yet to lose. If the progress saved on this device cannot be read when Band Coach opens, it says so in the same place, starts fresh and keeps the unreadable copy (a "Save the unreadable copy" button in that notice downloads it as a text file), so restoring a backup brings your progress back. The "My progress" panel also shows a practice calendar (minutes and
@@ -899,12 +899,16 @@ five-minute-capped `Float32Array` out of whatever small buffers the mic hands ba
 
 A song can carry a recording of itself: the full mix, or a copy with your part taken out (Moises
 and similar tools make one). Open the song, press **Add backing track** in its row of actions, and
-pick the file. Every check runs before anything is kept: an MP3, WAV, M4A, OGG or FLAC file, up to
-60 MB and 12 minutes, that decodes, whose beat can be found and that is long enough for the chart.
-The recording stays in this browser on this device (its own IndexedDB database,
-`bandcoach-backings`, which **Erase all my data** removes too); it is never inside the song, so
-the song, backups and older copies of the app are unchanged by it. Backups do not include the
-recording.
+pick the file. A recording already open in Play Along can be kept the same way without picking it
+again: **Use as a song's backing track** lists the songs Songs shows for your instrument plus your
+own, and picking one opens that song's lesson with the track (a take recorded in Play Along is
+kept as a WAV). Every check runs before anything is kept, by the same code either way
+(`src/song/backing-attach.js`): an MP3, WAV, M4A, OGG or FLAC file, up to 60 MB and 12 minutes,
+that decodes, whose beat can be found and that is long enough for the chart. The recording stays
+in this browser on this device (its own IndexedDB database, `bandcoach-backings`, which **Erase all
+my data** removes too); it is never inside the song, so the song and older copies of the app are
+unchanged by it. A backup leaves the recordings out unless you tick **Include backing recordings
+(larger file)** next to **Save a backup** (see "Backups").
 
 The chart follows the recording, not a flat offset (`src/song/backing-align.js`): the recording's
 beat track (`src/audio/analysis/analyse.js`) is matched beat for beat to the chart, the chart's

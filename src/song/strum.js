@@ -106,14 +106,15 @@ export function judgeStrumAttempt(events, { frames = [], onsets = [], timed = tr
   };
 }
 
-// Plain-word feedback for a failed strum try: the first chord that went
-// wrong and how. Never mentions direction.
+// Feedback for a failed strum try: the first chord that went wrong and how, as a message key and
+// its values (src/core/i18n.js songs.strum.*), so Songs says it in the learner's language. Never
+// mentions direction.
 export function strumCorrection(result) {
   const miss = (result.matches || []).find((m) => !m.ok);
   if (!miss) return null;
-  const name = miss.note && miss.note.symbol ? miss.note.symbol : 'that chord';
-  if (miss.missed) return 'No strum heard for ' + name + ' — ' + result.hitCount + ' of ' + result.judgedCount + '.';
-  if (!miss.onsetOk && miss.errorMs != null) return name + ' came in ' + Math.round(Math.abs(miss.errorMs)) + ' ms ' + (miss.errorMs > 0 ? 'late' : 'early') + ' — strum on the beat.';
-  if (!miss.chordOk) return name + " didn't ring clearly — check every finger is down and the strings ring.";
-  return 'Not quite yet — try that again.';
+  const chord = miss.note && miss.note.symbol ? miss.note.symbol : '?';
+  if (miss.missed) return { key: 'songs.strum.noStrum', params: { chord, hit: result.hitCount, total: result.judgedCount } };
+  if (!miss.onsetOk && miss.errorMs != null) return { key: miss.errorMs > 0 ? 'songs.strum.late' : 'songs.strum.early', params: { chord, ms: Math.round(Math.abs(miss.errorMs)) } };
+  if (!miss.chordOk) return { key: 'songs.strum.unclear', params: { chord } };
+  return { key: 'songs.strum.again', params: {} };
 }

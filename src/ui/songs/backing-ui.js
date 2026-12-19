@@ -8,6 +8,7 @@
 import { el } from '../dom.js';
 import { t } from '../../core/i18n.js';
 import { checkBackingFile } from '../../song/backing-store.js';
+import { attachBacking } from '../../song/backing-attach.js';
 import { alignChartToRecording, alignedSong } from '../../song/backing-align.js';
 import { outputDeviceKey, needsCalibration, bleedVerdict, backingSegment, BACKING_DEFAULT_LEVEL } from '../../core/backing-gates.js';
 import { medianLatency } from '../../core/timing.js';
@@ -35,7 +36,11 @@ function clock(sec) {
 
 export function createBackingController({ api, say, backings, prefs, onChange }) {
   const ids = new Set();
-  const ready = backings.ids().then((list) => { list.forEach((i) => ids.add(i)); if (onChange) onChange(); }).catch(() => {});
+  // Re-read on every show of Songs too: Play Along can add a track while this panel stays mounted.
+  function refresh() {
+    return backings.ids().then((list) => { ids.clear(); list.forEach((i) => ids.add(i)); if (onChange) onChange(); }).catch(() => {});
+  }
+  const ready = refresh();
   let deviceKey = 'default';
 
   async function refreshDevice() {
@@ -89,15 +94,11 @@ export function createBackingController({ api, say, backings, prefs, onChange })
     const bytes = await file.arrayBuffer();
     let buffer;
     try { buffer = await decode(bytes); } catch (e) { return { ok: false, reason: t('songs.backing.cannotDecode', { name: file.name }) }; }
-    const second = checkBackingFile({ name: file.name, type: file.type, size: file.size, durationSec: buffer.duration });
-    if (!second.ok) return { ok: false, reason: why(second) };
     const { beats, downbeats } = await readBeats(buffer, song);
-    const alignment = alignChartToRecording({ song, beats, downbeats, anchors: [] });
-    if (!alignment.ok) return { ok: false, reason: why(alignment) };
-    await backings.put(song.id, { bytes, name: file.name, type: file.type, durationSec: buffer.duration });
-    await backings.setAlignment(song.id, { beats, downbeats, anchors: [] });
+    const r = await attachBacking(backings, song, { bytes, name: file.name, type: file.type, durationSec: buffer.duration, beats, downbeats });
+    if (!r.ok) return { ok: false, reason: why(r) };
     ids.add(song.id);
-    return { ok: true, alignment };
+    return { ok: true, alignment: r.alignment };
   }
 
   async function remove(songId) {
@@ -229,6 +230,7 @@ export function createBackingController({ api, say, backings, prefs, onChange })
 
   return {
     ready,
+    refresh,
     has: (songId) => ids.has(songId),
     addFile,
     remove,

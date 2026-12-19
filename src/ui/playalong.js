@@ -25,6 +25,16 @@ import { mixToMono, formatTime, makeCancellableProgress, AnalysisCancelledError 
 import { chordSegments, isLowConfidence, clampLoopSelection } from './playalong/timeline.js';
 import { createTakeAccumulator } from '../audio/take-recorder.js';
 import { checkFileSize } from './songs/import-route.js';
+// Gap 2 follow-up: keep the open recording as a song's backing track.
+import { t } from '../core/i18n.js';
+import { INSTRUMENTS } from '../instruments/index.js';
+import { startersForKind } from '../song/starter/for-kind.js';
+import { starterById } from '../song/starter/index.js';
+import { createLibrary, indexedDbStore, memoryStore } from '../song/library.js';
+import { createBackingStore, BACKING_DB } from '../song/backing-store.js';
+import { attachBacking } from '../song/backing-attach.js';
+import { encodeWavMono } from '../audio/wav-encode.js';
+import { requestOpenSong } from './songs/open-request.js';
 
 // How often the mic-capture timer reads the analyser during "Record a take"
 // (src/ui/editor/record.js polls the same AnalyserNode on the same kind of
@@ -87,6 +97,8 @@ function mountPlayalong(el, api) {
     '<p id="paError" class="pa-note pa-error" hidden></p>' +
     '<div id="paResults" class="pa-results" hidden>' +
     '<div class="pa-facts row" id="paFacts"></div>' +
+    '<div class="row pa-backing"><button type="button" id="paUseBackingBtn" class="small" aria-expanded="false" aria-controls="paBackingPick"></button></div>' +
+    '<div id="paBackingPick" class="pa-backing-pick" hidden></div>' +
     '<p id="paUnsure" class="pa-note" hidden>I&rsquo;m not sure about this one &mdash; the recording may be quiet, noisy, or without a clear beat.</p>' +
     '<div id="paTimeline" class="pa-timeline" tabindex="0" role="group" aria-label="Song timeline: beats, bars and chords. Drag to select a section to loop."></div>' +
     '<div class="row pa-playhead-row">' +
@@ -132,6 +144,9 @@ function mountPlayalong(el, api) {
   const speedInput = $('paSpeed');
   const speedValEl = $('paSpeedVal');
   const countInInput = $('paCountIn');
+  const useBackingBtn = $('paUseBackingBtn');
+  const backingPickEl = $('paBackingPick');
+  useBackingBtn.textContent = t('playalong.backing.use');
 
   const store = api.store('playalong');
 
@@ -373,6 +388,8 @@ function mountPlayalong(el, api) {
     recordNoteEl.hidden = true;
     analysis = null;
     transport = null;
+    backingPickEl.hidden = true;
+    useBackingBtn.setAttribute('aria-expanded', 'false');
   }
 
   // Shared by both ways a `recording` object gets made — opening a file
@@ -438,11 +455,12 @@ function mountPlayalong(el, api) {
       const tooBig = checkFileSize(file, 'audio'); // before the whole file is read into memory
       if (tooBig) { resetForNewFile(); fileNameEl.textContent = file.name; errorEl.textContent = tooBig; errorEl.hidden = false; return; }
       const arrayBuffer = await file.arrayBuffer();
+      const bytes = arrayBuffer.slice(0); // decodeAudioData detaches its buffer; this copy can be kept as a backing track
       const audioBuffer = await actx.decodeAudioData(arrayBuffer);
       const channels = [];
       for (let c = 0; c < audioBuffer.numberOfChannels; c++) channels.push(audioBuffer.getChannelData(c));
       const pcm = mixToMono(channels);
-      await analyzeRecording({ pcm, sampleRate: audioBuffer.sampleRate, duration: audioBuffer.duration, fileName: file.name });
+      await analyzeRecording({ pcm, sampleRate: audioBuffer.sampleRate, duration: audioBuffer.duration, fileName: file.name, bytes, type: file.type });
     } catch (e) {
       resetForNewFile();
       fileNameEl.textContent = file.name;
@@ -451,6 +469,87 @@ function mountPlayalong(el, api) {
       errorEl.hidden = false;
     }
   }
+
+  // ---- Gap 2 follow-up: "Use as a song's backing track" ----
+  // The list is the songs Songs shows for this instrument (src/song/starter/for-kind.js), then the
+  // learner's own; picking one keeps this recording as that song's backing track through the same
+  // checks Songs uses (src/song/backing-attach.js), then opens the song's lesson.
+  let backingStore = null;
+  function backings() {
+    if (!backingStore) {
+      try { backingStore = createBackingStore(indexedDbStore(indexedDB, BACKING_DB)); } catch (e) { backingStore = createBackingStore(memoryStore()); }
+    }
+    return backingStore;
+  }
+  function songLibrary() {
+    try { return createLibrary(indexedDbStore(indexedDB, 'bandcoach-songs')); } catch (e) { return createLibrary(memoryStore()); }
+  }
+  async function showBackingPick() {
+    if (!backingPickEl.hidden) { backingPickEl.hidden = true; useBackingBtn.setAttribute('aria-expanded', 'false'); return; }
+    backingPickEl.innerHTML = '';
+    const intro = document.createElement('p');
+    intro.className = 'pa-note';
+    intro.textContent = t('playalong.backing.pick');
+    backingPickEl.appendChild(intro);
+    const lib = songLibrary();
+    const items = startersForKind(api.mod(), INSTRUMENTS).map(({ song }) => ({ id: song.id, title: song.title, saved: false }));
+    let saved = [];
+    try { saved = await lib.list(); } catch (e) { saved = []; }
+    saved.slice().sort((a, b) => a.title.localeCompare(b.title)).forEach((m) => items.push({ id: m.id, title: m.title, saved: true }));
+    const list = document.createElement('ul');
+    list.className = 'pa-backing-list';
+    const status = document.createElement('p');
+    status.className = 'pa-note';
+    status.setAttribute('role', 'status');
+    items.forEach((item) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'small';
+      b.textContent = item.title;
+      b.addEventListener('click', () => keepAsBacking(item, lib, list, status));
+      li.appendChild(b);
+      list.appendChild(li);
+    });
+    backingPickEl.appendChild(list);
+    backingPickEl.appendChild(status);
+    backingPickEl.hidden = false;
+    useBackingBtn.setAttribute('aria-expanded', 'true');
+  }
+  async function keepAsBacking(item, lib, list, status) {
+    const rec = recording;
+    if (!rec || !analysis) return;
+    const buttons = Array.from(list.querySelectorAll('button'));
+    buttons.forEach((b) => { b.disabled = true; });
+    status.textContent = t('playalong.backing.saving');
+    try {
+      const song = item.saved ? await lib.get(item.id) : starterById(item.id);
+      if (!song || !song.parts.length) throw new Error('no song');
+      // This panel finds beats in 4; a song in another metre is read again so its bar lines are right.
+      let { beats, downbeats } = analysis;
+      if (song.metre.num !== BEATS_PER_BAR) ({ beats, downbeats } = await analyse(rec.pcm, rec.sampleRate, { beatsPerBar: song.metre.num }));
+      if (destroyed) return;
+      const bytes = rec.bytes ? rec.bytes.slice(0) : encodeWavMono(rec.pcm, rec.sampleRate);
+      const name = rec.bytes || /\.wav$/i.test(rec.fileName) ? rec.fileName : rec.fileName + '.wav';
+      const r = await attachBacking(backings(), song, { bytes, name, type: rec.bytes ? rec.type || '' : 'audio/wav', durationSec: rec.duration, beats, downbeats });
+      if (destroyed) return;
+      if (!r.ok) {
+        status.textContent = r.reasonKey ? t(r.reasonKey, r.params) : r.reason;
+        buttons.forEach((b) => { b.disabled = false; });
+        return;
+      }
+      const part = (api.mod() === 'drum-kit' && song.parts.find((p) => p.role === 'percussion')) || song.parts[0];
+      requestOpenSong(api, item.id, part.id);
+      api.openPanel('songs');
+    } catch (e) {
+      if (destroyed) return;
+      api.recordError('playalong:backing', e);
+      status.textContent = t('playalong.backing.cannot');
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+  }
+  useBackingBtn.addEventListener('click', showBackingPick);
+  // ---- end Gap 2 follow-up ----
 
   fileInput.addEventListener('change', function () {
     const file = this.files && this.files[0];

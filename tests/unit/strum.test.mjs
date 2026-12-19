@@ -146,3 +146,14 @@ test('the result is shaped like judgeAttempt so passesRule and the bar strip rea
   assert.equal(r.extras.count, 0);
   assert.equal(r.matches[0].note, EVENTS[0]);
 });
+
+// The correction is a message key with values, so Songs shows it in the learner's language.
+test('strumCorrection names the first chord that went wrong, as a message key', async () => {
+  const { strumCorrection } = await import('../../src/song/strum.js');
+  const G = { symbol: 'G' };
+  assert.deepEqual(strumCorrection({ hitCount: 2, judgedCount: 4, matches: [{ ok: true }, { ok: false, missed: true, note: G }] }), { key: 'songs.strum.noStrum', params: { chord: 'G', hit: 2, total: 4 } });
+  assert.deepEqual(strumCorrection({ matches: [{ ok: false, onsetOk: false, errorMs: 140, note: G }] }), { key: 'songs.strum.late', params: { chord: 'G', ms: 140 } });
+  assert.deepEqual(strumCorrection({ matches: [{ ok: false, onsetOk: false, errorMs: -90, note: G }] }), { key: 'songs.strum.early', params: { chord: 'G', ms: 90 } });
+  assert.deepEqual(strumCorrection({ matches: [{ ok: false, onsetOk: true, chordOk: false, note: G }] }), { key: 'songs.strum.unclear', params: { chord: 'G' } });
+  assert.equal(strumCorrection({ matches: [{ ok: true }] }), null);
+});
