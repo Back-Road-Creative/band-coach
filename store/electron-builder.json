@@ -27,6 +27,10 @@
       "filter": [
         "*.fp16.onnx"
       ]
+    },
+    {
+      "from": "NOTICE",
+      "to": "NOTICE"
     }
   ],
   "extraMetadata": {

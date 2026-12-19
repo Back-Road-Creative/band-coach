@@ -1,0 +1,80 @@
+Band Coach, Windows Store edition
+Copyright Back Road Creative. Licensed under the Apache License, Version 2.0.
+
+This product includes third-party software and model weights, listed below
+with their notices.
+
+-------------------------------------------------------------------------------
+1. spleeter-4stems-onnx: STFT/iSTFT and mask pipeline (ported)
+-------------------------------------------------------------------------------
+
+lib/separate/stft.js is a JavaScript port of stft.py, and lib/separate/pipeline.js
+follows the mask pipeline of separate.py and separate4.py, from
+spleeter-4stems-onnx (https://github.com/madewith-bestpractice/spleeter-4stems-onnx,
+commit f59d8480fbf5e5bb20dece0cb1eab02adb725af2):
+
+    Copyright 2026 Brendan Fitzpatrick
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+        http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+
+Changes made in the port: rewritten in JavaScript with a hand-rolled radix-2
+FFT in place of numpy's rfft/irfft; two real frames share one complex FFT; the
+masks are applied one 512-frame split at a time with a rolling overlap-add
+instead of over the whole spectrogram.
+
+The upstream NOTICE also credits sherpa-onnx (Xiaomi Corporation,
+https://github.com/k2-fsa/sherpa-onnx, Apache License 2.0) for the model
+conversion scripts. No sherpa-onnx code is included here.
+
+-------------------------------------------------------------------------------
+2. Spleeter 4-stem model weights (drums, bass, vocals, other)
+-------------------------------------------------------------------------------
+
+The files models/drums.fp16.onnx, models/bass.fp16.onnx, models/vocals.fp16.onnx
+and models/other.fp16.onnx are Deezer's Spleeter 4stems pre-trained models
+(https://github.com/deezer/spleeter), converted to ONNX by spleeter-4stems-onnx
+and downloaded from https://huggingface.co/Best-Practice/spleeter-4stems-onnx
+at revision 486643021f18a4d057d282fff1d11b89a30e9887. Spleeter's code and
+pre-trained models are distributed under the MIT License:
+
+    MIT License
+
+    Copyright (c) 2019-present Deezer SA
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+-------------------------------------------------------------------------------
+3. ONNX Runtime (onnxruntime-node)
+-------------------------------------------------------------------------------
+
+The separation runs on ONNX Runtime (https://github.com/microsoft/onnxruntime),
+through the onnxruntime-node package:
+
+    Copyright (c) Microsoft Corporation. All rights reserved.
+    Licensed under the MIT License.

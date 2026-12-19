@@ -255,3 +255,18 @@ test('onnxruntime-node is an exact-pinned runtime dependency, resolved to the sa
   assert.equal(lock.packages[''].dependencies['onnxruntime-node'], pin);
   assert.equal(lock.packages['node_modules/onnxruntime-node'].version, pin);
 });
+
+// Apache-2.0 section 4 (the STFT port) and the MIT licences of the Spleeter
+// models and onnxruntime travel with every copy: store/NOTICE ships next to
+// the models in resources/.
+test('store/NOTICE carries the attributions and ships in the package', () => {
+  const notice = readFileSync(join(storeRoot, 'NOTICE'), 'utf8');
+  assert.match(notice, /spleeter-4stems-onnx/);
+  assert.match(notice, /f59d8480fbf5e5bb20dece0cb1eab02adb725af2/);
+  assert.match(notice, /Apache License, Version 2\.0/);
+  assert.match(notice, /Copyright 2026 Brendan Fitzpatrick/);
+  assert.match(notice, /Copyright \(c\) 2019-present Deezer SA/);
+  assert.match(notice, /Permission is hereby granted, free of charge/);
+  assert.match(notice, /Microsoft Corporation/);
+  assert.ok(builder.extraResources.some((e) => e === 'NOTICE' || (e && e.from === 'NOTICE')), 'NOTICE in extraResources');
+});
