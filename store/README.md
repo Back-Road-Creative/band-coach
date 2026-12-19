@@ -257,7 +257,7 @@ part uses `1 − sum(muted masks)`, so kept + muted is the input (the null test)
 - **Windows DLLs (after Gap 1):** `onnxruntime.dll` and `onnxruntime_binding.node` import the Visual
   C++ runtime (`MSVCP140*.dll`, `VCRUNTIME140*.dll`), and Electron ships none (its exe imports no C++
   runtime; checked on electron-v45.5.0-win32-x64.zip). The package job copies the redistributable
-  runtime (`Microsoft.VC143.CRT`, found with vswhere) next to onnxruntime, so the separator loads on a
+  runtime (the redist `Microsoft.VC*.CRT` folder, found with vswhere) next to onnxruntime, so the separator loads on a
   PC without the VC++ Redistributable (`NOTICE`). `DirectML.dll` is delay-loaded by `onnxruntime.dll`
   (only for the DirectML provider) and `dxcompiler.dll` is not imported, so both (~36 MB) are left
   out. Import tables read with pefile from the onnxruntime-node 1.31.1 package. A step after packaging

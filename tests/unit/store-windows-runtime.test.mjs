@@ -27,7 +27,7 @@ test('the unused DirectML and dxcompiler DLLs are left out of the package', () =
 });
 
 test('the package job copies the Visual C++ runtime next to onnxruntime before packaging', () => {
-  const copy = workflow.indexOf('Microsoft.VC143.CRT');
+  const copy = workflow.indexOf("-Filter 'Microsoft.VC*.CRT'");
   const pack = workflow.search(/npm run dist:appx/);
   assert.ok(copy > 0 && copy < pack, 'the copy step comes before packaging');
   for (const dll of CRT) assert.ok(workflow.toLowerCase().includes(dll), dll + ' copied');

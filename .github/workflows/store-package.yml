@@ -171,7 +171,7 @@ jobs:
       # redistributable the separator would not load. Copy the redistributable
       # runtime app-local, next to onnxruntime (Node loads a native module's
       # imports from its own folder first), from this runner's Visual Studio
-      # redist folder (Microsoft.VC143.CRT, the files Microsoft licenses for
+      # redist folder (Microsoft.VC*.CRT, the files Microsoft licenses for
       # redistribution). Found with vswhere; a missing file fails here.
       - name: copy the Visual C++ runtime next to onnxruntime
         working-directory: store
@@ -182,7 +182,10 @@ jobs:
           $redist = Get-ChildItem (Join-Path $vs 'VC\Redist\MSVC') -Directory |
             Where-Object { $_.Name -match '^\d+\.\d+\.\d+' } |
             Sort-Object { [version]$_.Name } | Select-Object -Last 1
-          $crt = Join-Path $redist.FullName 'x64\Microsoft.VC143.CRT'
+          # The folder is named for the toolset (Microsoft.VC143.CRT, VC145 on
+          # Visual Studio 2026); take the CRT folder this redist version has.
+          $crt = Get-ChildItem (Join-Path $redist.FullName 'x64') -Directory -Filter 'Microsoft.VC*.CRT' | Sort-Object Name | Select-Object -Last 1 -ExpandProperty FullName
+          if (-not $crt) { throw "no Microsoft.VC*.CRT folder under $($redist.FullName)\x64" }
           $dest = @(Get-ChildItem 'node_modules/onnxruntime-node/bin' -Directory -Filter 'napi-v*' | ForEach-Object { Join-Path $_.FullName 'win32/x64' } | Where-Object { Test-Path $_ })
           if ($dest.Count -eq 0) { throw 'onnxruntime-node win32/x64 folder not found' }
           foreach ($dll in 'msvcp140.dll','msvcp140_1.dll','msvcp140_atomic_wait.dll','vcruntime140.dll','vcruntime140_1.dll') {
