@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const wav = require('../../store/lib/wav.js');
 const smoke = require('../../store/lib/smoke.js');
-const { isDrumStem, sdrDb, residualDb, loudestWindow } = await import('../../store/scripts/s1-lib.mjs');
+const { isDrumStem, sdrDb, residualDb, loudestWindow, parseZipDirectory } = await import('../../store/scripts/s1-lib.mjs');
 const workflow = readFileSync(new URL('../../.github/workflows/store-package.yml', import.meta.url), 'utf8');
 const mainJs = readFileSync(new URL('../../store/main.js', import.meta.url), 'utf8');
 
@@ -75,13 +75,36 @@ test('main.js reads BC_SMOKE_SONG only in the smoke check and goes through the s
   assert.match(smokeFn, /separatorService\(\)\.start\(/);
 });
 
-test('the real-song steps run only on a dispatch that asks for them, with the song pinned by MD5', () => {
+test('the real-song steps run only on a dispatch that asks for them, with each fetched file checked', () => {
   assert.match(workflow, /real_song:/);
   const steps = workflow.split(/\n      - name: /).filter((s) => s.startsWith('S1 '));
   assert.equal(steps.length, 4);
   assert.ok(steps.some((s) => /s1-song\.mjs/.test(s)) && steps.some((s) => /BC_SMOKE_SONG/.test(s)) && steps.some((s) => /s1-score\.mjs/.test(s)));
   for (const s of steps) assert.match(s, /if: .*github\.event_name == 'workflow_dispatch'.*inputs\.real_song/, s.slice(0, 60));
   const lib = readFileSync(new URL('../../store/scripts/s1-song.mjs', import.meta.url), 'utf8');
-  assert.match(lib, /a6ddc38004047879622542f41ab691ed/, 'stems_mixed.zip MD5 as Zenodo lists it');
+  // Changed 2026-12-19: the 5 GB zip took over 30 minutes to download whole, so one song is fetched by
+  // range and each file is checked against the CRC-32 in the zip's directory instead of a whole-file MD5.
+  assert.match(lib, /crc32\(bytes\) !== e\.crc/);
   assert.match(lib, /zenodo\.org\/records\/19683001/);
+});
+
+test('a zip directory is read, zip64 fields included', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const dir = mkdtempSync(join(tmpdir(), 'bc-zip-'));
+  writeFileSync(join(dir, 'a.txt'), 'hello hello hello hello');
+  writeFileSync(join(dir, 'b.bin'), Buffer.alloc(10, 7));
+  execFileSync('python3', ['-c', "import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]+'/t.zip','w',zipfile.ZIP_DEFLATED);z.write(sys.argv[1]+'/a.txt','s/a.txt');z.write(sys.argv[1]+'/b.bin','s/b.bin');z.close()", dir]);
+  const zip = readFileSync(join(dir, 't.zip'));
+  const e = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  const entries = parseZipDirectory(zip.subarray(zip.readUInt32LE(e + 16), zip.readUInt32LE(e + 16) + zip.readUInt32LE(e + 12)));
+  assert.deepEqual(entries.map((x) => x.name), ['s/a.txt', 's/b.bin']);
+  assert.equal(entries[0].usize, 23);
+  assert.equal(entries[0].method, 8);
+  assert.equal(entries[1].offset > 0, true);
+  // zip64: a hand-made entry whose sizes and offset sit in the extra field
+  const name = Buffer.from('big.wav'), extra = Buffer.alloc(28);
+  extra.writeUInt16LE(1, 0); extra.writeUInt16LE(24, 2); extra.writeBigUInt64LE(6000000000n, 4); extra.writeBigUInt64LE(5000000000n, 12); extra.writeBigUInt64LE(4500000000n, 20);
+  const h = Buffer.alloc(46); h.writeUInt32LE(0x02014b50, 0); h.writeUInt32LE(0xffffffff, 20); h.writeUInt32LE(0xffffffff, 24); h.writeUInt16LE(name.length, 28); h.writeUInt16LE(extra.length, 30); h.writeUInt32LE(0xffffffff, 42);
+  const [big] = parseZipDirectory(Buffer.concat([h, name, extra]));
+  assert.deepEqual([big.usize, big.csize, big.offset], [6000000000, 5000000000, 4500000000]);
 });
