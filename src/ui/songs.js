@@ -42,7 +42,8 @@ import { yin } from '../audio/yin.js';
 import { freqToMidi, referencePitch } from '../core/pitch.js';
 import { createOnsetDetector } from '../audio/onset.js';
 import { rangeForInstrument } from '../audio/range.js';
-import { starterSongs, starterGrooves, starterById, startersFor } from '../song/starter/index.js';
+import { starterGrooves, starterById } from '../song/starter/index.js';
+import { startersForKind } from '../song/starter/for-kind.js';
 import { createLibrary, memoryStore, indexedDbStore } from '../song/library.js';
 import { validateSong, songBarCount, barsOf, MAX_SONG_BARS } from '../song/model.js';
 import { buildLessonPlan, nextStep, creditFor, DRUM_ORDER_TEMPO_TAG, upgradeLegacyDrumEntry } from '../song/lesson.js';
@@ -651,10 +652,7 @@ function mountSongsPanel(hostEl, api) {
       listUl.querySelectorAll('li:not([data-saved])').forEach((li) => li.remove());
       const firstSaved = listUl.firstChild;
       const add = (song, note) => { const li = songRow(song, null); if (note) li.appendChild(el('span', { class: 'panel-songs-notall', text: t('songs.list.notAllNotes') })); listUl.insertBefore(li, firstSaved); };
-      const inst = INSTRUMENTS.find((i) => i.id === kind);
-      if (kind === 'drum-kit') starterGrooves.forEach((song) => add(song));
-      else if (inst) { const r = startersFor(inst); r.fits.forEach((song) => add(song)); r.chords.forEach((song) => add(song)); r.others.forEach((song) => add(song, true)); }
-      else starterSongs.forEach((song) => add(song));
+      startersForKind(kind, INSTRUMENTS).forEach(({ song, notAll }) => add(song, notAll));
     }
     let saved = [];
     // A failed read lists only the built-in songs, so say why rather than let the list look empty.
@@ -3142,6 +3140,9 @@ function mountSongsPanel(hostEl, api) {
   return {
     show() {
       refreshList();
+      // Gap 2: a track added from Play Along while this panel stayed mounted (its onChange
+      // restarts an open lesson with the track once the list is read).
+      backing.refresh();
       checkOpenRequest();
       renderCarryOn();
       // P3-5: cleared here whether or not there is anything to show, so a
