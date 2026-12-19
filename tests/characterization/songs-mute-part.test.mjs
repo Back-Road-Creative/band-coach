@@ -206,3 +206,31 @@ test('J-A4b: muting more than the drums offers no drum chart draft', async (t) =
   assert.equal(await page.evaluate(`!!${BTN('Draft a drum chart from the drums')}`), false);
   assert.deepEqual(page.exceptions, []);
 });
+
+// Muting restarts the lesson, which decodes the new backing first. Drafting the drums before that
+// decode finishes must not let the lesson reopen over the review screen (CI caught this race).
+test('J-A4c: drafting while the lesson is still loading its new backing keeps the review screen', async (t) => {
+  const page = await launchPage(HTML_PATH, { initScript: FAKE_MIDI_INIT + FAKE_SEPARATOR_INIT });
+  t.after(() => page.close());
+  await openMute(page);
+  await page.waitFor("!!document.querySelector('.panel-songs-mute input[type=file]')");
+  await chooseFile(page, '.panel-songs-mute input[type=file]', WAV);
+  // Every decode after the mute's own one (the restart's) takes 2 s.
+  await page.evaluate(`(() => {
+    const real = BaseAudioContext.prototype.decodeAudioData;
+    let n = 0;
+    BaseAudioContext.prototype.decodeAudioData = function (...a) {
+      n++;
+      const p = real.apply(this, a);
+      return n > 1 ? p.then((b) => new Promise((r) => setTimeout(() => r(b), 2000))) : p;
+    };
+  })()`);
+  await page.evaluate(`${BTN('Mute and keep as backing track')}.click()`);
+  const DRAFT = BTN('Draft a drum chart from the drums');
+  await page.waitFor(`!!${DRAFT}`, { timeoutMs: 60000 });
+  await page.evaluate(`${DRAFT}.click()`);
+  await page.waitFor("!document.querySelector('.panel-learn-result').hidden && document.querySelector('.panel-learn-result').textContent.includes('Drums from Hot Cross Buns')", { timeoutMs: 30000 });
+  await new Promise((r) => setTimeout(r, 3000));
+  assert.equal(await page.evaluate("!!document.querySelector('.panel-songs-practice') && !document.querySelector('.panel-songs-practice').closest('[hidden]')"), false, 'the lesson stayed closed');
+  assert.deepEqual(page.exceptions, []);
+});

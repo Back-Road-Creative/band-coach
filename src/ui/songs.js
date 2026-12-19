@@ -1971,6 +1971,9 @@ function mountSongsPanel(hostEl, api) {
     const check = draftCheckList(r.unsure);
     const warnings = check.lines.map((l) => t(l.key, l.params));
     setSongStatus(markDraft, storedId, { needsCheck: check.count, source: 'file', originalAudioKept: false });
+    // Muting just restarted the lesson, and its backing may still be decoding: drop that restart
+    // (startPractice's pendingBacking token) so the lesson cannot reopen over the review screen.
+    pendingBacking = null;
     practice = null; currentPractice = null; practiceSection.hidden = true; songHeaderSection.hidden = true; libraryDetails.open = true;
     if (!addSongOpen) toggleAddSong();
     renderAddReview({ ...r.song, id: storedId }, warnings, null, check.count);
