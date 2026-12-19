@@ -77,6 +77,7 @@ import { createBackingStore, BACKING_DB } from '../song/backing-store.js';
 import { alignedSong } from '../song/backing-align.js';
 import { createBackingController } from './songs/backing-ui.js';
 import { muteSection } from './songs/mute-part.js';
+import { draftDrumChart } from '../song/drum-draft.js';
 import { muteOffer } from '../core/mute-gates.js';
 import { FEATURES } from '../core/features.js';
 import { renderPlayItOnCards, requestOpenSong, OPEN_REQUEST_STORE_ID } from './songs/open-request.js';
@@ -1950,10 +1951,28 @@ function mountSongsPanel(hostEl, api) {
     renderRemove();
     // Gap 1: Mute a part where the Windows app's separator exists; elsewhere one line says so.
     const offer = muteOffer(FEATURES.muteParts, window.bandCoachSeparator);
-    if (offer) box.appendChild(muteSection(offer, { bridge: window.bandCoachSeparator, backing, song, onKept: kept }));
+    if (offer) box.appendChild(muteSection(offer, { bridge: window.bandCoachSeparator, backing, song, onKept: kept, onDraftDrums: (d) => draftFromDrums(d, song) }));
     return box;
   }
   // ---- end Gap 2 helpers ----
+
+  // Plan Gap 1 item 5: the muted drums become a draft drum chart, saved like an import and opened
+  // on the normal review screen with its unsure hits listed (the same order as importAudioFile).
+  async function draftFromDrums(d, song) {
+    const mono = new Float32Array(d.left.length);
+    for (let i = 0; i < mono.length; i++) mono[i] = (d.left[i] + d.right[i]) / 2;
+    const r = draftDrumChart({ samples: mono, sampleRate: d.sampleRate, beats: d.beats, downbeats: d.downbeats, title: t('songs.drumDraft.title', { title: song.title }) });
+    if (!r.ok) return { ok: false, reason: t(r.reasonKey, r.params) };
+    let storedId;
+    try { storedId = await library.add(r.song, { now: Date.now() }); } catch (e) { return { ok: false, reason: t('songs.say.songSaveFailed', { reason: e && e.message ? e.message : String(e) }) }; }
+    const warnings = r.unsure.map((u) => t(u.reasonKey, u.params));
+    setSongStatus(markDraft, storedId, { needsCheck: warnings.length, source: 'file', originalAudioKept: false });
+    practice = null; currentPractice = null; practiceSection.hidden = true; songHeaderSection.hidden = true; libraryDetails.open = true;
+    if (!addSongOpen) toggleAddSong();
+    renderAddReview({ ...r.song, id: storedId }, warnings, null);
+    await refreshList();
+    return { ok: true };
+  }
 
   function renderPractice() {
     countEl = null;

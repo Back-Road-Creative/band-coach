@@ -430,6 +430,8 @@ export const en = {
   "songs.backing.tooLong": "\"{name}\" is longer than {minutes} minutes.",
   "songs.backing.tempo": "Tempo: follows the recording, about {beats} beats a minute here.",
   // Gap 1: draft drum chart from a drum recording (src/song/drum-draft.js).
+  "songs.drumDraft.title": "Drums from {title}",
+  "songs.mute.draft": "Draft a drum chart from the drums",
   "songs.drumDraft.tooFewHits": "Only {found} drum hits could be named in this recording. That is too few to draft a chart.",
   "songs.drumDraft.unsure.between": "Bar {bar}, beat {beat}: this hit falls between two places on the beat, so where it goes is a guess.",
   "songs.drumDraft.unsure.lowConfidence": "Bar {bar}, beat {beat}: not sure which drum this is.",
@@ -1136,6 +1138,8 @@ export const es = {
   "songs.backing.tooBig": "\"{name}\" es demasiado grande ({mb} MB). El límite es {max} MB.",
   "songs.backing.tooLong": "\"{name}\" dura más de {minutes} minutos.",
   "songs.backing.tempo": "Tempo: sigue la grabación, unos {beats} pulsos por minuto aquí.",
+  "songs.drumDraft.title": "Batería de {title}",
+  "songs.mute.draft": "Hacer un borrador de partitura con la batería",
   "songs.drumDraft.tooFewHits": "Solo se reconocieron {found} golpes de batería en esta grabación. Son muy pocos para hacer un borrador de la partitura.",
   "songs.drumDraft.unsure.between": "Compás {bar}, pulso {beat}: este golpe cae entre dos lugares del pulso, así que su lugar es una suposición.",
   "songs.drumDraft.unsure.lowConfidence": "Compás {bar}, pulso {beat}: no es seguro qué tambor es.",

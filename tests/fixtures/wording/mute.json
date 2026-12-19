@@ -11,6 +11,9 @@
     "Mute and keep as backing track",
     "Cancel"
   ],
+  "afterDrumsMuted": [
+    "Draft a drum chart from the drums"
+  ],
   "otherEditions": [
     "Muting a part of a recording (the drums, say) works in the Band Coach Windows app."
   ]

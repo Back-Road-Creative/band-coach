@@ -22,6 +22,8 @@ import { writeBackingWav } from '../helpers/backing-wav.mjs';
 const WAV = join(mkdtempSync(join(tmpdir(), 'bc-mute-ui-')), 'buns-90.wav');
 writeBackingWav(WAV, { bpm: 90, beats: 48, leadSec: 1 });
 const WORDING = JSON.parse(readFileSync(new URL('../fixtures/wording/mute.json', import.meta.url), 'utf8'));
+// Every reviewed label; afterDrumsMuted shows only once the drums alone were muted (J-A4).
+const REVIEWED = [...WORDING.controls, ...WORDING.afterDrumsMuted];
 const GO = "Array.from(document.querySelectorAll('.panel-songs-mute button')).find((b) => b.textContent === 'Mute and keep as backing track')";
 const status = "(document.querySelector('#songsMuteStatus') || {}).textContent || ''";
 const controls = "Array.from(document.querySelectorAll('.panel-songs-mute legend, .panel-songs-mute button, .panel-songs-mute label > span, .panel-songs-mute [role=group] > span')).filter((e) => e.offsetParent !== null || e.tagName === 'LEGEND').map((e) => e.textContent.trim())";
@@ -52,7 +54,7 @@ test('Mute a part: reach, reviewed wording, no duplicates, label in name, keyboa
   await page.waitFor(`!!${GO} && ${GO}.offsetParent !== null`);
 
   const shown = await page.evaluate(controls);
-  assert.deepEqual(shown.filter((c) => !WORDING.controls.includes(c)), [], 'labels not in tests/fixtures/wording/mute.json');
+  assert.deepEqual(shown.filter((c) => !REVIEWED.includes(c)), [], 'labels not in tests/fixtures/wording/mute.json');
   for (const c of WORDING.controls.filter((x) => x !== 'Cancel')) assert.ok(shown.includes(c), c + ' shows');
   assert.deepEqual(await page.evaluate(nameMismatch), []);
   await noDuplicates(page, 'idle');
@@ -77,7 +79,7 @@ test('Mute a part: reach, reviewed wording, no duplicates, label in name, keyboa
   await page.press('Enter');
   await page.waitFor(`(${status}).startsWith('Muting the parts: ') && !(${status}).endsWith(' 0%')`, { timeoutMs: 60000 });
   assert.equal(await page.evaluate('document.activeElement.textContent'), 'Cancel');
-  assert.deepEqual((await page.evaluate(controls)).filter((c) => !WORDING.controls.includes(c)), []);
+  assert.deepEqual((await page.evaluate(controls)).filter((c) => !REVIEWED.includes(c)), []);
   await noDuplicates(page, 'running');
   await scan(page, 'Mute a part, running');
   await page.press('Enter');

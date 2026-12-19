@@ -57,14 +57,14 @@ export async function muteToBacking({ bridge, backing, song, file, parts, storag
   const kept = await backing.keep(song, { bytes: encodeWavMono(pcm, rate), name, type: 'audio/wav', durationSec: buffer.duration, ...beats });
   if (!kept.ok) return kept;
   if (wantMuted && res.muted) {
-    lastDrums = { songId: song.id, sampleRate: MUTE_RATE, left: res.muted.left, right: res.muted.right };
+    lastDrums = { songId: song.id, sampleRate: MUTE_RATE, left: res.muted.left, right: res.muted.right, beats: beats.beats, downbeats: beats.downbeats };
     if (typeof document !== 'undefined') document.dispatchEvent(new CustomEvent('bandcoach:drums-muted', { detail: lastDrums }));
   }
   return { ok: true, name };
 }
 
 // The Mute a part controls ('mute'), or one line saying it works in the Windows app ('elsewhere').
-export function muteSection(offer, { bridge, backing, song, onKept }) {
+export function muteSection(offer, { bridge, backing, song, onKept, onDraftDrums }) {
   if (offer !== 'mute') return el('p', { class: 'small', text: t('songs.mute.elsewhere') });
   const input = el('input', { type: 'file', accept: 'audio/*,.mp3,.wav,.m4a,.ogg,.flac' });
   const parts = el('div', { class: 'panel-songs-mute-parts', role: 'group', 'aria-labelledby': 'songsMuteLeave' }, [el('span', { id: 'songsMuteLeave', text: t('songs.mute.leaveOut') + ' ' })]);
@@ -77,12 +77,14 @@ export function muteSection(offer, { bridge, backing, song, onKept }) {
   const go = el('button', { type: 'button', text: t('songs.mute.go') });
   const cancel = el('button', { type: 'button', text: t('songs.mute.cancel'), hidden: '' });
   const status = el('p', { role: 'status', id: 'songsMuteStatus' });
+  const draftSlot = el('div');
   const bar = el('progress', { max: '100', value: '0', hidden: '', 'aria-labelledby': 'songsMuteStatus' });
   const stageText = { reading: () => t('songs.backing.reading'), muting: (pct) => t('songs.mute.progress', { pct }), saving: () => t('songs.mute.saving') };
   go.addEventListener('click', async () => {
     const file = input.files && input.files[0];
     if (!file) { status.textContent = t('songs.mute.noFile'); input.focus(); return; }
     let stop = false;
+    draftSlot.innerHTML = '';
     const lock = (on) => { go.hidden = on; [input, ...boxes].forEach((x) => { x.disabled = on; }); };
     lock(true);
     cancel.hidden = false;
@@ -103,11 +105,18 @@ export function muteSection(offer, { bridge, backing, song, onKept }) {
     go.focus();
     status.textContent = r.ok ? t('songs.backing.added', { name: r.name }) : r.reason;
     if (r.ok) { input.value = ''; onKept(); }
+    // Plan Gap 1 item 5: the drums muted alone can become a draft drum chart.
+    if (r.ok && lastDrums && lastDrums.songId === song.id && onDraftDrums) {
+      draftSlot.appendChild(el('button', { type: 'button', text: t('songs.mute.draft'), onclick: async () => {
+        const d = await onDraftDrums(lastDrums);
+        if (!d.ok) status.textContent = d.reason;
+      } }));
+    }
   });
   return el('fieldset', { class: 'panel-songs-mute' }, [
     el('legend', { text: t('songs.mute.title') }),
     el('p', { class: 'small', text: t('songs.mute.help') }),
     el('label', {}, [el('span', { text: t('songs.mute.pick') + ' ' }), input]),
-    parts, go, cancel, bar, status,
+    parts, go, cancel, bar, status, draftSlot,
   ]);
 }

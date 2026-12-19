@@ -153,3 +153,38 @@ test('J-A3: without the Windows app, one line says where muting works and no con
   assert.equal(await page.evaluate(`!!${BTN('Mute and keep as backing track')}`), false, 'no dead button');
   assert.deepEqual(page.exceptions, []);
 });
+
+// J-A4 (plan Gap 1 item 5): the muted drums become a draft drum chart on the normal review
+// screen, with its unsure hits listed. Muting anything but the drums alone offers no draft.
+test('J-A4: draft a drum chart from the muted drums; it opens on the review screen as a draft', async (t) => {
+  const page = await launchPage(HTML_PATH, { initScript: FAKE_MIDI_INIT + FAKE_SEPARATOR_INIT });
+  t.after(() => page.close());
+  await openMute(page);
+  await page.waitFor("!!document.querySelector('.panel-songs-mute input[type=file]')");
+  await chooseFile(page, '.panel-songs-mute input[type=file]', WAV);
+  await page.evaluate(`${BTN('Mute and keep as backing track')}.click()`);
+  await page.waitFor(`(${muteStatus}).includes('is now this song\\'s backing track')`, { timeoutMs: 60000 });
+  const DRAFT = BTN('Draft a drum chart from the drums');
+  await page.waitFor(`!!${DRAFT}`, { timeoutMs: 10000 });
+  const songsBefore = await page.evaluate("document.querySelectorAll('.panel-songs-row').length");
+  await page.evaluate(`${DRAFT}.click()`);
+  await page.waitFor("!document.querySelector('.panel-learn-result').hidden && document.querySelector('.panel-learn-result').textContent.includes('Drums from Hot Cross Buns')", { timeoutMs: 30000 });
+  assert.equal(await page.evaluate("document.querySelector('.panel-songs-practice') ? document.querySelector('.panel-songs-practice').closest('[hidden]') !== null || document.querySelector('.panel-songs-practice').hidden : true"), true, 'the lesson is closed so the review screen is in view');
+  const review = await page.evaluate("document.querySelector('.panel-learn-result').textContent");
+  assert.match(review, /Bar \d+, beat \d+:/, 'unsure hits are listed on the review screen');
+  await page.waitFor(`document.querySelectorAll('.panel-songs-row').length === ${songsBefore + 1}`, { timeoutMs: 10000 });
+  assert.deepEqual(page.exceptions, []);
+});
+
+test('J-A4b: muting more than the drums offers no drum chart draft', async (t) => {
+  const page = await launchPage(HTML_PATH, { initScript: FAKE_MIDI_INIT + FAKE_SEPARATOR_INIT });
+  t.after(() => page.close());
+  await openMute(page);
+  await page.waitFor("!!document.querySelector('.panel-songs-mute input[type=file]')");
+  await page.evaluate("document.querySelector('.panel-songs-mute input[value=bass]').click()");
+  await chooseFile(page, '.panel-songs-mute input[type=file]', WAV);
+  await page.evaluate(`${BTN('Mute and keep as backing track')}.click()`);
+  await page.waitFor(`(${muteStatus}).includes('is now this song\\'s backing track')`, { timeoutMs: 60000 });
+  assert.equal(await page.evaluate(`!!${BTN('Draft a drum chart from the drums')}`), false);
+  assert.deepEqual(page.exceptions, []);
+});

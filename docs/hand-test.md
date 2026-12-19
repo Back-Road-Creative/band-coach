@@ -76,7 +76,7 @@ separator (S1). Run it in the installed Windows app with a real band recording.
 
 | Row | What to do | Pass when | Result |
 |---|---|---|---|
-| Hand check: muted part | Open a song, press **Add backing track**, pick the recording under **Recording to mute**, leave **Drums** ticked and press **Mute and keep as backing track**. Play the lesson's first step. Does the muted track sound right to you? | The drums are gone or faint, the rest sounds like the song (no warble, dropouts or a jump in level), and the lesson stays in time with it. | |
+| Hand check: muted part | Open a song, press **Add backing track**, pick the recording under **Recording to mute**, leave **Drums** ticked and press **Mute and keep as backing track**. Play the lesson's first step. Does the muted track sound right to you? Then press **Draft a drum chart from the drums** and look over the draft. | The drums are gone or faint, the rest sounds like the song (no warble, dropouts or a jump in level), and the lesson stays in time with it. The draft's kicks and snares land on the right beats; the hits it is unsure of are listed. | |
 
 ## 3. What to send back
 

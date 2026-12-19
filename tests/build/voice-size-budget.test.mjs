@@ -129,7 +129,13 @@ test('the voices budget fails loudly if its module is renamed away', async () =>
 // chord charts, strummed-chord judging, chord lessons, strum view) -- built to
 // 1,491,838, +78,591, which is 76,261 over. The release file it ships as is
 // 853,289 bytes (comments stripped). 1.45MB leaves about 28KB past PR 1.
-const TOTAL_BUDGET_BYTES = Math.floor(1.45 * 1024 * 1024);
+// Raised again to 1.5MB (2026-12-19), measured the same way: main (ceb42a3, after #710)
+// built to 1,504,847 bytes. Gap 1 of the play-real-songs plan -- Mute a part (the
+// Windows app's separator bridge, its checks, progress and Cancel), the draft drum
+// chart from the muted drums, English and Spanish strings -- built to 1,527,949,
+// +23,102, which is 7,514 over. The release file it ships as is 877,176 bytes
+// (comments stripped). 1.5MB leaves about 45KB past Gap 1.
+const TOTAL_BUDGET_BYTES = Math.floor(1.5 * 1024 * 1024);
 
 test('the built single-file app stays under its total size ceiling', async () => {
   const outDir = mkdtempSync(join(tmpdir(), 'band-coach-total-budget-'));

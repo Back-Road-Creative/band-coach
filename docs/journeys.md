@@ -314,6 +314,10 @@ Cancel), proof `node --test tests/characterization/songs-mute-part.test.mjs test
   the controls come back. The button with no file picked says to pick one.
 - **J-A3** No separator (downloaded file, phone copy): one line says muting works in the Windows
   app; no Mute controls.
+- **J-A4** After muting the drums alone, **Draft a drum chart from the drums** closes the lesson,
+  saves a Draft song "Drums from Hot Cross Buns" (one more row in the list) and opens the review
+  screen listing the hits it is unsure of ("Bar N, beat N: ..."). J-A4b: muting more than the drums
+  offers no draft.
 - UI checks: the button shows one click from an open song; every label is in
   `tests/fixtures/wording/mute.json`; none of the feature's lines shows twice (idle, running, done);
   tick, start and cancel by keyboard alone, with focus on **Cancel** while it runs; axe (WCAG 2.1 AA)

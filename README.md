@@ -940,8 +940,9 @@ Drum charts come from a MIDI file (channel 10) or a Guitar Pro file: a GP5 drum 
 or a GP7/8 drumKit track imports as a drum part, each note played as its articulation's General
 MIDI sound (`src/song/import-gp5.js`, `src/song/import-gp7.js`).
 
-Not on any screen yet: `src/song/drum-draft.js` drafts a drum chart from a recording of the drums
-alone (for the Windows app's part separation, still to come). It finds each hit with the mic drum
+A draft drum chart from a recording of the drums alone (`src/song/drum-draft.js`): in the Windows
+app, after **Mute a part** with only **Drums** ticked, **Draft a drum chart from the drums** saves a
+Draft song and opens it on the review screen (see "Mute a part"). It finds each hit with the mic drum
 classifier, places it on the original mix's beats (sixteenths), and lists every hit it is unsure
 of: one between two grid places, a doubtful call, a hit outside the beat track, or a tom, crash or
 ride, which the classifier cannot name and which is left out for you to add. It names only kick,
@@ -971,16 +972,22 @@ recording. The beat is found on the original mix, since a recording without its 
 follow. The recording goes to the separator as 44.1 kHz stereo; the kept track is a mono 16-bit WAV
 (at 22.05 kHz only when 44.1 kHz would pass the 60 MB backing limit, which happens past about 11.9
 minutes). Cancel, a refused check or a separator error keeps nothing. Muting the drums alone also
-keeps the drums in memory for a later drum chart (`lastMutedDrums()` and the `bandcoach:drums-muted`
-document event, both `{ songId, sampleRate, left, right }`); nothing uses them yet. Muting is behind
-its own switch (`FEATURES.muteParts`).
+keeps the drums in memory (`lastMutedDrums()` and the `bandcoach:drums-muted` document event, both
+`{ songId, sampleRate, left, right, beats, downbeats }`) and shows **Draft a drum chart from the
+drums**: it drafts a chart from them on the original mix's beats, saves it as a Draft song and opens
+the review screen with the hits it is unsure of listed (`draftFromDrums` in `src/ui/songs.js`).
+Muting is behind its own switch (`FEATURES.muteParts`). The separator itself (Spleeter 4-stem models
+run on the CPU in a separate process of the Windows app) is described in `store/README.md`.
 
 The downloaded file and the phone copy show one line instead, saying muting works in the Windows app
 (`docs/capabilities.md`, "Editions").
 
 What has been tested: the flow in headless Chromium with a mock separator
-(`tests/characterization/songs-mute-part.test.mjs`, `songs-mute-ui.test.mjs`) and the checks with a
-fake one (`tests/unit/mute-part.test.mjs`). Not yet tested: the real separator in the packaged
+(`tests/characterization/songs-mute-part.test.mjs`, J-A1 to J-A4, and `songs-mute-ui.test.mjs`)
+and the checks with a fake one (`tests/unit/mute-part.test.mjs`). The real separator is checked in
+CI on every Store package build: a 3-minute synthetic known-parts mix through the real models
+(minus-drums at least 9 dB SDR, the parts adding back to the mix), and a 5-second separation in the
+packaged app on Windows. Not yet tested: the real separator in the packaged
 Windows app, and whether a muted track sounds right (`docs/hand-test.md`, "Hand check: muted part").
 
 ## Notation engine
