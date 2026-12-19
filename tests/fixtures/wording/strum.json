@@ -1,0 +1,5 @@
+{
+  "_about": "Reviewed wording for every button and label strum-along shows (Gap 3). tests/characterization/songs-strum-ui.test.mjs fails on a label that is not here.",
+  "add": ["Type a chord chart, one chord a bar (for example: G C G D)", "Name", "Strum along to this chart"],
+  "lesson": ["Play it", "Your turn", "Next", "Strum the chords"]
+}

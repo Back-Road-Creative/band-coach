@@ -40,3 +40,11 @@ test('the next chord is named one beat before it comes, never earlier', () => {
   assert.deepEqual(strumCue(step.notes, onsetAt(960) + 0.05, onsetAt), { nowIndex: 2, next: null });
   assert.deepEqual(strumCue(step.notes, -0.5, onsetAt), { nowIndex: -1, next: 'G' });
 });
+
+// Beginners read the shape in words, string by string, low to high (fret numbers in a row were
+// hard to read; reviewed on a phone screenshot, Dec 18 2026).
+test('each guitar shape also reads in plain words, string by string', () => {
+  assert.equal(chordShapeText('C', byId.gtr).words, 'low E not played · A fret 3 · D fret 2 · G open · B fret 1 · high E open');
+  assert.equal(chordShapeText('G', byId.gtr).words, 'low E fret 3 · A fret 2 · D open · G open · B open · high E fret 3');
+  assert.equal(chordShapeText('Am', byId.kbd).words, 'the notes A C E');
+});

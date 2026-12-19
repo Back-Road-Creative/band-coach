@@ -82,7 +82,8 @@ test('J-C1: a typed chord chart becomes a strum-along lesson judged by chord and
     note: (document.querySelector('.panel-songs-strum-note') || {}).textContent,
   })`);
   assert.deepEqual(view.cells, ['G ↓', 'C ↓', 'G ↓', 'D ↓']);
-  assert.deepEqual(view.shapes, ['G 3 2 0 0 0 3', 'C x 3 2 0 1 0', 'D x x 0 2 3 2']);
+  // Shapes read in words, string by string (bare fret numbers were hard to read on a phone).
+  assert.deepEqual(view.shapes, ['G: low E fret 3 · A fret 2 · D open · G open · B open · high E fret 3', 'C: low E not played · A fret 3 · D fret 2 · G open · B fret 1 · high E open', 'D: low E not played · A not played · D open · G fret 2 · B fret 3 · high E fret 2']);
   assert.equal(view.note, "Strum direction isn't judged.");
 
   // Step 1, untimed: the shapes in order at any speed.

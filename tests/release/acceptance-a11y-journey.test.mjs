@@ -540,7 +540,7 @@ test('keyboard-only walk of the first-day route: focus is visible and every focu
       const ring = (r.outlineStyle !== 'none' && r.outlineWidth >= 1) || (r.boxShadow && r.boxShadow !== 'none');
       assert.ok(ring, `${label}: focus on ${r.name} (${r.tag}) is visible (outline ${r.outlineStyle} ${r.outlineWidth}px, box-shadow ${r.boxShadow})`);
     };
-    const key = async (label, selector, k = 'Enter') => { await tabTo(page, selector); await visible(label); await page.press(k); };
+    const key = async (label, selector, k = 'Enter', maxPresses = 60) => { const n = await tabTo(page, selector, maxPresses); await visible(label); await page.press(k); return n; };
     const named = async (label) => {
       const bad = await unnamedFocusables(page);
       assert.deepEqual(bad, [], `${label}: focusable nodes with no accessible name`);
@@ -594,7 +594,12 @@ test('keyboard-only walk of the first-day route: focus is visible and every focu
     });
 
     await t.test('Progress', async () => {
-      await key('Progress nav', PROGRESS_NAV);
+      // From the song file input, Tab walks forward through the rest of Songs (the chord-chart form,
+      // every song row, a song's action row with Add backing track) and wraps to the nav. The 60-press
+      // guard is a runaway guard, not a budget; Songs grew past it with strum-along and backing
+      // tracks (2026-12-18), so this one walk gets 120 and reports the count it took.
+      const presses = await key('Progress nav', PROGRESS_NAV, 'Enter', 120);
+      t.diagnostic(`Tab presses from the song file input to Progress: ${presses}`);
       await page.waitFor("document.querySelector(" + JSON.stringify(PROGRESS_NAV) + ").getAttribute('aria-current') === 'page'");
       await named('Progress');
     });

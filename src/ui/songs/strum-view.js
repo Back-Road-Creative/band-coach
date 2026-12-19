@@ -36,18 +36,20 @@ function shapeFor(symbol, tuning) {
 // { text, aria } for one chord on one instrument.
 export function chordShapeText(symbol, instrument) {
   const c = chordFromSymbol(symbol);
-  if (!c) return { text: '', aria: '' };
+  if (!c) return { text: '', aria: '', words: '' };
   if (instrument && Array.isArray(instrument.tuning) && instrument.family === 'fretted') {
     const v = shapeFor(symbol, instrument.tuning);
     if (v) {
       const words = instrument.tuning.length === 6 ? STRING_WORDS : instrument.tuning.map((_, i) => 'string ' + (i + 1));
       const text = v.frets.map((f) => (f === null ? 'x' : String(f))).join(' ');
       const aria = symbol + ': ' + v.frets.map((f, i) => words[i] + ' string ' + (f === null ? 'not played' : f === 0 ? 'open' : 'fret ' + f)).join(', ');
-      return { text, aria };
+      // Shown on screen: each string in words, low to high (bare fret numbers in a row are hard to read).
+      const said = v.frets.map((f, i) => words[i] + ' ' + (f === null ? 'not played' : f === 0 ? 'open' : 'fret ' + f)).join(' \u00b7 ');
+      return { text, aria, words: said };
     }
   }
   const names = c.pcs.map((pc) => NOTE_NAMES[pc]).join(' ');
-  return { text: names, aria: symbol + ': the notes ' + names };
+  return { text: names, aria: symbol + ': the notes ' + names, words: 'the notes ' + names };
 }
 
 export function strumView(step, instrument) {
@@ -94,11 +96,10 @@ export function renderStrumView(container, view) {
   shapes.className = 'panel-songs-strum-shapes';
   view.shapes.forEach((s) => {
     const li = document.createElement('li');
-    li.setAttribute('aria-label', s.aria);
     const name = document.createElement('strong');
-    name.textContent = s.symbol;
+    name.textContent = s.symbol + ':';
     li.appendChild(name);
-    li.appendChild(document.createTextNode(' ' + s.text));
+    li.appendChild(document.createTextNode(' ' + s.words));
     shapes.appendChild(li);
   });
   wrap.appendChild(shapes);

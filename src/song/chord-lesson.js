@@ -18,8 +18,8 @@ import { chordFromSymbol, voicingFor } from './chord-chart.js';
 
 const PHRASE_BARS = 4;
 const LADDER_FRACTIONS = [0.6, 0.75, 0.9, 1.0];
-export const CHANGE_TEMPO_SCALE = 0.75;
-export const SLOW_TEMPO_SCALE = 0.55;
+const CHANGE_TEMPO_SCALE = 0.75;
+const SLOW_TEMPO_SCALE = 0.55;
 export const DEFAULT_PATTERN_NAME = 'Four downs';
 
 export function canStrum(instrument) {

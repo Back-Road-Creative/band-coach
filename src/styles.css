@@ -263,7 +263,10 @@
   .panel-songs-strum-row { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; padding: 0; margin: 0; }
   .panel-songs-strum-cell { min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--muted); border-radius: 6px; font-weight: 600; }
   .panel-songs-strum-cell.is-now { outline: 3px solid currentColor; }
-  .panel-songs-strum-shapes { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; font-family: ui-monospace, monospace; }
+  .panel-songs-strum-shapes { list-style: none; padding: 0; display: grid; gap: 6px; margin: 0.5rem 0; }
+  /* Typed chord chart: its own block in Add a song, label above each box. */
+  .panel-songs-chart { display: grid; gap: 0.35rem; justify-items: start; margin: 1rem 0 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--muted); }
+  .panel-songs-chart textarea { width: min(100%, 30rem); }
   .panel-songs-strum-note, .panel-songs-strum-next { color: var(--muted); }
   #songsChordChart { display: block; width: 100%; max-width: 30em; }
   .panel-songs-practice button { align-self: flex-start; }

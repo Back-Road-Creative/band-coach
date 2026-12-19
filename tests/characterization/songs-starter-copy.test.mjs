@@ -106,6 +106,8 @@ test('T2: control: the starter row still opens the starter, before and after a c
   await page.evaluate("window.__coach.setMod('kbd')");
   await openSongsPanel(page);
   await markHeading(page);
+  // Every built-in row (tunes and, since strum-along, chord charts) before anything is saved.
+  const builtInRows = (await rowTitles(page)).length;
   await clickButton(page, '.panel-songs-row button', TITLE);
   await waitNewHeading(page);
   assert.equal(await heading(page), TITLE, 'with no copy, the starter row opens the starter');
@@ -116,7 +118,7 @@ test('T2: control: the starter row still opens the starter, before and after a c
   await openSongsPanel(page);
   // The library rows load after the starter rows: wait for any row beyond the starters (not for the
   // copy's title, which the assertions below read), so a wrong title is an assertion, not a timeout.
-  await page.waitFor(`document.querySelectorAll('.panel-songs-row button').length > ${starterSongs.length}`);
+  await page.waitFor(`document.querySelectorAll('.panel-songs-row button').length > ${builtInRows}`);
   const rows = await rowTitles(page);
   assert.ok(rows.includes(TITLE), 'the starter row is still listed: ' + rows.join(' | '));
   assert.ok(rows.includes(COPY_TITLE), 'the copy has its own row: ' + rows.join(' | '));

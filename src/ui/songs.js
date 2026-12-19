@@ -358,7 +358,9 @@ function mountSongsPanel(hostEl, api) {
         startPractice(practice.baseSong, practice.partId, practice.instrument, { mode: practice.mode, strum: practice.strum });
         return;
       }
-      renderPractice();
+      // Only a lesson with a backing shows anything that depends on the list or the output device;
+      // re-drawing any other lesson would only take focus (and an open panel) away from the learner.
+      if (practice.backing) renderPractice();
     },
   });
 
@@ -494,7 +496,7 @@ function mountSongsPanel(hostEl, api) {
   const chartBtn = el('button', { type: 'button', class: 'panel-songs-chart-btn', text: 'Strum along to this chart', onclick: () => { addChordChart(); } });
   const addSongSection = el('section', { class: 'add-song-section', hidden: 'hidden', 'aria-label': 'Add a song' }, [
     addSongHeading, door.el, importLabel, importInput, polyphonicLabel, polyphonicCheckbox,
-    addSongCancelBtn, chartLabel, chartInput, chartTitleLabel, chartTitleInput, chartBtn, importMsg, fidelityMsg, bandPackPartsEl, resultEl,
+    addSongCancelBtn, el('div', { class: 'panel-songs-chart' }, [chartLabel, chartInput, chartTitleLabel, chartTitleInput, chartBtn]), importMsg, fidelityMsg, bandPackPartsEl, resultEl,
   ]);
 
   async function addChordChart() {
