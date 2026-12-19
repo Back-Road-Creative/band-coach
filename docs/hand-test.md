@@ -68,6 +68,15 @@ Use a real band recording of a song you have a chart for.
 | G2 real guitar strum-along | Real guitar into the mic, on headphones, a chord-chart song. Then once on speakers. | On headphones, chords played on the beat pass. On speakers, Check the microphone refuses. | |
 | Hand check: backing track and strum-along | Listen to the slowed step and the muted part. | The slow step sounds clean (no warble that hides the beat) and the level never jumps. | |
 
+### Mute a part (Windows app)
+
+Not yet a required release row: it joins `docs/required-real-use-rows.json` with the Windows app's
+separator (S1). Run it in the installed Windows app with a real band recording.
+
+| Row | What to do | Pass when | Result |
+|---|---|---|---|
+| Hand check: muted part | Open a song, press **Add backing track**, pick the recording under **Recording to mute**, leave **Drums** ticked and press **Mute and keep as backing track**. Play the lesson's first step. Does the muted track sound right to you? | The drums are gone or faint, the rest sounds like the song (no warble, dropouts or a jump in level), and the lesson stays in time with it. | |
+
 ## 3. What to send back
 
 1. The filled tables above, verbatim (paste them as they are; do not summarise).

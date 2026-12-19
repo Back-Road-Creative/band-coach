@@ -947,6 +947,34 @@ Chromium with a synthetic recording (`tests/characterization/songs-backing.test.
 along, and Bluetooth headphones. Those are the W8, K3 and G2 rows a release now has to record
 (`docs/required-real-use-rows.json`, see "Releasing").
 
+## Mute a part (Windows app)
+
+In the Windows app, pressing **Add backing track** on an open song also shows **Mute a part**: pick a recording
+under **Recording to mute**, tick the parts to leave out (**Drums**, **Bass line**, **Vocals**, and
+**Other (guitar, keys and the rest)**; one to three of them), and press **Mute and keep as backing
+track**. The app's own separator takes those parts out on this computer, with a progress bar and
+**Cancel**; the rest becomes the song's backing track through the same checks as any backing (see
+"Backing tracks"), so alignment, timing and the lesson work the same way. Nothing leaves the device.
+
+Before it starts (`src/ui/songs/mute-part.js`, `src/core/mute-gates.js`): the file passes the
+backing checks and decodes, is at most 12 minutes, there is room in this browser's storage for the
+result (`navigator.storage.estimate()`, when the browser gives one), and the chart lines up with the
+recording. The beat is found on the original mix, since a recording without its drums is harder to
+follow. The recording goes to the separator as 44.1 kHz stereo; the kept track is a mono 16-bit WAV
+(at 22.05 kHz only when 44.1 kHz would pass the 60 MB backing limit, which happens past about 11.9
+minutes). Cancel, a refused check or a separator error keeps nothing. Muting the drums alone also
+keeps the drums in memory for a later drum chart (`lastMutedDrums()` and the `bandcoach:drums-muted`
+document event, both `{ songId, sampleRate, left, right }`); nothing uses them yet. Muting is behind
+its own switch (`FEATURES.muteParts`).
+
+The downloaded file and the phone copy show one line instead, saying muting works in the Windows app
+(`docs/capabilities.md`, "Editions").
+
+What has been tested: the flow in headless Chromium with a mock separator
+(`tests/characterization/songs-mute-part.test.mjs`, `songs-mute-ui.test.mjs`) and the checks with a
+fake one (`tests/unit/mute-part.test.mjs`). Not yet tested: the real separator in the packaged
+Windows app, and whether a muted track sounds right (`docs/hand-test.md`, "Hand check: muted part").
+
 ## Notation engine
 
 `src/notation/` is a pure layout engine for standard notation and tab: given
