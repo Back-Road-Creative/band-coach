@@ -1965,11 +1965,15 @@ function mountSongsPanel(hostEl, api) {
     if (!r.ok) return { ok: false, reason: t(r.reasonKey, r.params) };
     let storedId;
     try { storedId = await library.add(r.song, { now: Date.now() }); } catch (e) { return { ok: false, reason: t('songs.say.songSaveFailed', { reason: e && e.message ? e.message : String(e) }) }; }
-    const warnings = r.unsure.map((u) => t(u.reasonKey, u.params));
-    setSongStatus(markDraft, storedId, { needsCheck: warnings.length, source: 'file', originalAudioKept: false });
+    // Hits in the chart that it is unsure of are already listed by the review screen (their low
+    // confidence); only the drums left out of the chart need a line of their own.
+    const warnings = r.unsure.filter((u) => u.reasonKey === 'songs.drumDraft.unsure.unknownDrum').map((u) => t(u.reasonKey, u.params));
+    setSongStatus(markDraft, storedId, { needsCheck: r.unsure.length, source: 'file', originalAudioKept: false });
     practice = null; currentPractice = null; practiceSection.hidden = true; songHeaderSection.hidden = true; libraryDetails.open = true;
     if (!addSongOpen) toggleAddSong();
     renderAddReview({ ...r.song, id: storedId }, warnings, null);
+    const title = resultEl.querySelector('h4');
+    if (title) { title.setAttribute('tabindex', '-1'); title.focus(); }
     await refreshList();
     return { ok: true };
   }

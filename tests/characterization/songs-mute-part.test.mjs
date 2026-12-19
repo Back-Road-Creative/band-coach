@@ -170,8 +170,13 @@ test('J-A4: draft a drum chart from the muted drums; it opens on the review scre
   await page.evaluate(`${DRAFT}.click()`);
   await page.waitFor("!document.querySelector('.panel-learn-result').hidden && document.querySelector('.panel-learn-result').textContent.includes('Drums from Hot Cross Buns')", { timeoutMs: 30000 });
   assert.equal(await page.evaluate("document.querySelector('.panel-songs-practice') ? document.querySelector('.panel-songs-practice').closest('[hidden]') !== null || document.querySelector('.panel-songs-practice').hidden : true"), true, 'the lesson is closed so the review screen is in view');
-  const review = await page.evaluate("document.querySelector('.panel-learn-result').textContent");
-  assert.match(review, /Bar \d+, beat \d+:/, 'unsure hits are listed on the review screen');
+  assert.equal(await page.evaluate("document.activeElement && document.activeElement.textContent"), 'Drums from Hot Cross Buns', 'focus lands on the draft, so it is in view');
+  const unsure = await page.evaluate("Array.from(document.querySelectorAll('.panel-learn-unsure-list li')).map((li) => li.textContent)");
+  assert.ok(unsure.length > 0 && unsure.every((x) => / — not sure$/.test(x)), 'unsure hits are listed on the review screen: ' + unsure.join(' | '));
+  const lines = await page.evaluate("Array.from(document.querySelectorAll('.panel-learn-result li')).map((li) => li.textContent)");
+  assert.equal(new Set(lines).size, lines.length, 'no line shows twice');
+  const cards = await page.evaluate("Array.from(document.querySelectorAll('.panel-learn-result .panel-songs-instrument-name')).map((n) => n.textContent)");
+  assert.deepEqual(cards, ['Drum kit'], 'a drum chart offers the drum kit only');
   await page.waitFor(`document.querySelectorAll('.panel-songs-row').length === ${songsBefore + 1}`, { timeoutMs: 10000 });
   assert.deepEqual(page.exceptions, []);
 });
