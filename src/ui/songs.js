@@ -77,7 +77,7 @@ import { createBackingStore, BACKING_DB } from '../song/backing-store.js';
 import { alignedSong } from '../song/backing-align.js';
 import { createBackingController } from './songs/backing-ui.js';
 import { muteSection } from './songs/mute-part.js';
-import { draftDrumChart } from '../song/drum-draft.js';
+import { draftDrumChart, draftCheckList } from '../song/drum-draft.js';
 import { muteOffer } from '../core/mute-gates.js';
 import { FEATURES } from '../core/features.js';
 import { renderPlayItOnCards, requestOpenSong, OPEN_REQUEST_STORE_ID } from './songs/open-request.js';
@@ -1966,12 +1966,14 @@ function mountSongsPanel(hostEl, api) {
     let storedId;
     try { storedId = await library.add(r.song, { now: Date.now() }); } catch (e) { return { ok: false, reason: t('songs.say.songSaveFailed', { reason: e && e.message ? e.message : String(e) }) }; }
     // Hits in the chart that it is unsure of are already listed by the review screen (their low
-    // confidence); only the drums left out of the chart need a line of their own.
-    const warnings = r.unsure.filter((u) => u.reasonKey === 'songs.drumDraft.unsure.unknownDrum').map((u) => t(u.reasonKey, u.params));
-    setSongStatus(markDraft, storedId, { needsCheck: r.unsure.length, source: 'file', originalAudioKept: false });
+    // confidence), so they get one summary line; each drum left out gets its own. All of them
+    // gate "Practice this", counted one per hit.
+    const check = draftCheckList(r.unsure);
+    const warnings = check.lines.map((l) => t(l.key, l.params));
+    setSongStatus(markDraft, storedId, { needsCheck: check.count, source: 'file', originalAudioKept: false });
     practice = null; currentPractice = null; practiceSection.hidden = true; songHeaderSection.hidden = true; libraryDetails.open = true;
     if (!addSongOpen) toggleAddSong();
-    renderAddReview({ ...r.song, id: storedId }, warnings, null);
+    renderAddReview({ ...r.song, id: storedId }, warnings, null, check.count);
     const title = resultEl.querySelector('h4');
     if (title) { title.setAttribute('tabindex', '-1'); title.focus(); }
     await refreshList();
@@ -2877,9 +2879,9 @@ function mountSongsPanel(hostEl, api) {
   // just re-shows it, src/ui/panels.js), "Edit notes" opens the editor, and
   // "Play along with this recording" opens Play Along.
   const addSongHandoffs = makeHandoffs(api);
-  function renderAddReview(song, warnings, audioRec) {
+  function renderAddReview(song, warnings, audioRec, checkCount) {
     renderReview(resultEl, {
-      song, warnings, audioRec, api, say,
+      song, warnings, checkCount, audioRec, api, say,
       onPractise: addSongHandoffs.openSongsPanel,
       onEditNotes: addSongHandoffs.openEditorPanel,
       onPlayAlong: addSongHandoffs.openPlayalongPanel,

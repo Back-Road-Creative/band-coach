@@ -155,7 +155,8 @@ test('J-A3: without the Windows app, one line says where muting works and no con
 });
 
 // J-A4 (plan Gap 1 item 5): the muted drums become a draft drum chart on the normal review
-// screen, with its unsure hits listed. Muting anything but the drums alone offers no draft.
+// screen, with its unsure hits listed once and gating "Practice this" until they are checked.
+// Muting anything but the drums alone offers no draft.
 test('J-A4: draft a drum chart from the muted drums; it opens on the review screen as a draft', async (t) => {
   const page = await launchPage(HTML_PATH, { initScript: FAKE_MIDI_INIT + FAKE_SEPARATOR_INIT });
   t.after(() => page.close());
@@ -175,6 +176,18 @@ test('J-A4: draft a drum chart from the muted drums; it opens on the review scre
   assert.ok(unsure.length > 0 && unsure.every((x) => / — not sure$/.test(x)), 'unsure hits are listed on the review screen: ' + unsure.join(' | '));
   const lines = await page.evaluate("Array.from(document.querySelectorAll('.panel-learn-result li')).map((li) => li.textContent)");
   assert.equal(new Set(lines).size, lines.length, 'no line shows twice');
+  // The unsure hits gate "Practice this" like any draft's check items, summed up in ONE check line
+  // (each is already listed above as "Note N ... — not sure"), plus a line per drum left out.
+  const checks = await page.evaluate("Array.from(document.querySelectorAll('.panel-learn-checklist li')).map((li) => li.textContent)");
+  const summary = checks.filter((x) => /^\d+ hits? in this draft (is|are) marked not sure\. Check (it|them) in the editor before practicing\.$/.test(x));
+  assert.equal(summary.length, 1, 'one summary line: ' + checks.join(' | '));
+  assert.equal(Number(summary[0].match(/^\d+/)[0]), unsure.length, 'the summary counts the unsure hits listed');
+  const leftOut = checks.filter((x) => x !== summary[0]);
+  assert.ok(leftOut.every((x) => /^Bar \d+, beat \d+: a drum Band Coach cannot name/.test(x)), 'the other check lines are drums left out: ' + leftOut.join(' | '));
+  assert.ok(checks.every((x) => !/\bbpm\b/i.test(x)), 'plain words');
+  const n = unsure.length + leftOut.length;
+  assert.equal(await page.evaluate("document.querySelector('.panel-learn-result .panel-learn-practise-btn').disabled"), true, 'Practice this waits for the check');
+  assert.equal(await page.evaluate("document.querySelector('.panel-learn-result .panel-learn-practise-gate-reason').textContent"), 'Fix up the ' + n + ' thing' + (n === 1 ? '' : 's') + ' to check first, then practice.');
   const cards = await page.evaluate("Array.from(document.querySelectorAll('.panel-learn-result .panel-songs-instrument-name')).map((n) => n.textContent)");
   assert.deepEqual(cards, ['Drum kit'], 'a drum chart offers the drum kit only');
   await page.waitFor(`document.querySelectorAll('.panel-songs-row').length === ${songsBefore + 1}`, { timeoutMs: 10000 });

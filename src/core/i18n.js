@@ -437,6 +437,8 @@ export const en = {
   "songs.drumDraft.unsure.lowConfidence": "Bar {bar}, beat {beat}: not sure which drum this is.",
   "songs.drumDraft.unsure.unknownDrum": "Bar {bar}, beat {beat}: a drum Band Coach cannot name (a tom, crash or ride?). It is not in the chart; add it in the editor.",
   "songs.drumDraft.unsure.noBeat": "Bar {bar}, beat {beat}: no beat was found here, so where this hit goes is a guess.",
+  "songs.drumDraft.unsureSummary": "{count} hits in this draft are marked not sure. Check them in the editor before practicing.",
+  "songs.drumDraft.unsureSummary.one": "1 hit in this draft is marked not sure. Check it in the editor before practicing.",
   // Gap 1: mute a part (src/ui/songs/mute-part.js).
   "songs.mute.title": "Mute a part",
   "songs.mute.help": "Band Coach takes the ticked parts out of a recording, on this computer, and keeps the rest as this song's backing track.",
@@ -1145,6 +1147,8 @@ export const es = {
   "songs.drumDraft.unsure.lowConfidence": "Compás {bar}, pulso {beat}: no es seguro qué tambor es.",
   "songs.drumDraft.unsure.unknownDrum": "Compás {bar}, pulso {beat}: un tambor que Band Coach no sabe nombrar (¿un tom, un crash o un ride?). No está en la partitura; añádelo en el editor.",
   "songs.drumDraft.unsure.noBeat": "Compás {bar}, pulso {beat}: aquí no se encontró el pulso, así que el lugar de este golpe es una suposición.",
+  "songs.drumDraft.unsureSummary": "{count} golpes de este borrador están marcados como dudosos. Revísalos en el editor antes de practicar.",
+  "songs.drumDraft.unsureSummary.one": "1 golpe de este borrador está marcado como dudoso. Revísalo en el editor antes de practicar.",
   "songs.mute.title": "Silenciar una parte",
   "songs.mute.help": "Band Coach quita de una grabación las partes marcadas, en este ordenador, y guarda el resto como pista de acompañamiento de esta canción.",
   "songs.mute.pick": "Grabación para silenciar",

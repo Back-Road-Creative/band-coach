@@ -30,3 +30,13 @@ test('practiceGate: a single pending warning still names the count', () => {
   assert.equal(gate.allowed, false);
   assert.match(gate.reason, /1/);
 });
+
+test('practiceGate: a count of things to check, when one line stands for several, is the number named', () => {
+  // A drum draft: one summary line for 4 unsure hits listed on the review screen, plus one drum left out.
+  const gate = practiceGate(['4 hits in this draft are marked not sure.', 'Bar 2, beat 1: a drum left out.'], 5);
+  assert.deepEqual(gate, { allowed: false, reason: 'Fix up the 5 things to check first, then practice.' });
+  // never fewer than the lines shown, and no count means one per line, as before
+  assert.equal(practiceGate(['a', 'b'], 1).reason, 'Fix up the 2 things to check first, then practice.');
+  assert.equal(practiceGate(['a', 'b']).reason, 'Fix up the 2 things to check first, then practice.');
+  assert.deepEqual(practiceGate([], 0), { allowed: true, reason: null });
+});

@@ -943,11 +943,20 @@ MIDI sound (`src/song/import-gp5.js`, `src/song/import-gp7.js`).
 A draft drum chart from a recording of the drums alone (`src/song/drum-draft.js`): in the Windows
 app, after **Mute a part** with only **Drums** ticked, **Draft a drum chart from the drums** saves a
 Draft song and opens it on the review screen (see "Mute a part"). It finds each hit with the mic drum
-classifier, places it on the original mix's beats (sixteenths), and lists every hit it is unsure
+classifier, places it on the original mix's beats (sixteenths), and marks every hit it is unsure
 of: one between two grid places, a doubtful call, a hit outside the beat track, or a tom, crash or
-ride, which the classifier cannot name and which is left out for you to add. It names only kick,
-snare and closed hi-hat, one drum per hit, so a hat played with a kick or snare is missing. Tested
-on synthesized drums only (`tests/unit/drum-draft.test.mjs`), not on a real separated drum track.
+ride, which the classifier cannot name and which is left out for you to add. The review screen
+lists each unsure hit in the chart once ("Note N ... not sure"), with one check line saying how
+many there are and one line per drum left out; until they are checked in the editor, **Practice
+this** stays off, as for any draft with things to check. It names only kick, snare and closed
+hi-hat; a closed hat played together with a kick or snare is added at the same place, from the
+very high sound (10-20 kHz) it adds to the hit and how fast that dies away. On synthesized drums a
+rock beat with the hat on every eighth, the hat 6 to 18 dB under the kick and snare, drafted every
+hat with no false ones, and a kick or snare alone never got a hat; a faint hat on a snare (about
+18 dB under it or quieter) can be missed or marked not sure. Other drums struck together (a snare
+with a crash) are still one note. Tested on synthesized drums only
+(`tests/unit/drum-draft.test.mjs`, `tests/unit/drum-classify.test.mjs`), not on a real separated
+drum track: a real snare's wires or a kick's beater click may read as a hat.
 
 What has been tested: the alignment against synthetic recordings run through the real beat tracker
 (steady, and speeding up and slowing down; every bar within 20 ms), and the whole flow in headless
