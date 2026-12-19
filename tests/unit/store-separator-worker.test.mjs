@@ -160,7 +160,12 @@ test('the worker wires itself to process.parentPort only inside a utility proces
 let realOrt = null;
 try { realOrt = createRequire(new URL('../../store/package.json', import.meta.url))('onnxruntime-node'); } catch { realOrt = null; }
 
-test('end to end on the real onnxruntime-node with tiny models: kept + muted == input', { skip: realOrt ? false : 'onnxruntime-node is not installed in store/node_modules' }, async () => {
+// BC_REQUIRE_ORT=1 (the separation-known-answer job in store-package.yml,
+// which installs the runtime) turns the skip into a failure, so that job can
+// never pass with this test silently skipped.
+const mustRun = process.env.BC_REQUIRE_ORT === '1';
+test('end to end on the real onnxruntime-node with tiny models: kept + muted == input', { skip: realOrt || mustRun ? false : 'onnxruntime-node is not installed in store/node_modules' }, async () => {
+  assert.ok(realOrt, 'BC_REQUIRE_ORT=1 but onnxruntime-node did not load from store/node_modules');
   const bodies = {};
   STEMS.forEach((s, i) => { bodies[s] = Buffer.from(tinySeparatorModel(i + 1).bytes); });
   const { dir, pins } = modelDir(bodies);
