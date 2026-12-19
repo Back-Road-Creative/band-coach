@@ -9,9 +9,25 @@
   "files": [
     "main.js",
     "preload.js",
+    "separator-worker.js",
     "lib/**/*.js",
     "app/band-coach.html",
-    "package.json"
+    "package.json",
+    "!node_modules/onnxruntime-node/bin/napi-v*/linux/**",
+    "!node_modules/onnxruntime-node/bin/napi-v*/darwin/**",
+    "!node_modules/onnxruntime-node/bin/napi-v*/win32/arm64/**"
+  ],
+  "asarUnpack": [
+    "node_modules/onnxruntime-node/bin/**"
+  ],
+  "extraResources": [
+    {
+      "from": "models",
+      "to": "models",
+      "filter": [
+        "*.fp16.onnx"
+      ]
+    }
   ],
   "extraMetadata": {
     "main": "main.js"

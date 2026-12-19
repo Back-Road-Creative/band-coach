@@ -5,6 +5,13 @@
 // from ../dist/{release/,}band-coach.html). It adds no app logic: one
 // window, no network, no telemetry, no remote content, ever.
 //
+// Separation (Gap 1, "mute a part of any song"): the page sends raw samples
+// over the preload bridge (preload.js, window.bandCoachSeparator); main checks
+// every request (lib/separate/gate.js via lib/separator-service.js) and hands
+// it to an Electron utility process (separator-worker.js) that runs the
+// pinned Spleeter models on onnxruntime-node. The page stays on file://, in
+// the sandbox, with the network block unchanged.
+//
 // Progress persistence: nothing extra is wired up here on purpose. The
 // bundled page already keeps its own state in `localStorage`; Electron
 // gives that `file://` origin's localStorage a real per-app profile
@@ -13,12 +20,13 @@
 // code knowing anything about desktop persistence.
 'use strict';
 
-const { app, BrowserWindow, Menu, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, session, shell, ipcMain, utilityProcess } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { isAllowed, ALLOWED_PERMISSIONS } = require('./lib/permission-policy.js');
 const { SMOKE_FLAG, MIDI_PROBE, smokeExitCode } = require('./lib/smoke.js');
 const { isSafeExternalUrl } = require('./lib/external-url.js');
+const { createSeparatorService } = require('./lib/separator-service.js');
 
 const APP_HTML_PATH = path.join(__dirname, 'app', 'band-coach.html');
 const APP_FILE_URL = pathToFileURL(APP_HTML_PATH).href;
@@ -82,6 +90,47 @@ function installPermissionHandler(ses) {
       });
     });
   }
+}
+
+// Packaged, the models sit outside app.asar in resources/models
+// (electron-builder.json extraResources); in development, store/models
+// (scripts/fetch-models.mjs). Never a path from the page.
+function modelDirectory() {
+  return app.isPackaged ? path.join(process.resourcesPath, 'models') : path.join(__dirname, 'models');
+}
+
+// Created on first use; the utility process itself starts on the first job
+// that passes the gate (lib/separator-service.js).
+let separator = null;
+function separatorService() {
+  if (!separator) {
+    separator = createSeparatorService({
+      modelDir: modelDirectory(),
+      forkWorker: () =>
+        utilityProcess.fork(path.join(__dirname, 'separator-worker.js'), [], {
+          serviceName: 'Band Coach separator',
+        }),
+    });
+  }
+  return separator;
+}
+
+function fromAppPage(event) {
+  return Boolean(event && event.senderFrame && isAppUrl(event.senderFrame.url));
+}
+
+function installSeparatorIpc() {
+  ipcMain.handle('separator:start', (event, req) => {
+    if (!fromAppPage(event)) return { ok: false, code: 'bad-input' };
+    const page = event.sender;
+    return separatorService().start(req, (progress) => {
+      if (page && !page.isDestroyed()) page.send('separator:progress', progress);
+    });
+  });
+  ipcMain.handle('separator:cancel', (event) => {
+    if (!fromAppPage(event)) return { ok: false, code: 'bad-input' };
+    return separatorService().cancel();
+  });
 }
 
 function buildMenu(win) {
@@ -216,6 +265,7 @@ if (!gotSingleInstanceLock) {
   app.whenReady().then(() => {
     installNetworkBlock(session.defaultSession);
     installPermissionHandler(session.defaultSession);
+    installSeparatorIpc();
     const win = createWindow();
     if (process.argv.includes(SMOKE_FLAG)) runSmokeTest(win);
 
