@@ -3,6 +3,7 @@ import { phraseDifficulty } from './phrase-difficulty.js';
 import { recipeForFamily } from '../audio/voices.js';
 import { barsOf } from './model.js';
 import { createSongClock } from './clock.js';
+import { STEP_MEAN_MS } from '../core/timing-windows.js';
 
 // Lesson generator (plan unit 5.2, F9 "song practice never counts").
 //
@@ -504,7 +505,7 @@ export function buildLessonPlan(song, partId, instrument, opts = {}) {
       // maxExtras: 0 -- a wrong note struck alongside a chord (practice.js
       // judgeAttempt's extras) never lowers hitRate, so without this every
       // other rule here could still pass around it; see passesRule().
-      passRule: percussionRules(isPercussion, { hitRate: hitRateFor(level, 0.8), maxMeanErrorMs: 120, maxExtras: 0 })
+      passRule: percussionRules(isPercussion, { hitRate: hitRateFor(level, 0.8), maxMeanErrorMs: STEP_MEAN_MS.rhythm, maxExtras: 0 })
     });
     // A percussion part has no pitches to play out of time -- drums have no
     // pitch at all (module header) -- so this step simply does not exist for
@@ -517,12 +518,12 @@ export function buildLessonPlan(song, partId, instrument, opts = {}) {
     }
     steps.push({
       kind: 'phrase-slow', phraseIndex: pi, bars: phrase.bars, originTick, bpm: bpmAt(originTick, 0.55), tempoScale: 0.55, notes, difficulty,
-      passRule: percussionRules(isPercussion, sustainRules(instrument, { hitRate: hitRateFor(level, 0.8), maxMeanErrorMs: 150, maxExtras: 0 }))
+      passRule: percussionRules(isPercussion, sustainRules(instrument, { hitRate: hitRateFor(level, 0.8), maxMeanErrorMs: STEP_MEAN_MS['phrase-slow'], maxExtras: 0 }))
     });
     LADDER_FRACTIONS.forEach(fraction => {
       steps.push({
         kind: 'tempo-ladder', phraseIndex: pi, bars: phrase.bars, originTick, bpm: bpmAt(originTick, fraction), tempoScale: fraction, notes, difficulty,
-        passRule: percussionRules(isPercussion, sustainRules(instrument, { hitRate: hitRateFor(level, 0.85), maxMeanErrorMs: 100, maxExtras: 0 }))
+        passRule: percussionRules(isPercussion, sustainRules(instrument, { hitRate: hitRateFor(level, 0.85), maxMeanErrorMs: STEP_MEAN_MS['tempo-ladder'], maxExtras: 0 }))
       });
     });
   });
@@ -539,7 +540,7 @@ export function buildLessonPlan(song, partId, instrument, opts = {}) {
         bpm: bpmAt(chainOriginTick, 1),
         tempoScale: 1,
         notes: chained.flatMap(p => p.notes),
-        passRule: percussionRules(isPercussion, sustainRules(instrument, { hitRate: hitRateFor(level, 0.8), maxMeanErrorMs: 120, maxExtras: 0 }))
+        passRule: percussionRules(isPercussion, sustainRules(instrument, { hitRate: hitRateFor(level, 0.8), maxMeanErrorMs: STEP_MEAN_MS.chain, maxExtras: 0 }))
       });
     }
   }
@@ -554,7 +555,7 @@ export function buildLessonPlan(song, partId, instrument, opts = {}) {
       bpm: bpmAt(wholeOriginTick, 1),
       tempoScale: 1,
       notes: playableNotes,
-      passRule: percussionRules(isPercussion, sustainRules(instrument, { hitRate: hitRateFor(level, 0.8), maxMeanErrorMs: 120, maxExtras: 0 }))
+      passRule: percussionRules(isPercussion, sustainRules(instrument, { hitRate: hitRateFor(level, 0.8), maxMeanErrorMs: STEP_MEAN_MS.whole, maxExtras: 0 }))
     });
   }
 

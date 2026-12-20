@@ -18,6 +18,8 @@
        reused there reads fine in dark but goes unreadable once light mode
        swaps which one is dark. */
     --press-muted: #3a4363;
+    /* Marks on a played note (src/core/verdicts.js): one token per verdict. */
+    --verdict-on-time: var(--good); --verdict-early: var(--warn); --verdict-late: var(--warn); --verdict-missed: var(--bad); --verdict-wrong: var(--bad); --verdict-extra: var(--bad);
     --display: "Arial Narrow", "Roboto Condensed", "Segoe UI", system-ui, sans-serif;
     --body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }

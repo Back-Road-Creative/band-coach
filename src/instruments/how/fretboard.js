@@ -17,6 +17,8 @@
 // "nut": playable frets are counted from the capo, not the physical head of
 // the instrument, and a player cannot fret behind the capo (fret 0 is the
 // capo position itself).
+import { drawIndex } from '../../core/strings.js';
+
 export function positionsFor(midi, tuning, opts = {}) {
   const { capo = 0, maxFret = 12, leftHanded = false } = opts;
   const n = tuning.length;
@@ -25,7 +27,7 @@ export function positionsFor(midi, tuning, opts = {}) {
     const openPitch = tuning[stringIndex] + capo;
     const fret = midi - openPitch;
     if (fret >= 0 && fret <= maxFret) {
-      const displayIndex = leftHanded ? n - 1 - stringIndex : stringIndex;
+      const displayIndex = drawIndex(stringIndex, n, leftHanded);
       positions.push({ stringIndex, displayIndex, fret });
     }
   }

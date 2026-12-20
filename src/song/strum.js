@@ -9,6 +9,7 @@
 // up-strum as the same burst of sound.
 
 import { judgeChord } from '../audio/chords.js';
+import { HIT_MS } from '../core/timing-windows.js';
 
 // Measured on synthetic strummed guitar chords (tests/unit/strum.test.mjs's
 // table): a genuine strum's weakest chord tone sat at >= 0.147 and its score
@@ -20,7 +21,7 @@ export const STRUM_TONE_FLOOR = 0.1;
 export const STRUM_SCORE_THRESHOLD = 0.6;
 
 // How far from the beat a strum can land and still count (ms).
-const STRUM_TOLERANCE_MS = 150;
+const STRUM_TOLERANCE_MS = HIT_MS;
 // A strum takes a moment to fill in (strings sound one after another); frames
 // this soon after the strum are not judged for the chord.
 const SETTLE_SEC = 0.06;

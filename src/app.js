@@ -65,6 +65,9 @@ import { rangeForInstrument, FALLBACK_RANGE, frameSizeForInstrument } from './au
 import { renderVoice } from './audio/voices.js';
 import { layoutFor as harpLayoutFor } from './instruments/how/harmonica.js';
 import { pieceForMidi, padBleeds, kitRepeatStep, kitRepeatFor, KIT_MAX_TRIES } from './instruments/drum-kit.js';
+import { DRUMS, MIC_KINDS } from './core/drum-table.js';
+import { HIT_MS, HIT_MS_TIGHT, timingVerdict } from './core/timing-windows.js';
+import { VERDICTS } from './core/verdicts.js';
 import { renderKitSetup, LEARN_QUIET_MS } from './ui/kit-setup.js';
 import { kitNoteFor, deviceKey, hatSharedNote, hatPartner, pedalCc4Only } from './instruments/how/kit-presets.js';
 import { kitFrame, kitRegions, kitLayout, kitLines, pieceIcon, pieceAt, THRONE } from './instruments/how/drum-kit.js';
@@ -1380,7 +1383,7 @@ import { register as registerPathway } from './ui/pathway.js';
     if (calRun) { if (calRun.taps.length >= CAL_TAPS) return; const raw = tapAudioTime(ev); if (calRun.lastRaw !== undefined && raw - calRun.lastRaw < 30 / CAL_BPM) return; const v = judgeTap({ tapTime: raw, beatTimes: calRun.beats, latencyMs: 0, windowMs: 1e9 }); if (v.errorMs !== null) { calRun.lastRaw = raw; calRun.taps.push(v.errorMs); say('Caught ' + calRun.taps.length + ' of ' + CAL_TAPS + ' taps.', ''); } return; }
     if (!playing || !task || (task.kind !== 'bar' && task.kind !== 'bar2') || !bar || bar.judged) return;
     const latencyMs = DB.latencyMs != null ? DB.latencyMs : (actx ? (actx.outputLatency || actx.baseLatency || 0) * 1000 : 0);
-    const win = S.level > MODS.rhy.levels.length ? 0.11 : 0.15;
+    const win = hitWindowSec(S.level > MODS.rhy.levels.length);
     const raw = tapAudioTime(ev) - S.offset, verdict = judgeTap({ tapTime: raw, beatTimes: bar.onsets.map(o => o.t), latencyMs: latencyMs, windowMs: win * 1000 }), t = raw - latencyMs / 1000;
     if (t < bar.playAt - 0.25) return;
     bar.taps.push({ t: t, used: false, live: verdict });
@@ -1389,7 +1392,7 @@ import { register as registerPathway } from './ui/pathway.js';
     if (!bar || !task || task.kind !== 'bar') return; const t = now();
     while (bar.clicks < 8 && bar.t0 + bar.clicks * bar.spb < t + 0.12) { const at = bar.t0 + bar.clicks * bar.spb; if (at > t - 0.01) click(at, bar.clicks % 4 === 0); bar.clicks++; }
     if (!bar.judged && t > bar.end + 0.2) {
-      bar.judged = true; const win = S.level > MODS.rhy.levels.length ? 0.11 : 0.15, deltas = [];
+      bar.judged = true; const win = hitWindowSec(S.level > MODS.rhy.levels.length), deltas = [];
       bar.onsets.forEach(o => { let best = null; bar.taps.forEach(tp => { if (tp.used) return; const d = tp.t - o.t; if (Math.abs(d) <= win && (!best || Math.abs(d) < Math.abs(best.t - o.t))) best = tp; }); if (best) { best.used = true; o.hit = best.t - o.t; deltas.push(o.hit); } });
       const extra = bar.taps.filter(tp => !tp.used); let misses = 0;
       task.els.forEach(e => { const mine = bar.onsets.filter(o => o.el === e), ext = extra.filter(tp => tp.t >= bar.playAt + e.b0 * bar.spb - 0.05 && tp.t < bar.playAt + (e.b0 + e.info.beats) * bar.spb - 0.05).length, miss = mine.filter(o => o.hit === null).length; misses += miss; e.rt = 1; if (miss || ext) { e.q = 0; e.failed = true; } else e.q = mine.length ? clamp(1 - 0.4 * mean(mine.map(o => Math.abs(o.hit))) / win, 0.6, 1) : 1; });
@@ -1415,7 +1418,7 @@ import { register as registerPathway } from './ui/pathway.js';
     if (!bar || !task || task.kind !== 'bar2') return; const t = now(), upTo = barClickCount(false);
     while (bar.clicks < upTo && bar.t0 + bar.clicks * bar.spb < t + 0.12) { const at = bar.t0 + bar.clicks * bar.spb; if (at > t - 0.01) click(at, bar.clicks % bar.countBeats === 0); bar.clicks++; }
     if (!bar.judged && t > bar.end) {
-      bar.judged = true; const win = 0.15, deltas = [];
+      bar.judged = true; const win = hitWindowSec(false), deltas = [];
       bar.onsets.forEach(o => { let best = null; bar.taps.forEach(tp => { if (tp.used) return; const dd = tp.t - o.t; if (Math.abs(dd) <= win && (!best || Math.abs(dd) < Math.abs(best.t - o.t))) best = tp; }); if (best) { best.used = true; o.hit = best.t - o.t; deltas.push(o.hit); } });
       const extra = bar.taps.filter(tp => !tp.used), misses = bar.onsets.filter(o => o.hit === null).length, e = cur();
       e.rt = 1; e.q = misses || extra.length ? 0 : 1; e.failed = !!(misses || extra.length);
@@ -1448,9 +1451,12 @@ import { register as registerPathway } from './ui/pathway.js';
   // pretending the mic can name it: an unnamed mic hit (piece null, source
   // 'mic') stands in for ANY of these when the bar wants one of them. Timing
   // is still judged normally; only the drum name is not held against you.
-  const KIT_MIC_UNNAMED = new Set(['tom-floor', 'tom-mid', 'tom-high', 'crash', 'ride']);
+  const KIT_MIC_UNNAMED = new Set(DRUMS.filter(d => !d.mic).map(d => d.id));
+  // Timing strictness and the marks drawn for it, from src/core/timing-windows.js and verdicts.js (shared with Songs). o.hit is seconds off the note, or null for none.
+  function hitWindowSec(tight) { return (tight ? HIT_MS_TIGHT : HIT_MS) / 1000; }
+  function hitVerdict(hit) { return timingVerdict(hit === null ? null : hit * 1000, Infinity); }
   // src/audio/drum-classify.js's three classes, named to this kit's piece ids.
-  const DRUM_KIND_TO_PIECE = { kick: 'kick', snare: 'snare', hihat: 'hihat-closed' };
+  const DRUM_KIND_TO_PIECE = Object.fromEntries(MIC_KINDS.map(k => [k, DRUMS.find(d => d.mic === k).id]));
   // Set by the first real note from an e-kit, cleared when no MIDI port is left
   // (midi wire() below). Connect arms the mic and MIDI together, so without this
   // an e-kit player's mic would count each pad thump as a second hit, and would
@@ -1469,7 +1475,7 @@ import { register as registerPathway } from './ui/pathway.js';
     if (!bar || !task || task.kind !== 'kit') return; const t = now(), upTo = barClickCount(micReady && !kitMidiHit);
     while (bar.clicks < upTo && bar.t0 + bar.clicks * bar.spb < t + 0.12) { const at = bar.t0 + bar.clicks * bar.spb; if (at > t - 0.01) click(at, bar.clicks % bar.countBeats === 0); bar.clicks++; }
     if (bar.judged || t <= bar.end) return;
-    bar.judged = true; const win = S.level > MODS[mod].levels.length ? 0.11 : 0.15, deltas = [];
+    bar.judged = true; const win = hitWindowSec(S.level > MODS[mod].levels.length), deltas = [];
     const near = (o, ok) => { let best = null; bar.taps.forEach(tp => { if (!tp.used && ok(tp) && Math.abs(tp.t - o.t) <= win && (!best || Math.abs(tp.t - o.t) < Math.abs(best.t - o.t))) best = tp; }); if (best) best.used = true; return best; };
     // A mic hit the classifier could not name (piece null, source 'mic') still counts for a tom/crash/ride onset -- the mic can only tell kick, snare and hi-hat apart.
     const tapMatches = (tp, p) => tp.piece === p || (tp.alt && tp.alt === p) || (tp.piece === null && tp.source === 'mic' && KIT_MIC_UNNAMED.has(p));
@@ -1542,7 +1548,7 @@ import { register as registerPathway } from './ui/pathway.js';
       const expected = task.els.map((e, i) => ({ beat: i, midi: fold ? pc(e.info.midi) : e.info.midi }));
       const onsets = groove.onsets.map(o => ({ t: o.t, midi: fold ? pc(o.midi) : o.midi }));
       const latencyMs = DB.latencyMs != null ? DB.latencyMs : (actx ? (actx.outputLatency || actx.baseLatency || 0) * 1000 : 0);
-      const result = grooveLast = scoreTake({ onsets: onsets, grid: groove.grid, expected: expected, latencyMs: latencyMs, windowMs: 150 });
+      const result = grooveLast = scoreTake({ onsets: onsets, grid: groove.grid, expected: expected, latencyMs: latencyMs, windowMs: HIT_MS });
       result.notes.forEach((r, i) => { const e = task.els[i]; e.rt = 1; if (r.ok) e.q = clamp(1 - Math.abs(r.errorMs || 0) / 150, 0.6, 1); else { e.q = 0; e.failed = true; } });
       const passed = result.summary.hitRate >= 0.75 && result.summary.tendency === 'steady' && task.els.every(e => e.q > 0);
       S.grooveBpm = tempoLadder({ bpm: groove.bpm, passed: passed });
@@ -1892,7 +1898,7 @@ import { register as registerPathway } from './ui/pathway.js';
       else if (c === 'dqe') { head(b0); g.beginPath(); g.arc(X(b0) + nh * 2.6, y, nh * 0.4, 0, 7); g.fill(); head(b0 + 1.5); flag(b0 + 1.5); } else if (c === 'ree') { rest8(b0); head(b0 + 0.5); flag(b0 + 0.5); }
       else if (c === 'ess') { head(b0); head(b0 + 0.5); head(b0 + 0.75); beam(b0, b0 + 0.75, 0); beam(b0 + 0.5, b0 + 0.75, 1); } else if (c === 'sse') { head(b0); head(b0 + 0.25); head(b0 + 0.5); beam(b0, b0 + 0.5, 0); beam(b0, b0 + 0.25, 1); }
       else if (c === 'eqe') { head(b0); flag(b0); head(b0 + 0.5); head(b0 + 1.5); flag(b0 + 1.5); } });
-    if (bar.judged) { bar.onsets.forEach(o => { const beat = (o.t - bar.playAt) / bar.spb, onTime = o.hit !== null && Math.abs(o.hit) < 0.06, mark = o.hit === null ? '✗' : onTime ? '✓' : (o.hit < 0 ? 'early' : 'late'); g.fillStyle = o.hit === null ? '#ff6b5e' : onTime ? '#5be08a' : '#f3c52f'; const mx = X(beat) - 3 + (o.hit || 0) / bar.spb * bw; g.fillRect(mx, y + H * 0.2, 6, H * 0.08); font(H * 0.032, 700); g.textAlign = 'center'; g.fillText(mark, mx + 3, y + H * 0.2 - 4); }); bar.taps.filter(tp => !tp.used).forEach(tp => { g.fillStyle = '#ff6b5e'; font(H * 0.07); g.textAlign = 'center'; g.fillText('×', X((tp.t - bar.playAt) / bar.spb), y + H * 0.28); }); }
+    if (bar.judged) { bar.onsets.forEach(o => { const beat = (o.t - bar.playAt) / bar.spb, v = hitVerdict(o.hit), mark = v === 'missed' ? '✗' : v === 'on-time' ? '✓' : v; g.fillStyle = VERDICTS[v].ink; const mx = X(beat) - 3 + (o.hit || 0) / bar.spb * bw; g.fillRect(mx, y + H * 0.2, 6, H * 0.08); font(H * 0.032, 700); g.textAlign = 'center'; g.fillText(mark, mx + 3, y + H * 0.2 - 4); }); bar.taps.filter(tp => !tp.used).forEach(tp => { g.fillStyle = VERDICTS.extra.ink; font(H * 0.07); g.textAlign = 'center'; g.fillText('×', X((tp.t - bar.playAt) / bar.spb), y + H * 0.28); }); }
     if (!bar.judged) drawBarCue('bar', t, W, H, y, [{ t: bar.t0, x: x0 - 10 }, { t: bar.playAt, x: X(0) }, { t: bar.barEnd, x: X(4) }]);
     if (!bar.judged && t >= bar.playAt) bar.taps.forEach(tp => { g.fillStyle = '#93a0bd'; g.fillRect(X((tp.t - bar.playAt) / bar.spb) - 2, y + H * 0.2, 4, H * 0.06); });
   }
@@ -1993,7 +1999,7 @@ import { register as registerPathway } from './ui/pathway.js';
       cursor += ev.dur;
     });
     tripletGroups.forEach(grp => { const x2 = X(grp.lastTick != null ? grp.lastTick : grp.firstTick) + nh * 1.3, x1t = X(grp.firstTick); g.strokeStyle = '#93a0bd'; g.lineWidth = 2; g.beginPath(); g.moveTo(x1t, y - stem * 1.15); g.lineTo(x2, y - stem * 1.15); g.stroke(); g.fillStyle = '#93a0bd'; font(H * 0.06, 700); g.textAlign = 'center'; g.fillText('3', (x1t + x2) / 2, y - stem * 1.25); });
-    if (bar.judged) { bar.onsets.forEach(o => { const tick = Math.round(((o.t - bar.playAt) / (bar.end - 0.3 - bar.playAt)) * total); g.fillStyle = o.hit === null ? '#ff6b5e' : Math.abs(o.hit) < 0.06 ? '#5be08a' : '#f3c52f'; g.fillRect(X(tick) - 3, y + H * 0.2, 6, H * 0.08); }); bar.taps.filter(tp => !tp.used).forEach(tp => { g.fillStyle = '#ff6b5e'; font(H * 0.07); g.textAlign = 'center'; g.fillText('×', X(((tp.t - bar.playAt) / (bar.end - 0.3 - bar.playAt)) * total), y + H * 0.28); }); }
+    if (bar.judged) { bar.onsets.forEach(o => { const tick = Math.round(((o.t - bar.playAt) / (bar.end - 0.3 - bar.playAt)) * total); g.fillStyle = VERDICTS[hitVerdict(o.hit)].ink; g.fillRect(X(tick) - 3, y + H * 0.2, 6, H * 0.08); }); bar.taps.filter(tp => !tp.used).forEach(tp => { g.fillStyle = VERDICTS.extra.ink; font(H * 0.07); g.textAlign = 'center'; g.fillText('×', X(((tp.t - bar.playAt) / (bar.end - 0.3 - bar.playAt)) * total), y + H * 0.28); }); }
     if (!bar.judged) drawBarCue('bar2', t, W, H, y, [{ t: bar.t0, x: x0 - 10 }, { t: bar.playAt, x: X(0) }, { t: bar.barEnd, x: X(total) }]);
   }
   // Play in time: a strip over the instrument with the count, the four notes in a row, and a line that reaches each note's cell on its beat.
