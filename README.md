@@ -1851,6 +1851,12 @@ The cues run on the same clock the judge marks hits with (`cueClock` in `src/cor
 time minus the calibrated latency, and the learned offset in the trainer), so a line reaching a note
 is what "on time" means. None of this changes how a hit is scored. With reduced motion on, the line
 and the runway step by the beat instead of sliding, and the next drum simply lights in place of a ring.
+Each step lands exactly on the note's own time, so a drum sits on the line for its whole turn
+(`tests/unit/beat-guide-steps.test.mjs`; before, for some try start times it sat a hair past the line
+and the strip showed the drum before). The strip's drum names fit in their column ("Hi-hat closed"
+and the Spanish names included); a name too long for the column is drawn smaller, never squeezed.
+On the kit picture, a "next" tag never covers the name of a drum the step uses, nor the hi-hat's small
+"open" and "pedal" words (`tests/unit/play-view-tags.test.mjs`).
 
 ### One cue list behind every Songs view
 
@@ -1889,7 +1895,11 @@ These run in a Songs try, on the step's one cue list (`src/ui/songs/try-run.js` 
   hit, so one is enough. A held note is marked on what you played and the order, not its timing (one
   line says so while the switch is on), timing shows as "Not assessed (Wait for me was on)", the try is
   logged as guided practice, and the tempo ladder keeps its rate. Passing a step this way still moves
-  the lesson on.
+  the lesson on. A wrong hit while it waits still counts as an extra (the pass rule is unchanged), so
+  on a step that allows none it can fail the try; when that is the only reason, the result says so in
+  one line ("The extra notes you played while it waited are what failed this one."). With a MIDI kit
+  connected, or once the kit has sent a note in this try, the microphone never releases a held beat:
+  it hears the room and the e-kit's own sound.
 - **Marks as you play** (`src/song/live-marks.js`, drawn by `src/ui/songs/try-marks.js`). Outside Check,
   each cue gets its mark as it happens: a row of marks under the strip, the newest one in words, a mark
   on the strip's block, and on the drum picture a mark on the pad you hit last. Each mark has its own
@@ -1899,7 +1909,14 @@ These run in a Songs try, on the step's one cue list (`src/ui/songs/try-run.js` 
   "missed" plus an extra), so the same note at the same moment gets the same mark in both. On notes a
   mark can still change until the try ends, so until then it is drawn as a plain ring ("Heard"); on
   drums it is fixed once the clock is halfway to the next beat. The result shows the same row, built
-  from the result itself by the same rule, so it equals the marks at the end of the try.
+  from the result itself by the same rule, so it equals the marks at the end of the try. A key under
+  the row shows each mark in use with its word (on time, early, late, missed, wrong, heard). The
+  result line's "N of M notes" counts the notes marked on time, early or late, from the same reading
+  (`judgeTry`), so it always matches the row (before, it counted every note the judge paired, including
+  a hit more than 150 ms off or on the wrong drum). While a beat is held, a wrong drum shows on the
+  strip and the row as well as on the pad (the moment allowed for a partner drum runs on the wall
+  clock, not the held song clock). The row goes when the lesson moves to another step; the bar strip
+  stays with the verdict line.
 - **A try ends by itself** (`src/song/auto-end.js`) one beat after the last note ends (in wait mode
   that moves with the held clock). Steps with no clock end 1.5 seconds after the last note is played.
   **Stop and check** stays.
@@ -1908,7 +1925,7 @@ These run in a Songs try, on the step's one cue list (`src/ui/songs/try-run.js` 
   hit moves NOW on and its beat is marked wrong, so the picture and the score agree. (Before, the
   picture waited on the right drum while the score had already counted the wrong one.)
 
-Proof: `node --test tests/unit/wait-clock.test.mjs tests/unit/wait-gate.test.mjs tests/unit/live-marks.test.mjs tests/unit/live-marks-practice.test.mjs tests/unit/auto-end.test.mjs tests/unit/wait-pref.test.mjs`.
+Proof: `node --test tests/unit/wait-clock.test.mjs tests/unit/wait-gate.test.mjs tests/unit/live-marks.test.mjs tests/unit/live-marks-practice.test.mjs tests/unit/live-marks-count.test.mjs tests/unit/try-run.test.mjs tests/unit/auto-end.test.mjs tests/unit/wait-pref.test.mjs`.
 The live-marks test plays thousands of generated tries (right, early, late, missed, wrong, extra and
 doubled notes) on drums over MIDI and a microphone, guitar and keyboard, and checks the live marks
 against the final judge. In a real browser: `tests/characterization/songs-wait-mode.test.mjs` (holds,

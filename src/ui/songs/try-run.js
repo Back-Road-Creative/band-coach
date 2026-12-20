@@ -16,10 +16,14 @@ import { createWaitClock } from '../../song/wait-clock.js';
 import { createGate } from '../../song/wait-gate.js';
 import { createLiveMarker } from '../../song/live-marks.js';
 import { autoEndSec } from '../../song/auto-end.js';
+import { passesRule } from './practice.js';
 
 const LOOK = 0.15;
 
-export function createTryRun({ list, notes, judgeOptions, passRule, wait, startSec, latencyMs, now }) {
+// `midiKit()`: a MIDI kit is connected. With one connected, or once the kit has
+// sent a note this try, a microphone hit never releases a held cue: the mic hears
+// the room (and the e-kit's own sound), and the judge drops mic hits once MIDI plays.
+export function createTryRun({ list, notes, judgeOptions, passRule, wait, startSec, latencyMs, now, midiKit = () => false }) {
   const lat = (latencyMs || 0) / 1000, cues = list.cues;
   const clock = wait ? createWaitClock({ cues, now: 0, policy: judgeOptions.policy }) : null;
   const gate = clock && createGate({ clock, cues });
@@ -27,7 +31,8 @@ export function createTryRun({ list, notes, judgeOptions, passRule, wait, startS
   const timed = !!cues.length && cues[0].startSec != null;
   const wall = (audio) => audio - startSec - lat;
   const song = (w) => (clock ? clock.songAt(w) : w);
-  let doneAt = null;
+  let doneAt = null, sawMidi = false;
+  const held = new WeakSet(); // inputs made while a cue was held
   const run = {
     wait: !!clock,
     // The time the views follow, in api.now()'s units: frozen on a held cue.
@@ -38,8 +43,10 @@ export function createTryRun({ list, notes, judgeOptions, passRule, wait, startS
     // An input as a listener stamped it (atSec from the try's start, latency not yet taken off).
     // Returns the input as the marks hold it, so a view can find its mark.
     input(ev) {
-      const w = ev.atSec - lat, x = { ...ev, atSec: song(w) };
-      if (clock) clock.onInput({ ...ev, atSec: w });
+      const w = ev.atSec - lat, x = { ...ev, atSec: song(w), wallSec: w };
+      if (ev.source === 'midi') sawMidi = true;
+      if (clock && clock.tick(w).holding) held.add(ev);
+      if (clock && !(ev.source === 'mic' && (sawMidi || midiKit()))) clock.onInput({ ...ev, atSec: w });
       if (marker) marker.onInput(x);
       return x;
     },
@@ -47,8 +54,10 @@ export function createTryRun({ list, notes, judgeOptions, passRule, wait, startS
     // Book a sound for song time `s`; play(audioSec) runs once the held clock says when.
     sound(s, play) { gate.add(s, (w) => play(startSec + w)); },
     // The judge's view of the try's events: the same mapping the live marks were fed.
-    judged: (events) => events.map((e) => ({ ...e, atSec: song(e.atSec - lat) })),
-    marks: () => (marker ? marker.marksAt(song(wall(now()))) : null),
+    // `held`: made while a cue was held (heldExtrasOnly).
+    judged: (events) => events.map((e) => ({ ...e, atSec: song(e.atSec - lat), ...(held.has(e) ? { held: true } : {}) })),
+    // Song time for the marks; wall time for the partner-drum moment, which runs on while song time holds.
+    marks() { const w = wall(now()); return marker ? marker.marksAt(song(w), w) : null; },
     // Called often: books what is due, and says whether the try is holding and whether it is over.
     pump() {
       const a = now(), w = wall(a), s = song(w);
@@ -63,4 +72,11 @@ export function createTryRun({ list, notes, judgeOptions, passRule, wait, startS
     },
   };
   return run;
+}
+
+// Did the try fail only on extra hits made while a cue was held (wait mode)?
+// The pass rule stands; this only lets the result say so plainly.
+export function heldExtrasOnly(result, passRule) {
+  const list = result.extras.list, kept = list.filter((e) => !e.held);
+  return kept.length < list.length && !passesRule(result, passRule) && passesRule({ ...result, extras: { count: kept.length, list: kept } }, passRule);
 }

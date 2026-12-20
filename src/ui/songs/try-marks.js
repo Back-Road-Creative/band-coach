@@ -16,6 +16,7 @@ const SHAPE = {
   cross: 'M2 2L8 8M8 2L2 8', diamond: 'M5 1L9 5L5 9L1 5Z', plus: 'M5 1.5V8.5M1.5 5H8.5', ring: 'M5 1.5A3.5 3.5 0 1 1 4.99 1.5',
 };
 const NEUTRAL = '#c4d0e6';
+const KEY = ['on-time', 'early', 'late', 'missed', 'wrong', 'heard'];
 const NS = 'http://www.w3.org/2000/svg';
 
 // What a mark looks like: { id (a verdict id or 'heard'), shape, ink, token, word } or null (nothing yet).
@@ -50,7 +51,10 @@ export function marksRow(cues, pitched) {
   const last = el('p', { class: 'panel-songs-mark-last', 'aria-live': 'polite' });
   const list = el('ol', { class: 'panel-songs-marks' });
   const items = shown.map((c) => { const li = el('li', { 'data-cue': String(c.i), 'data-verdict': '' }); list.appendChild(li); return li; });
-  const box = el('div', { class: 'panel-songs-marks-box', role: 'group', 'aria-label': t('marks.label') }, [last, el('span', { class: 'small', text: t('marks.label') }), list]);
+  // The key: each mark in the row with its word, in one order, only those in use (hidden from a
+  // screen reader: every mark already says its word).
+  const key = el('p', { class: 'panel-songs-marks-key small', 'aria-hidden': 'true' });
+  const box = el('div', { class: 'panel-songs-marks-box', role: 'group', 'aria-label': t('marks.label') }, [last, el('span', { class: 'small', text: t('marks.label') }), list, key]);
   return {
     el: box,
     update(marks, newest = null) {
@@ -62,6 +66,11 @@ export function marksRow(cues, pitched) {
         li.replaceChildren(...(style ? [glyph(style, 18)] : []));
         li.setAttribute('aria-label', t('marks.note', { n: k + 1, verdict: style ? style.word : t('marks.pending') }));
       });
+      const used = KEY.filter((k) => items.some((li) => li.dataset.verdict === k)), ids = used.join(' ');
+      if (key.dataset.ids !== ids) {
+        key.dataset.ids = ids;
+        key.replaceChildren(...used.map((k) => { const st = k === 'heard' ? markStyle(k, false, true) : markStyle(k, true, false); return el('span', { 'data-key': k }, [glyph(st, 14), el('span', { text: st.word })]); }));
+      }
       const style = newest && markStyle(newest.verdict, newest.settled, pitched), id = style ? style.id : '';
       if (last.dataset.verdict === id) return;
       last.dataset.verdict = id;

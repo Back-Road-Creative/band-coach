@@ -102,6 +102,7 @@ test('the backing recording waits with the clock: one stretch per held note, eac
   assert.equal((await runs(page)).length - before, 1, 'held again on the D');
   const li = await page.evaluate("document.querySelector('.panel-songs-marks li').dataset.verdict");
   assert.equal(li, 'heard', 'a keyboard mark is neutral until it can no longer change');
+  assert.deepEqual(await page.evaluate("Array.from(document.querySelectorAll('.panel-songs-marks-key [data-key]')).map((e) => [e.dataset.key, e.textContent])"), [['heard', 'Heard']], 'the neutral ring has its word in the key');
   await page.evaluate('window.__coach.songsNote(62, true)'); // D
   await page.waitFor(`window.__bufStarts.filter((s) => s.dur > 0.4).length > ${before + 1}`, 3000);
   const second = (await runs(page)).slice(before);

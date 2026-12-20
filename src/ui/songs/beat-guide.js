@@ -26,7 +26,7 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
   const rows = spec.rows.length, rowText = spec.rowText || (spec.rows[0] !== null ? spec.rows.map(pieceLabel) : null);
   const named = rows > 0 && spec.rows[0] !== null, labelled = named || spec.notes.some((n) => n.text !== undefined);
   const narrow = labelled && !!(window.matchMedia && window.matchMedia('(max-width: 560px)').matches);
-  const WIDTH = narrow ? 400 : 640, height = Math.max(120, rows * (narrow ? 36 : 30)), lanesX = spec.rowText ? 130 : named ? 180 : 80, nowX = lanesX + (narrow ? 24 : 40);
+  const WIDTH = narrow ? 400 : 640, height = Math.max(120, rows * (narrow ? 36 : 30));
   const canvas = document.createElement('canvas');
   canvas.className = 'panel-songs-beat-guide';
   canvas.width = WIDTH; canvas.height = height;
@@ -38,9 +38,18 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
   canvas.dataset.clicks = '0';
   if (spec.rowText) canvas.dataset.rows = spec.rowText.join('|');
   const ctx = canvas.getContext('2d');
+  // The drum names' column fits its longest name (up to a little over half the
+  // strip); past that the names get smaller, never squeezed sideways.
+  const font = (n) => `600 ${n}px "Barlow Condensed", Arial, sans-serif`;
+  ctx.font = font(22);
+  // A fretted step's string rows ("1 E") keep a fixed column.
+  const drumNames = named && !spec.rowText;
+  const widest = drumNames ? Math.max(...spec.rows.map((p) => ctx.measureText(pieceLabel(p)).width)) : 0;
+  const lanesX = spec.rowText ? 130 : drumNames ? Math.round(Math.min(WIDTH * 0.55, Math.max(180, widest + 86))) : 80, nowX = lanesX + (narrow ? 24 : 40);
+  const labelPx = Math.min(22, Math.floor((22 * (lanesX - 86)) / (widest || 1)));
   const playTimes = spec.phraseBeats.map((s) => originSec + s);
   const beatSec = spec.phraseBeats.length > 1 ? spec.phraseBeats[1] - spec.phraseBeats[0] : 0.75;
-  const starts = spec.notes.map((n) => originSec + n.sec), nowInk = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2f93ee';
+  const nowInk = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2f93ee';
   let frameId = null, stopped = false, next = 0, sounded = 0;
 
   // Clicks are booked a little ahead on the real audio clock, like the trainer's.
@@ -62,16 +71,19 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
   }
 
   const beatOf = (at) => { const counting = at < originSec, times = counting ? countTimes : playTimes; return { counting, times, beat: beatAt(at, times, counting ? countTimes.length : spec.perBar) }; };
-  // Where the runway is drawn for clock time `at`: reduced motion steps it to
-  // the latest beat or note start, so a note sits on the line for its whole turn.
+  // Where the runway is drawn for clock time `at`, in phrase seconds: reduced
+  // motion steps it to the latest beat or note start, so a note sits on the line
+  // for its whole turn. Stepped onto the note's own seconds, never origin + start
+  // - origin, which floating point can leave a hair short (the strip then showed
+  // the cue before for a whole turn, and the guard fired).
   function shownAt(at) {
-    const { times, beat } = beatOf(at);
-    if (!steps || !beat) return at;
-    let s = times[beat.index];
-    for (const x of starts) if (x <= at && x > s) s = x;
+    const { counting, times, beat } = beatOf(at), rel = at - originSec;
+    if (!steps || !beat) return rel;
+    let s = counting ? times[beat.index] - originSec : spec.phraseBeats[beat.index];
+    for (const n of spec.notes) if (n.sec <= rel && n.sec > s) s = n.sec;
     return s;
   }
-  const blocksAt = (at) => runwayBlocks(spec.notes, shownAt(at) - originSec, { windowSec: 4 * beatSec, nowX, width: WIDTH });
+  const blocksAt = (at) => runwayBlocks(spec.notes, shownAt(at), { windowSec: 4 * beatSec, nowX, width: WIDTH });
   // What the strip shows at `at`: the latest cue on the line, and the first one coming.
   function stampAt(at) {
     if (!cues || !spec.runway) return null;
@@ -88,7 +100,7 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
   function drawRunway(at) {
     const laneH = height / rows, blocks = blocksAt(at), stamp = cues ? stampAt(at) : null;
     if (named) {
-      ctx.fillStyle = '#c4d0e6'; ctx.font = '600 22px "Barlow Condensed", Arial, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#c4d0e6'; ctx.font = font(spec.rowText ? 22 : labelPx); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
       rowText.forEach((label, i) => ctx.fillText(label, lanesX - 6, laneH * (i + 0.5), lanesX - 80));
       if (spec.rowText) { ctx.strokeStyle = '#3a4256'; ctx.lineWidth = 1; spec.rows.forEach((_, i) => { ctx.beginPath(); ctx.moveTo(lanesX, laneH * (i + 0.5)); ctx.lineTo(WIDTH, laneH * (i + 0.5)); ctx.stroke(); }); }
     }

@@ -515,11 +515,11 @@ export function firstCorrection(result, passRule) {
   if (dim === 'pitch') {
     const miss = (result.matches || []).find((m) => !m.ok);
     if (miss) {
-      const midi = miss.note && miss.note.midi;
+      const midi = miss.note && miss.note.midi, hit = result.marked ?? result.hitCount; // marked: the marks row's count (live-marks.js judgeTry)
       // A rhythm step's ("Clap the rhythm") missed onset has no pitch of its
       // own worth naming -- it is a missed beat, not a missed note.
-      if (midi == null || miss.note.piece != null) return 'Missed a beat — ' + result.hitCount + ' of ' + result.judgedCount + '.';
-      return 'Missed the ' + noteName(midi) + ' — ' + result.hitCount + ' of ' + result.judgedCount + ' notes.';
+      if (midi == null || miss.note.piece != null) return 'Missed a beat — ' + hit + ' of ' + result.judgedCount + '.';
+      return 'Missed the ' + noteName(midi) + ' — ' + hit + ' of ' + result.judgedCount + ' notes.';
     }
   }
   if (dim === 'onset') {

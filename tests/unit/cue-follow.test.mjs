@@ -1,10 +1,12 @@
 // Play view (plan Part B): the one rule every drum view follows for "which cue
-// is now, which is next" (src/song/cue-follow.js), the in-order step's advance
-// on a correct hit, and the guard's comparison of a view's stamp with the list.
+// is now, which is next" (src/song/cue-follow.js) and the guard's comparison of
+// a view's stamp with the list. (The in-order helper orderHit and its four tests
+// were removed: the in-order picture follows the judge since Part C, and nothing
+// in src used it.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCueList } from '../../src/song/cue-list.js';
-import { cueAt, cuePieces, cueNames, orderHit, stampMatches, untimedCues } from '../../src/song/cue-follow.js';
+import { cueAt, cuePieces, cueNames, stampMatches, untimedCues } from '../../src/song/cue-follow.js';
 import { guideSpec } from '../../src/core/beat-cues.js';
 
 const song = { ticksPerQuarter: 480, metre: { num: 4, den: 4 } };
@@ -44,34 +46,6 @@ test('cuePieces names every drum of a cue once, sorted, so kick and hi-hat toget
   const { cues } = list();
   assert.deepEqual(cuePieces(cues[0]), ['hihat-closed', 'kick']);
   assert.deepEqual(cuePieces(null), []);
-});
-
-test('orderHit: a right drum fills its place, a wrong drum fills nothing, the cue is done when every drum is in', () => {
-  const { cues } = list({ input: 'midi' });
-  let got = orderHit(cues[0], [], 'kick');
-  assert.deepEqual(got, [true, false]);
-  assert.equal(orderHit(cues[0], got, 'snare'), null, 'a wrong drum does not count');
-  assert.equal(orderHit(cues[0], got, 'kick'), null, 'the same drum twice does not fill the hi-hat');
-  got = orderHit(cues[0], got, 'hihat-closed');
-  assert.deepEqual(got, [true, true]);
-});
-
-test('orderHit: a kit that sends one note for both hi-hats counts either, through the hit\'s partner', () => {
-  const { cues } = buildCueList({ song, step: { notes: [{ start: 0, dur: 240, piece: 'hihat-open' }], originTick: 0 }, instrument: { kit: true }, input: 'midi' });
-  assert.equal(orderHit(cues[0], [], 'hihat-closed'), null);
-  assert.deepEqual(orderHit(cues[0], [], 'hihat-closed', 'hihat-open'), [true]);
-});
-
-test('orderHit: on a microphone a drum it cannot name never holds the step', () => {
-  const { cues } = buildCueList({ song, step: { notes: [{ start: 0, dur: 240, piece: 'tom-high' }], originTick: 0 }, instrument: { kit: true }, input: 'mic' });
-  assert.deepEqual(orderHit(cues[0], [], 'snare'), [true]);
-});
-
-test('orderHit: a hit that names its drum exactly (MIDI) is held to that drum even when the list was built for a microphone', () => {
-  const { cues } = list({ input: 'mic' });
-  assert.equal(orderHit(cues[0], [], 'snare', null, true), null);
-  assert.deepEqual(orderHit(cues[0], [], 'hihat-closed', null, true), [false, true]);
-  assert.deepEqual(orderHit(cues[0], [], 'hihat', null), [false, true], 'a microphone\'s hi-hat fills the hi-hat');
 });
 
 test('stampMatches: a view agrees only when it names the cue list\'s drums for now and next', () => {

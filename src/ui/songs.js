@@ -50,7 +50,7 @@ import { buildLessonPlan, nextStep, creditFor, DRUM_ORDER_TEMPO_TAG, upgradeLega
 import { INSTRUMENTS } from '../instruments/index.js';
 import { capabilityFor } from '../instruments/capability.js';
 import { importerFor, checkFileSize } from './songs/import-route.js';
-import { judgeAttempt, passesRule, firstCorrection, phraseSec } from './songs/practice.js';
+import { passesRule, firstCorrection, phraseSec } from './songs/practice.js';
 import { createSongClock } from '../song/clock.js';
 import { phaseOf, repairFor, interludeAfter, addReview, dueReviews, dropReviews, sanitizeReviewQueue } from '../core/teaching.js';
 import { barHeat, worstBars } from '../song/bar-heat.js';
@@ -70,10 +70,10 @@ import { guideSpec, clicksThrough } from '../core/beat-cues.js';
 import { isTimedStep, buildCueList } from '../song/cue-list.js';
 import { cuePieces, cueNames, untimedCues } from '../song/cue-follow.js';
 // Part C: wait mode, live marks and the end on its own, on the step's one cue list.
-import { createTryRun } from './songs/try-run.js';
+import { createTryRun, heldExtrasOnly } from './songs/try-run.js';
 import { marksRow, stripMarks, padMark } from './songs/try-marks.js';
 import { resumeRuns, waitAllowed } from '../song/wait-gate.js';
-import { verdictsFor, verdictOf, cueMarks } from '../song/live-marks.js';
+import { judgeTry, verdictOf, cueMarks } from '../song/live-marks.js';
 import { playChoice, kitPicture, fretPicture, keysPicture, chordBoxes, sayCue, followCues } from './songs/play-view.js';
 import { kitLayout } from '../instruments/how/drum-kit.js';
 import { createBeatGuide } from './songs/beat-guide.js';
@@ -2781,7 +2781,7 @@ function mountSongsPanel(hostEl, api) {
     stopFollow();
     if (practice.beatGuide) practice.beatGuide.stop();
     const list = stepCueList(step), cueList = step.strum ? undefined : list;
-    const run = practice.run = createTryRun({ list, notes: handSplit(step).step.notes, judgeOptions: judgeOptionsFor(step), passRule: step.passRule, wait: waitOnFor(step), startSec: practice.recordStartSec, latencyMs: practiceLatencyMs(), now: api.now });
+    const run = practice.run = createTryRun({ list, notes: handSplit(step).step.notes, judgeOptions: judgeOptionsFor(step), passRule: step.passRule, wait: waitOnFor(step), startSec: practice.recordStartSec, latencyMs: practiceLatencyMs(), now: api.now, midiKit: () => kit && api.midiConnected() });
     Object.assign(run, { list, step });
     practice.lastFed = null;
     practice.marksView = marksOnFor(step) && !step.strum ? marksRow(list.cues, !kit && !onsetsOnly) : null;
@@ -2892,9 +2892,10 @@ function mountSongsPanel(hostEl, api) {
     // The same events, mapped the same way, as the live marks were fed (wait mode: song time).
     const notes = handSplit(step).step.notes, opts = judgeOptionsFor(step);
     const events = run ? run.judged(practice.playedEvents) : latencyAdjusted(practice.playedEvents, practiceLatencyMs());
-    const result = judgeAttempt(notes, events, opts);
+    // judgeTry: the judge's result with its marks and the count the result line states (one reading).
+    const result = judgeTry(notes, events, opts);
     // The marks the try showed, from this result: equal to the live ones by construction (live-marks.js cueMarks).
-    practice.lastMarks = showMarks ? { cues: run.list.cues, marks: cueMarks(run.list.cues, notes, result, verdictsFor(result, notes, events, opts)), pitched: false } : null;
+    practice.lastMarks = showMarks ? { cues: run.list.cues, marks: cueMarks(run.list.cues, notes, result, result.verdicts), pitched: false } : null;
     // Feed this attempt's outcome to the tempo ladder BEFORE passesRule()
     // (below) reads step.passRule for `passed` -- rate only affects the
     // NEXT attempt's backing and judging (effectiveBpm() above already ran
@@ -3045,9 +3046,10 @@ function mountSongsPanel(hostEl, api) {
     // -- instead of the generic retry prompt, so the learner knows the
     // ONE thing to work on next.
     const strumFix = !passed && result && step.strum ? strumCorrection(result) : null;
-    const correction = !passed && result ? (step.strum ? (strumFix && t(strumFix.key, strumFix.params)) : firstCorrection(result, step.passRule)) : null;
+    // Wait for me: a fail that came only from extra hits while it waited says so (the pass rule stands).
+    const correction = !passed && result ? (step.strum ? (strumFix && t(strumFix.key, strumFix.params)) : practice.tryWaited && heldExtrasOnly(result, step.passRule) ? t('wait.heldExtras') : firstCorrection(result, step.passRule)) : null;
     sayVerdict(passed
-      ? (result ? t(step.strum ? 'songs.say.verdictNiceChords' : 'songs.say.verdictNiceNotes', { hit: result.hitCount, judged: result.judgedCount }) : t('songs.say.verdictNice'))
+      ? (result ? t(step.strum ? 'songs.say.verdictNiceChords' : 'songs.say.verdictNiceNotes', { hit: result.marked ?? result.hitCount, judged: result.judgedCount }) : t('songs.say.verdictNice'))
       : correction || t('songs.say.verdictRetry'), passed ? 'ok' : 'no');
     if (result) {
       practice.lastHeat = barHeat(practice.song, result.matches);
@@ -3075,7 +3077,11 @@ function mountSongsPanel(hostEl, api) {
   }
 
   function finishStep(step, passed, opts) {
+    const was = practice.stepIndex;
     practice.stepIndex = nextStep(practice.plan, practice.results);
+    // The marks row (one mark per cue of THAT step) goes with its step. The bar strip and verdict line stay:
+    // they name their bars, and the step after shows the result just earned (songs-switch-stops-recording).
+    if (practice.stepIndex !== was) practice.lastMarks = null;
     practice.playedEvents = [];
     // Demo / transfer (src/core/teaching.js interludeAfter, driven by
     // nextPhase): an unjudged step between the one just done and the plan

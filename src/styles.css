@@ -363,6 +363,8 @@
   .panel-songs-tab .tab-note.is-now .tab-mark { stroke: var(--accent); stroke-width: 3; }
   .panel-songs-tab .tab-note.is-next:not(.is-now) .tab-mark { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 4 3; }
   .panel-songs-mic-note { color: var(--muted); margin: 0; }
+  .panel-songs-marks-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 0; }
+  .panel-songs-marks-key span { display: inline-flex; align-items: center; gap: 4px; }
   .panel-songs-transport .panel-songs-count { margin: 0; align-self: center; }
   .panel-songs-play-on-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .panel-songs-instrument-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 10px; }

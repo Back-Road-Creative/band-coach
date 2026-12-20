@@ -154,8 +154,10 @@ test('the voices budget fails loudly if its module is renamed away', async () =>
 // Combined (2026-12-20): with both Part C's screen wiring and Part B's guitar/keyboard view merged
 // on feat/play-view, the dev build is 1,633,426 bytes and the release file 942,093 (+36,726 over
 // 905,367 before both). The two raises above were each measured alone; together they need 1.56MB,
-// which leaves about 2.3KB.
-const TOTAL_BUDGET_BYTES = Math.floor(1.56 * 1024 * 1024);
+// which leaves about 2.3KB. The fix pass on top (one count for the marks row and the "N of M" line,
+// the marks key, the held-extras line, the label column fit) took it to 1,636,604 (+3,178) and the
+// release file to 944,007: 1.565MB, about 4.4KB left.
+const TOTAL_BUDGET_BYTES = Math.floor(1.565 * 1024 * 1024);
 
 test('the built single-file app stays under its total size ceiling', async () => {
   const outDir = mkdtempSync(join(tmpdir(), 'band-coach-total-budget-'));

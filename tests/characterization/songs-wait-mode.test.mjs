@@ -7,6 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CUES, GM_NOTE, KIT, GUIDE, H4, btn, openDrumSong, toTurn, countedIn } from '../helpers/drum-play.mjs';
+import { midiNoteOn } from '../helpers/fake-midi.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const WAIT = "document.getElementById('songsWaitForMe')";
@@ -147,5 +148,60 @@ test('the in-order step ends by itself once every beat has its hits', async (t) 
   for (const pieces of CUES) await page.evaluate(hit(...pieces));
   // (Whether it passes depends on the test browser's fake microphone beeps, heard as extra hits.)
   await page.waitFor(`!${btn('Stop and check')} && !!document.querySelector('.panel-songs-marks-final')`, 6000);
+  assert.deepEqual(page.exceptions, []);
+});
+
+// Plan Part C on screen, tidy-up fixes.
+// Hits from the fake e-kit's own MIDI port (source 'midi', as a real kit sends them).
+const kitHit = async (page, ...pieces) => { for (const p of pieces) await midiNoteOn(page, 'kit-1', GM_NOTE[p]); };
+const heldOn = (page, i) => page.waitFor(`${KIT}.dataset.cue === '${i}' && /^Waiting for/.test((document.querySelector('.panel-songs-waiting') || {}).textContent || '')`, 4000);
+
+test('while a cue is held, a wrong drum shows in the marks row, not only on the pad', async (t) => {
+  const page = await openDrumSong(t, { midi: true, prefs: { waitForMe: true } });
+  await toTimedStep(page);
+  await page.evaluate(`${btn('Your turn')}.click()`);
+  await countedIn(page);
+  await heldOn(page, 0);
+  await kitHit(page, 'snare');
+  await sleep(600);
+  assert.equal((await pic(page)).cue, '0', 'still held');
+  assert.equal(await page.evaluate(`${KIT}.dataset.mark`), 'snare wrong', 'the pad says wrong');
+  assert.equal((await page.evaluate(liveMarks))[0], 'wrong', 'and so does the row (the strip draws the same marks)');
+  assert.deepEqual(page.exceptions, []);
+});
+
+test('with a MIDI kit connected, a microphone hit does not release a held cue', async (t) => {
+  const page = await openDrumSong(t, { midi: true, prefs: { waitForMe: true } });
+  await toTimedStep(page);
+  await page.evaluate(`${btn('Your turn')}.click()`);
+  await countedIn(page);
+  await heldOn(page, 0);
+  const heard = () => page.evaluate("Number(document.querySelector('.panel-songs-count').textContent.match(/(\\d+)\\s*$/)[1])");
+  const before = await heard();
+  // Real hits through the microphone chain, spaced so none merges into the next.
+  await page.evaluate("window.__coach.testDrumHit([{ kind: 'kick', atMs: 0 }, { kind: 'hihat', atMs: 350 }, { kind: 'kick', atMs: 700 }])");
+  await sleep(1800);
+  assert.ok((await heard()) > before, 'the microphone heard them');
+  const p = await pic(page);
+  assert.deepEqual([p.cue, p.waiting], ['0', 'Waiting for: Hi-hat closed + Kick'], 'the room sound did not release it');
+  await page.evaluate(hit('kick', 'hihat-closed'));
+  await page.waitFor(`${KIT}.dataset.cue === '1'`, 3000);
+  assert.deepEqual(page.exceptions, []);
+});
+
+test('a step failed only by extra hits made while it waited says so in one line', async (t) => {
+  const page = await openDrumSong(t, { midi: true, prefs: { waitForMe: true } });
+  await toTimedStep(page);
+  const title = await page.evaluate(H4);
+  await page.evaluate(`${btn('Your turn')}.click()`);
+  await countedIn(page);
+  for (let i = 0; i < CUES.length; i++) {
+    await heldOn(page, i);
+    if (i === 2) await midiNoteOn(page, 'kit-1', 48); // the high tom
+    await kitHit(page, ...CUES[i]);
+  }
+  await page.waitFor("document.querySelector('.panel-songs-marks-final')", 8000);
+  assert.equal(await page.evaluate(H4), title, 'the step is not passed: the pass rule allows no extra');
+  assert.equal(await page.evaluate("document.querySelector('.panel-songs-verdict').textContent"), 'The extra notes you played while it waited are what failed this one. Play only what it is waiting for.');
   assert.deepEqual(page.exceptions, []);
 });
