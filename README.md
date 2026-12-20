@@ -1865,6 +1865,31 @@ instead of a number counted from the lowest string, which disagreed with the tab
 Proof: `node --test tests/unit/cue-list-*.test.mjs` (tables, imports, agreement and round trip over every
 starter song, groove, chord chart and imported drum file, settings, modes, timing).
 
+### Wait for me, marks as you play, and a try that ends by itself (not on screen yet)
+
+Three pure modules read the cue list. None is wired into a screen yet.
+
+- **Wait for me** (`src/song/wait-clock.js`). The song clock runs until the next cue is due, then holds
+  there until the input that cue accepts arrives, and carries on from that point. The backing track,
+  click and picture follow the held clock. A wrong drum or note does nothing. It never traps you:
+  a cue the input cannot check (toms, crash or ride on a microphone) never holds, nor does a chord,
+  because judging a strum needs audio. **Skip this one** always moves on. Drums struck together
+  (kick and hi-hat) must all land within 150 ms of each other. A microphone hears them as one hit,
+  so one hit it accepts is enough. A hit up to 150 ms before the cue counts, so the clock never
+  holds for a note you just played.
+- **Marks as you play** (`src/song/live-marks.js`). Each note's mark (on time, early, late, missed,
+  wrong drum, extra) is what the final judge would say if the try ended at that moment, so at the end
+  the marks are the final result, note for note. The judge can re-pair a note when a later one
+  arrives, so a mark can still change, but only when you play something. On drums a mark is fixed once
+  the clock is halfway to the next beat. On notes it is fixed when the try ends.
+- **A try ends by itself** (`src/song/auto-end.js`) one beat after the last note ends. Steps with no
+  clock end 1.5 seconds after the last note is played. **Stop and check** stays.
+
+Proof: `node --test tests/unit/wait-clock.test.mjs tests/unit/live-marks.test.mjs tests/unit/auto-end.test.mjs`.
+The live-marks test plays thousands of generated tries (right, early, late, missed, wrong, extra and
+doubled notes) on drums over MIDI and a microphone, guitar and keyboard, and checks the live marks
+against the final judge.
+
 ## Rhythm vocabulary
 
 `src/core/rhythm.js` is a pure rhythm-notation module: cells (quarter, eighth pairs, rests, ties,
