@@ -2144,7 +2144,7 @@ function mountSongsPanel(hostEl, api) {
     const run = followedList(step), list = run ? run.list : stepCueList(step);
     const kind = practice.instrument.kit ? 'kit' : list.fretboard ? 'fret' : practice.arrangement.family === 'keys' ? 'keys' : null;
     if (!kind || !list.allowed.picture) return false;
-    const failed = playWrap(step, list, true), wrap = practice.playWrap, view = failed ? 'sheet' : api.db().prefs.playView || 'picture';
+    const failed = playWrap(step, list, FEATURES.playView), wrap = practice.playWrap, view = failed || !FEATURES.playView ? 'sheet' : api.db().prefs.playView || 'picture';
     const state = (run && run.state) || restState(list, step);
     if (view !== 'sheet') {
       let pic;
@@ -2669,7 +2669,7 @@ function mountSongsPanel(hostEl, api) {
       percussion: !!practice.instrument.kit,
     };
   }
-  const waitOnFor = (step) => !!api.db().prefs.waitForMe && !practice.repair && waitAllowed(step, { mode: practice.mode, kit: !!practice.instrument.kit });
+  const waitOnFor = (step) => FEATURES.waitForMe && !!api.db().prefs.waitForMe && !practice.repair && waitAllowed(step, { mode: practice.mode, kit: !!practice.instrument.kit });
   // Marks while playing: Learn and Rehearse (Check shows nothing until the end), never a strum (a chord gets no mark).
   const marksOnFor = (step) => practice.mode !== 'check' && !step.strum;
   // An input a listener heard: kept for the judge, fed to the try (wait clock, live marks), and the in-order picture moved.
@@ -2710,7 +2710,7 @@ function mountSongsPanel(hostEl, api) {
   // The "Wait for me" switch, the line saying how a waiting try is marked, and
   // the microphone's honest limit on a drum step.
   function renderWaitControl(step) {
-    const kit = !!practice.instrument.kit, allowed = !practice.repair && waitAllowed(step, { mode: practice.mode, kit });
+    const kit = !!practice.instrument.kit, allowed = FEATURES.waitForMe && !practice.repair && waitAllowed(step, { mode: practice.mode, kit });
     const box = el('div', { class: 'panel-songs-wait' });
     if (allowed) {
       const on = !!api.db().prefs.waitForMe;

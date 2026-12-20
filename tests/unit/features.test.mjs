@@ -20,3 +20,14 @@ test('muting a part has its own switch, on by default, and Songs checks it befor
   const src = readFileSync(new URL('../../src/ui/songs.js', import.meta.url), 'utf8');
   assert.match(src, /muteOffer\(FEATURES\.muteParts, window\.bandCoachSeparator\)/);
 });
+
+test('the Play view and Wait for me each have a switch, on by default, and Songs checks them', () => {
+  assert.equal(FEATURES.playView, true);
+  assert.equal(FEATURES.waitForMe, true);
+  const src = readFileSync(new URL('../../src/ui/songs.js', import.meta.url), 'utf8');
+  // Off: the step shows the sheet music only (no picture, no choice) and offers no Wait for me.
+  assert.match(src, /view = failed \|\| !FEATURES\.playView \? 'sheet'/);
+  assert.match(src, /playWrap\(step, list, FEATURES\.playView\)/);
+  assert.match(src, /FEATURES\.waitForMe && !!api\.db\(\)\.prefs\.waitForMe/);
+  assert.match(src, /allowed = FEATURES\.waitForMe && !practice\.repair/);
+});
