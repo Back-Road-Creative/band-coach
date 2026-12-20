@@ -406,6 +406,32 @@ Real clicks through the built page, proof
 - **J-W8** The marks row has a key (each mark in use with its word: "On time", "Wrong one", "Heard"
   on a keyboard), and after a pass the next step shows no marks row from the try before
   (`tests/characterization/songs-drum-play-view.test.mjs`).
+- **J-W9** Wait for me off, every beat right and on time, one extra tom hit: the step is not passed,
+  the line says "The extra hits you played are what failed this one. Play only the written hits.",
+  and the only Miss under the result is "Extra hits: Miss (1 more than this step allows)" ("Timing"
+  and "Which drum" read Right).
+- **J-W10** An acoustic kit on the microphone, Wait for me on: the kick's mark on its pad stays when a
+  second kick (a sound the judge forgives) is heard.
+
+## Fix pass 2: drums and tidy-up
+
+Proof `node --test tests/characterization/kit-type.test.mjs tests/characterization/practice-canvas-words.test.mjs`
+and the unit tests named below:
+
+- **J-F1** A drum lesson on the kit shows no "Play it on…" row. A guitar lesson shows the Guitar card
+  first with **Other instruments (27)** beside it; one click shows every card below and the same button,
+  in the same place, reads **Hide other instruments** (`tests/unit/open-request.test.mjs`).
+- **J-F2** Set-up: picking **4 drums, 3 cymbals (electronic)** sets **What kind of kit?** to Electronic;
+  picking **Standard kit** afterwards leaves it Electronic; a backup brings both back
+  (`tests/unit/kit-presets.test.mjs`).
+- **J-F3** Practice, Rhythm reading on a 390 px phone: the "early" and "late" words under a judged bar
+  are at least 12 CSS px.
+- **J-F4** Every preset, both hands: no ring of the kit picture runs through the hi-hat's "open" or
+  "pedal" word; in Spanish the "next" tag holds "después" (`tests/unit/play-view-tags.test.mjs`).
+- **J-F5** A screen refresh that lands several beats late still checks each beat it jumped over, and a
+  wrong drum on one of them is caught (`tests/unit/cue-follow.test.mjs`).
+- **J-F6** Spanish: "Tocarlo en…", the drum kit help, "Así funciona:", "apoyatura" and the bar lines come
+  from the tables; English reads as before (`tests/unit/i18n-drum-words.test.mjs`).
 
 ## Known gaps
 

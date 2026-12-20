@@ -62,6 +62,21 @@ summary of that release's notes; the full list is on the release page.
   small e-kits such as the Xkorce kit. Standard and Compact are unchanged.
 - Change: a Songs lesson's "Play it on…" shows only the instrument in use; the other instruments
   are behind one "Other instruments" button.
+- Fix: a drum lesson on the kit no longer shows a "Play it on…" row with only the drum kit in it. In
+  other lessons the card in use comes first with **Other instruments** beside it, and that button
+  stays put when the other cards open below.
+- Fix: a try failed only by extra hits says so: the lines under the result keep a right drum or
+  timing as "Right" and add "Extra hits: Miss (N more than this step allows)", and on drums with
+  **Wait for me** off one line says the extra hits failed it. Pass and fail are unchanged.
+- Fix: a microphone sound the judge forgives no longer takes the last hit's mark off the drum picture.
+- Fix: the hi-hat's dashed "next" ring no longer runs through the "open" word, on any layout or hand;
+  the "next" tag fits "después" in Spanish.
+- Fix: picking the "4 drums, 3 cymbals (electronic)" layout sets the kit type to Electronic.
+- Fix: the drum view's safety check now looks at every beat, even when the browser tab stalls.
+- Fix: Practice's "early" and "late" words under a rhythm bar are at least 12 px on a phone.
+- Change: in Spanish, the "Play it on…" heading, the drum kit's help, the word "flam" and the lines
+  after a drum or rhythm bar ("2 missed", "wanted … heard …", "Clean bar. Average … ms early.") are
+  translated.
 - New (Windows app): the shell can separate a song into drums, bass, vocals and other on the
   CPU, fully offline, and give back the song without the parts you mute. It runs Deezer's
   Spleeter 4-stem models (MIT) on onnxruntime-node in a utility process; the page reaches it

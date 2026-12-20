@@ -1586,7 +1586,9 @@ choice only changes the words in How to play it and the Songs help: an electroni
 kit is described as pads with a kick pedal and a hi-hat pedal, and the words never
 ask for a rim shot or a cymbal bell. Then pick a **Layout**: **Standard kit**,
 **Compact electronic kit**, or **4 drums, 3 cymbals (electronic)**, and turn on
-**Left-handed (mirror)** to swap sides. The compact preset has closer rack toms
+**Left-handed (mirror)** to swap sides. Picking **4 drums, 3 cymbals (electronic)** sets
+**What kind of kit?** to **Electronic kit** as well; picking another layout leaves the kit type as it
+is. The compact preset has closer rack toms
 and a smaller kick tower. The 4-drum, 3-cymbal preset is a small e-kit (for
 example the Xkorce kit): snare front left, high and mid tom side by side over a
 kick pad, floor tom on the right, hi-hat on the left with its pedal, crash up and
@@ -1791,10 +1793,12 @@ The songs panel (`src/ui/songs.js`) shows one "Play it on…" card per ready
 instrument (the card row is `renderPlayItOnCards` in `src/ui/songs/open-request.js`, shared with the review screen in `src/ui/songs/review.js`), badge included, on a lesson's first (listen) step, before the
 learner has attempted anything; picking a card starts that same song on the
 chosen instrument without leaving the panel. Only the card for the instrument in
-use shows; the rest are behind one **Other instruments (N)** button, which is
+use shows, first; the rest are behind one **Other instruments (N)** button beside it, which
+stays where it is when the cards open below and then reads **Hide other instruments**. It is
 already open when the instrument in use cannot play the part (that lesson points
 to these cards). With no instrument in use, every card shows. A drum part still
-lists the drum kit only.
+lists the drum kit only, so a drum lesson on the kit shows no "Play it on…" row at all (the
+review screen, where the card starts the practice, keeps it).
 
 `src/song/eval/fidelity.js`'s `fidelityReport(sourceNotes, song, partId, instrument)`
 is a pure, non-user-facing measurement of the same divergence (worded for the learner only by
@@ -1896,12 +1900,17 @@ These run in a Songs try, on the step's one cue list (`src/ui/songs/try-run.js` 
   logged as guided practice, and the tempo ladder keeps its rate. Passing a step this way still moves
   the lesson on. A wrong hit while it waits still counts as an extra (the pass rule is unchanged), so
   on a step that allows none it can fail the try; when that is the only reason, the result says so in
-  one line ("The extra notes you played while it waited are what failed this one."). With a MIDI kit
+  one line ("The extra notes you played while it waited are what failed this one."). With the switch
+  off, a drum try failed only by extra hits says so the same way ("The extra hits you played are what
+  failed this one."). Either way the lines under the result show each dim as it was (a right drum
+  still reads "Which drum: Right") and a last line names the extras ("Extra hits: Miss (1 more than
+  this step allows)"); what is logged for Progress is unchanged. With a MIDI kit
   connected, or once the kit has sent a note in this try, the microphone never releases a held beat:
   it hears the room and the e-kit's own sound.
 - **Marks as you play** (`src/song/live-marks.js`, drawn by `src/ui/songs/try-marks.js`). Outside Check,
   each cue gets its mark as it happens: a row of marks under the strip, the newest one in words, a mark
-  on the strip's block, and on the drum picture a mark on the pad you hit last. Each mark has its own
+  on the strip's block, and on the drum picture a mark on the pad you hit last (a microphone sound the
+  judge forgives has no mark and leaves that one in place). Each mark has its own
   shape and colour (on time, early, late, missed, wrong, extra), never colour alone. A mark is what the
   final judge would say if the try ended then, read through the same rule as Practice (`markFor`): a hit
   more than 150 ms off is "missed", and a wrong note at the right moment is "wrong" (before, Songs said
@@ -1943,7 +1952,10 @@ and lit every place with that letter). An alternate tuning names and checks the 
 string 6 open is D2). The drum bar judge is `src/core/kit-judge.js`; the dot under each judged drum
 note and every mark take the one rule `markFor` in `timing-windows.js` (on time under 60 ms, as in
 Songs; the dot used to turn yellow past 50 ms), and the "early" and "late" words under a judged
-rhythm bar come from the locale tables (`verdict.earlyMark`, `verdict.lateMark`). Practice's kit
+rhythm bar come from the locale tables (`verdict.earlyMark`, `verdict.lateMark`), at least 12 CSS px
+on a phone (they were about 5). The word "flam" over a flam and the lines a judged drum or rhythm bar
+ends with ("2 missed", "wanted Snare, heard Kick", "Clean bar. Average 12 ms early.") come from the
+tables too (`kit.flam`, `bar.*`). Practice's kit
 drawing and the set-up sheet's are checked piece by piece for every layout, hand and hidden piece.
 Proof: `node --test tests/unit/practice-songs-agreement.test.mjs tests/unit/kit-draw-agreement.test.mjs`
 and `tests/characterization/{kit-practice-agrees,practice-canvas-words,trainer-fretboard-setup}.test.mjs`.
@@ -1956,7 +1968,9 @@ drums to hit now are filled inside a solid ring and the next ones carry a dashed
 "next"; two drums played together (kick and hi-hat) light together. The strip under it names each
 drum on its own row, marks the next block with the same dashed outline, and runs during **Watch and
 listen** too. On the "in order, any speed" step the first beat is lit and moves on only when every
-drum of it has been hit right; a wrong drum leaves it where it is. Check shows no picture, nothing
+drum of it has been hit right; a wrong drum leaves it where it is. A ring never runs through the
+hi-hat's small "open" or "pedal" word (a gap is cut round each), and the "next" tag is as wide as its
+word in the language in use. Check shows no picture, nothing
 lit and no strip. **Show: Picture / Sheet music / Both** picks the view (Picture to start with); the
 choice is kept with your settings and in the progress file. The old "How to play this" panel is gone
 from drum lessons (other instruments keep it), and the timed rhythm step on a kit is called "Play the
@@ -1964,8 +1978,9 @@ beat in time", since it is judged on the drums too.
 
 Every view reads the step's one cue list, built once in `src/ui/songs.js`; `src/song/cue-follow.js`
 holds the one rule for what is now and next. Each view stamps what it shows (`data-cue`, `data-now`,
-`data-next` on the picture and the strip), and once in the middle of each beat a check compares the
-stamps with the list. If they disagree, the targets come off, the sheet music shows with the line
+`data-next` on the picture and the strip), and a check compares the stamps with the list for every
+beat, on the first screen refresh after it starts (`cuesToCheck`); if the tab stalls past several
+beats, the check draws and compares each of them in turn, so no beat goes unchecked. If they disagree, the targets come off, the sheet music shows with the line
 "This screen could not be drawn reliably.", and the mismatch is logged with the prefix
 `[band-coach] play view:`, so a wrong drum is never shown. This is checked in a test browser only;
 nobody has played it on a real kit yet.
