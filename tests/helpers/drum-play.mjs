@@ -25,9 +25,10 @@ export const btn = (text) => `Array.from(document.querySelectorAll('.panel-songs
 
 // `midi: true` connects a fake e-kit first, so the step's cue list is built for
 // MIDI (every pad named); without it the kit listens through the microphone.
-export async function openDrumSong(t, { prefs, viewport, mode, initScript, reducedMotion, midi } = {}) {
+// `fakeAudioFile`: what the fake microphone plays (the default beeps are heard as hits).
+export async function openDrumSong(t, { prefs, viewport, mode, initScript, reducedMotion, midi, fakeAudioFile } = {}) {
   const init = (midi ? FAKE_MIDI_INIT : '') + (initScript || '');
-  const page = await launchPage(HTML_PATH, { ...(init ? { initScript: init } : {}), ...(reducedMotion ? { reducedMotion } : {}) });
+  const page = await launchPage(HTML_PATH, { ...(init ? { initScript: init } : {}), ...(reducedMotion ? { reducedMotion } : {}), ...(fakeAudioFile ? { fakeAudioFile } : {}) });
   t.after(() => page.close());
   if (viewport) await page.setViewport(viewport);
   if (midi) {

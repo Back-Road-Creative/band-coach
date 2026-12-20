@@ -41,19 +41,19 @@ function glyph(style, size) {
   return svg;
 }
 
-// The row: one mark per cue (chords excluded), and the newest mark in words.
-// Its state is on data-* for tests: each li's data-verdict ('' none yet,
-// 'heard' unsettled pitched) and data-settled.
+// The row: one mark per cue (chords excluded), and in words the mark of the
+// newest input (`last`: { verdict, settled }, or null for none yet). Its state
+// is on data-* for tests: each li's data-verdict ('' none yet, 'heard'
+// unsettled pitched) and data-settled.
 export function marksRow(cues, pitched) {
   const shown = cues.filter((c) => c.kind !== 'chord');
   const last = el('p', { class: 'panel-songs-mark-last', 'aria-live': 'polite' });
-  const list = el('ol', { class: 'panel-songs-marks', 'aria-label': t('marks.label') });
+  const list = el('ol', { class: 'panel-songs-marks' });
   const items = shown.map((c) => { const li = el('li', { 'data-cue': String(c.i), 'data-verdict': '' }); list.appendChild(li); return li; });
-  const box = el('div', { class: 'panel-songs-marks-box' }, [last, list]);
-  let newest = -1;
+  const box = el('div', { class: 'panel-songs-marks-box', role: 'group', 'aria-label': t('marks.label') }, [last, el('span', { class: 'small', text: t('marks.label') }), list]);
   return {
     el: box,
-    update(marks) {
+    update(marks, newest = null) {
       shown.forEach((c, k) => {
         const m = marks.cues[c.i], style = cueMark(m, pitched), id = style ? style.id : '', settled = String(m.targets.every((x) => x.settled));
         const li = items[k];
@@ -61,14 +61,12 @@ export function marksRow(cues, pitched) {
         li.dataset.verdict = id; li.dataset.settled = settled;
         li.replaceChildren(...(style ? [glyph(style, 18)] : []));
         li.setAttribute('aria-label', t('marks.note', { n: k + 1, verdict: style ? style.word : t('marks.pending') }));
-        if (style && k >= newest) newest = k;
       });
-      const m = newest >= 0 && marks.cues[shown[newest].i], style = m && cueMark(m, pitched);
+      const style = newest && markStyle(newest.verdict, newest.settled, pitched), id = style ? style.id : '';
+      if (last.dataset.verdict === id) return;
+      last.dataset.verdict = id;
       last.replaceChildren(...(style ? [glyph(style, 26), el('span', { text: style.word })] : []));
-      last.dataset.verdict = style ? style.id : '';
     },
-    // The marks as the row shows them, for the final-equals-live check.
-    read: () => items.map((li) => li.dataset.verdict),
   };
 }
 
@@ -77,7 +75,7 @@ export function marksRow(cues, pitched) {
 export function stripMarks(getMarks, cues, pitched) {
   const paths = {};
   const path = (s) => paths[s] || (paths[s] = new Path2D(SHAPE[s]));
-  return (ctx, blocks, { laneH }) => {
+  return (ctx, blocks, { laneH, lanesX }) => {
     const marks = getMarks();
     if (!marks) return;
     for (const b of blocks) {
@@ -88,7 +86,9 @@ export function stripMarks(getMarks, cues, pitched) {
       const tg = k >= 0 ? c.targets[k] : null;
       const style = tg ? markStyle(tg.verdict, tg.settled, pitched) : cueMark(c, pitched);
       if (!style) continue;
-      const size = Math.min(laneH - 4, 26), x = b.x + 2, y = b.row * laneH + (laneH - size) / 2;
+      // On the block's part still in view (a passed block slides under the row names).
+      const size = Math.min(laneH - 4, 26), x = Math.max(b.x, lanesX) + 2, y = b.row * laneH + (laneH - size) / 2;
+      if (b.x + Math.max(6, b.w) < lanesX + size / 2) continue;
       ctx.save();
       ctx.fillStyle = '#10141f'; ctx.fillRect(x - 1, y - 1, size + 2, size + 2);
       ctx.translate(x, y); ctx.scale(size / 10, size / 10);
@@ -106,11 +106,12 @@ export function padMark(svg, piece, verdict) {
   const pad = piece && svg.querySelector(`.kit-pc[data-piece="${piece}"]`);
   const style = markStyle(verdict, true, false);
   if (!pad || !style) { delete svg.dataset.mark; return; }
+  // Centred on the pad's top edge, clear of its name, so it reads as this pad's mark and not a neighbour's.
   const b = pad.getBBox(), size = 0.09;
   const g = document.createElementNS(NS, 'g');
   g.setAttribute('class', 'play-mark');
   g.dataset.piece = piece; g.dataset.verdict = verdict;
-  g.setAttribute('transform', `translate(${b.x + b.width - size * 0.6} ${b.y - size * 0.4}) scale(${size / 10})`);
+  g.setAttribute('transform', `translate(${b.x + b.width / 2 - size / 2} ${b.y - size * 0.3}) scale(${size / 10})`);
   const disc = document.createElementNS(NS, 'circle');
   disc.setAttribute('cx', '5'); disc.setAttribute('cy', '5'); disc.setAttribute('r', '6');
   disc.setAttribute('fill', '#10141f');

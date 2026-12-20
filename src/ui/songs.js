@@ -1675,12 +1675,6 @@ function mountSongsPanel(hostEl, api) {
         onclick: () => (practice.recording ? finishRecording(step) : startRecording(step)),
       });
       bar.appendChild(recordBtn);
-      // "Wait for me": Skip this one always moves on (Space and the foot switch press it too).
-      if (practice.recording && practice.run && practice.run.wait) {
-        bar.appendChild(el('button', { type: 'button', 'data-hands-free': 'skip', class: 'panel-songs-skip', text: t('wait.skip'), onclick: () => { if (practice.run) { practice.run.skip(); tryTick(); } } }));
-        practice.waitEl = el('p', { class: 'panel-songs-waiting', 'aria-live': 'polite' });
-        bar.appendChild(practice.waitEl);
-      }
       countEl = el('p', { class: 'panel-songs-count', text: countLabel() });
       bar.appendChild(countEl);
       appendLatencyLine(step);
@@ -2092,8 +2086,14 @@ function mountSongsPanel(hostEl, api) {
   // ("Fix one thing: …"), what to do ("Just these notes…"), and the same
   // play/record controls every other passRule'd step gets.
   function attachBeatGuide() {
-    if (practice.beatGuide) practice.beatGuide.attach(practice.playWrap || practiceSection, !!practice.playWrap);
-    if (practice.marksView) (practice.playWrap || practiceSection).appendChild(practice.marksView.el);
+    const at = practice.playWrap || practiceSection;
+    if (practice.beatGuide) practice.beatGuide.attach(at, !!practice.playWrap);
+    // "Wait for me": what it waits for, and Skip this one (Space and the foot switch press it too), right under the strip.
+    if (practice.recording && practice.run && practice.run.wait) {
+      practice.waitEl = el('p', { class: 'panel-songs-waiting', 'aria-live': 'polite' });
+      at.appendChild(el('div', { class: 'panel-songs-wait-row' }, [practice.waitEl, el('button', { type: 'button', 'data-hands-free': 'skip', text: t('wait.skip'), onclick: () => { if (practice.run) { practice.run.skip(); practice.lastFed = null; tryTick(); } } })]));
+    }
+    if (practice.marksView) at.appendChild(practice.marksView.el);
   }
 
   // ---- Drum Play view (plan Part B): ONE cue list per step, built here and
@@ -2625,11 +2625,14 @@ function mountSongsPanel(hostEl, api) {
     if (!run) return;
     const st = run.pump(), list = run.list, step = run.step;
     const marks = practice.marksView ? run.marks() : null;
-    if (marks) practice.marksView.update(marks);
-    if (marks && practice.kitPic && practice.lastFed) {
-      const ev = practice.lastFed, m = marks.result.matches.find((x) => x.played === ev);
-      const v = m ? verdictOf(m) : marks.result.extras.list.includes(ev) ? 'extra' : null;
-      if (practice.kitPic.svg.dataset.mark !== ev.piece + ' ' + v) padMark(practice.kitPic.svg, ev.piece, v);
+    if (marks) {
+      // The newest input's own mark: the note the judge paired it with; one it paired with none is an
+      // extra hit on drums or a clap, and a wrong note on a pitched step (as Practice reads it); a
+      // microphone's left-over is detection noise the judge forgives, so it gets no mark.
+      const ev = practice.lastFed, m = ev && marks.result.matches.find((x) => x.played === ev);
+      const v = !ev ? null : m ? verdictOf(m) : ev.source === 'mic' ? null : practice.instrument.kit || run.step.kind === 'rhythm' ? 'extra' : 'wrong';
+      practice.marksView.update(marks, v && { verdict: v, settled: !m });
+      if (practice.kitPic && practice.kitPic.svg.dataset.mark !== (ev ? ev.piece + ' ' + v : undefined)) padMark(practice.kitPic.svg, ev && ev.piece, v);
     }
     if (practice.waitEl) {
       const text = st.holding && list.cues[st.cue] ? t('wait.waiting', { what: list.cues[st.cue].label }) : '';

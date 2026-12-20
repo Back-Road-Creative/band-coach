@@ -304,8 +304,10 @@
   /* Part C: Wait for me, and marks as you play (src/ui/songs/try-marks.js). */
   .panel-songs-wait label { font-weight: 600; }
   .panel-songs-mic-limit { color: var(--warn); }
-  .panel-songs-waiting { font-weight: 600; min-height: 1.3em; margin: 2px 0; }
+  .panel-songs-wait-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 560px; }
+  .panel-songs-waiting { font-weight: 600; min-height: 1.3em; margin: 2px 0; flex: 1 1 12em; }
   .panel-songs-marks-box { display: flex; flex-direction: column; gap: 2px; }
+  .panel-songs-marks-final .panel-songs-mark-last { display: none; }
   .panel-songs-mark-last { display: flex; align-items: center; gap: 6px; min-height: 28px; margin: 0; font-weight: 600; font-size: 1.1em; }
   .panel-songs-marks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
   .panel-songs-marks li { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 4px; }
