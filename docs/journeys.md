@@ -343,6 +343,30 @@ beat, `tests/helpers/drum-play.mjs`), proof
 - **J-P5** Check: no picture, nothing lit, no strip, during the try too.
 - **J-P6** A picture forced to disagree with the cue list (test hook): its targets come off, the
   sheet music and "This screen could not be drawn reliably." show, and the warning is logged.
+
+## Play view: guitar family, keyboard and chord songs (plan Part B)
+
+Real clicks through the built page on the built-in songs and a typed chord chart
+(`tests/helpers/strings-play.mjs`), proof
+`node --test tests/characterization/songs-strings-play-view.test.mjs tests/characterization/songs-strings-play-layout.test.mjs tests/characterization/songs-strings-play-agree.test.mjs`:
+
+- **J-S1** Opening Hot Cross Buns on a guitar shows the fretboard under the step title, the first note
+  (string 1, open: a ring marked 0) as next, in one place only; no sheet music and no "How to play this".
+  On a keyboard: the keyboard picture and the finger line.
+- **J-S2** **Watch and listen** on a guitar: the dot moves through every note in order, the next note is
+  ringed, and the tab and the strip name the same string and fret at every note.
+- **J-S3** A timed guitar try and a timed keyboard try: the same, on the judge's clock.
+- **J-S4** A typed chord chart: a box per chord; the boxes follow **Play it** strum by strum.
+- **J-S5** Check: no fretboard, keyboard, tab, chord boxes or strip runway, during the try too.
+- **J-S6** "Clap the rhythm": nothing that names a string, fret, finger or key.
+- **J-S7** A fretboard forced to disagree with the cue list (test hook): its targets come off, the staff
+  and tab show with "This screen could not be drawn reliably.", and the warning is logged.
+- **J-S8** Left-handed, capo 2 and drop D: every view keeps the same strings and frets; the fretboard and
+  the strip mirror, the tab does not; the capo is drawn and the frets behind it dimmed.
+- **J-S9** Every cue of every built-in song on guitar, bass, ukulele and keyboard (test hook lights each
+  in turn): the fretboard or keyboard, the tab and the strip name the cue list's targets, one mark per note.
+- **J-S10** On a phone: tab numbers at least 14 px, dots at least 28 px, every lit fret on screen,
+  nothing cut off; axe passes at rest, while playing and in Both, and the choice works from the keyboard.
 - **J-P7** Left-handed, hidden pieces and the electronic 4-drum 3-cymbal layout: the picture is that
   kit, with the same drums lit.
 - **J-P8** Phone (390 px): the picture is at least 300 px wide, every pad and every lit mark at least

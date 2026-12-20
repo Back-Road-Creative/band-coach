@@ -19,10 +19,13 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
   // Sizes are for a 640-wide canvas; a phone shows it at about half that, so
   // the text and the rows are drawn big enough to survive it. Named drum rows
   // get a narrower canvas on a phone, so each row shows nearly full size.
+  // A fretted step's rows are strings ("1 E"), with a fret number on each block;
+  // a keyboard's blocks carry their letter: both get the taller phone size too.
   let spec = given;
-  const rows = spec.rows.length;
-  const named = rows > 0 && spec.rows[0] !== null, narrow = named && !!(window.matchMedia && window.matchMedia('(max-width: 560px)').matches);
-  const WIDTH = narrow ? 400 : 640, height = Math.max(120, rows * (narrow ? 34 : 30)), lanesX = named ? 180 : 80, nowX = lanesX + (narrow ? 24 : 40);
+  const rows = spec.rows.length, rowText = spec.rowText || (spec.rows[0] !== null ? spec.rows.map(pieceLabel) : null);
+  const named = rows > 0 && spec.rows[0] !== null, labelled = named || spec.notes.some((n) => n.text !== undefined);
+  const narrow = labelled && !!(window.matchMedia && window.matchMedia('(max-width: 560px)').matches);
+  const WIDTH = narrow ? 400 : 640, height = Math.max(120, rows * (narrow ? 36 : 30)), lanesX = spec.rowText ? 130 : named ? 180 : 80, nowX = lanesX + (narrow ? 24 : 40);
   const canvas = document.createElement('canvas');
   canvas.className = 'panel-songs-beat-guide';
   canvas.width = WIDTH; canvas.height = height;
@@ -32,6 +35,7 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
   canvas.dataset.runway = spec.runway ? 'on' : 'off';
   canvas.dataset.motion = steps ? 'step' : 'slide';
   canvas.dataset.clicks = '0';
+  if (spec.rowText) canvas.dataset.rows = spec.rowText.join('|');
   const ctx = canvas.getContext('2d');
   const playTimes = spec.phraseBeats.map((s) => originSec + s);
   const beatSec = spec.phraseBeats.length > 1 ? spec.phraseBeats[1] - spec.phraseBeats[0] : 0.75;
@@ -73,8 +77,9 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
     const blocks = blocksAt(at), cueOf = (b) => cues.findIndex((c) => c.startSec === b.note.sec);
     const due = blocks.filter((b) => b.x <= nowX && b.x + Math.max(6, b.w) > nowX), ahead = blocks.filter((b) => b.x > nowX);
     const cue = due.length ? Math.max(...due.map(cueOf)) : -1, coming = ahead.length ? Math.min(...ahead.map(cueOf)) : -1;
-    const names = (i, bs) => (i < 0 ? '' : [...new Set(bs.filter((b) => cueOf(b) === i).map((b) => b.note.piece))].sort().join(' '));
-    return { cue: cue < 0 ? '' : String(cue), now: names(cue, due), next: names(coming, ahead) };
+    const of = (key, sep) => (i, bs) => (i < 0 ? '' : [...new Set(bs.filter((b) => cueOf(b) === i).map((b) => b.note[key]).filter((x) => x !== undefined))].sort().join(sep));
+    const name = of(spec.notes.some((n) => n.name !== undefined) ? 'name' : 'piece', ' ');
+    return { cue: cue < 0 ? '' : String(cue), now: name(cue, due), next: name(coming, ahead), nowText: of('text', ',')(cue, due) };
   }
 
   // Due blocks are filled in the accent inside a solid outline; the next ones
@@ -83,7 +88,8 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
     const laneH = height / rows, blocks = blocksAt(at), stamp = cues ? stampAt(at) : null;
     if (named) {
       ctx.fillStyle = '#c4d0e6'; ctx.font = '600 22px "Barlow Condensed", Arial, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      spec.rows.forEach((piece, i) => ctx.fillText(pieceLabel(piece), lanesX - 6, laneH * (i + 0.5), lanesX - 80));
+      rowText.forEach((label, i) => ctx.fillText(label, lanesX - 6, laneH * (i + 0.5), lanesX - 80));
+      if (spec.rowText) { ctx.strokeStyle = '#3a4256'; ctx.lineWidth = 1; spec.rows.forEach((_, i) => { ctx.beginPath(); ctx.moveTo(lanesX, laneH * (i + 0.5)); ctx.lineTo(WIDTH, laneH * (i + 0.5)); ctx.stroke(); }); }
     }
     const coming = blocks.filter((b) => b.x > nowX), nextSec = coming.length ? Math.min(...coming.map((b) => b.note.sec)) : null;
     ctx.save(); ctx.beginPath(); ctx.rect(lanesX, 0, WIDTH - lanesX, height); ctx.clip();
@@ -93,10 +99,20 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
       ctx.fillRect(b.x, y, w, h);
       if (due) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.setLineDash([]); ctx.strokeRect(b.x, y, w, h); }
       if (!due && b.note.sec === nextSec) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(b.x - 3, y - 2, w + 6, h + 4); ctx.setLineDash([]); }
+      // The block's fret number (an open string's 0 in a ring) or key letter, at its start: when to play it.
+      if (b.note.text !== undefined) {
+        const tx = (due ? Math.max(b.x, lanesX) : b.x) + 6, ty = y + h / 2;
+        // Light letters with a dark edge: readable on every block colour, and where a short block's label runs past it.
+        const past = b.x + w < nowX && !due;
+        ctx.font = '700 24px "Barlow Condensed", Arial, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#06101d'; ctx.lineWidth = 5; ctx.strokeText(b.note.text, tx, ty + 1);
+        ctx.fillStyle = past ? '#8592ad' : '#ffffff'; ctx.fillText(b.note.text, tx, ty + 1);
+        if (b.note.open) { ctx.beginPath(); ctx.arc(tx + 6, ty + 1, 12, 0, 7); ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 2; ctx.stroke(); }
+      }
     });
     ctx.restore();
     ctx.strokeStyle = '#f3c52f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(nowX, 0); ctx.lineTo(nowX, height); ctx.stroke();
-    if (stamp) Object.assign(canvas.dataset, { cue: stamp.cue, now: stamp.now, next: stamp.next });
+    if (stamp) Object.assign(canvas.dataset, { cue: stamp.cue, now: stamp.now, next: stamp.next, nowText: stamp.nowText });
     return blocks.length;
   }
 
@@ -123,7 +139,7 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
   return {
     stampAt,
     // The guard found a view that disagrees: keep the count, drop the runway.
-    off() { spec = { ...spec, runway: false }; canvas.dataset.runway = 'off'; delete canvas.dataset.cue; delete canvas.dataset.now; delete canvas.dataset.next; },
+    off() { spec = { ...spec, runway: false }; canvas.dataset.runway = 'off'; for (const k of ['cue', 'now', 'next', 'nowText']) delete canvas.dataset[k]; },
     attach(parent, keepScroll) {
       if (stopped) return;
       parent.appendChild(canvas);

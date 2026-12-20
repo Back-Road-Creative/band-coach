@@ -1,9 +1,19 @@
 // Which cue of a step's cue list (src/song/cue-list.js) is being played now and
-// which comes next: the one rule the drum picture, the strip, the spoken line
-// and the guard follow. Pure; `at` is seconds from the phrase's first beat.
+// which comes next: the one rule every picture, the strip, the tab, the spoken
+// line and the guard follow. Pure; `at` is seconds from the phrase's first beat.
 
 // The drums of a cue, each once, sorted: kick and hi-hat together are one answer.
 export const cuePieces = (cue) => (cue ? [...new Set(cue.targets.map((x) => x.piece).filter(Boolean))].sort() : []);
+
+// What every view stamps for a cue, each once, sorted: drums by name, a fretted
+// note by "string:fret" (a note with no place is left out, as the tab leaves it
+// blank), a key by its MIDI number, a chord by its symbol.
+export function cueNames(cue) {
+  if (!cue) return [];
+  if (cue.kind === 'chord') return [cue.symbol];
+  const of = cue.kind === 'fret' ? (x) => (x.fret == null ? null : x.string + ':' + x.fret) : cue.kind === 'key' ? (x) => (x.midi == null ? null : String(x.midi)) : (x) => x.piece;
+  return [...new Set(cue.targets.map(of).filter(Boolean))].sort();
+}
 
 // { now, next } cue indexes (or null). A cue is now from its start until its
 // note ends or the next cue starts; in a rest only the coming cue shows, as next.
@@ -34,14 +44,15 @@ export function orderHit(cue, got, piece, alt = null, exact = false) {
 // Does a view's stamp ({ cue, now, next } as written on it) say what the list
 // says for `state`? A strip may not have the next block on screen yet.
 export function stampMatches(list, state, stamp, { nextMayBeOff = false } = {}) {
-  const names = (i) => cuePieces(i === null ? null : list.cues[i]).join(' ');
+  const names = (i) => cueNames(i === null ? null : list.cues[i]).join(' ');
   return stamp.cue === (state.now === null ? '' : String(state.now)) && stamp.now === names(state.now)
     && (stamp.next === names(state.next) || (nextMayBeOff && stamp.next === ''));
 }
 
 // An untimed step's playback sounds its notes `spacing` apart, one by one; each
 // cue starts at its first note and lasts until the next cue's.
+// A chord cue is one strum, at its own note's place.
 export const untimedCues = (cues, spacing) => cues.map((c) => {
-  const first = Math.min(...c.targets.map((x) => x.n));
-  return { ...c, startSec: first * spacing, durSec: c.targets.length * spacing };
+  const ns = c.kind === 'chord' ? [c.n] : c.targets.map((x) => x.n);
+  return { ...c, startSec: Math.min(...ns) * spacing, durSec: ns.length * spacing };
 });

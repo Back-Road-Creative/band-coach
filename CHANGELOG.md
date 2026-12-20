@@ -5,6 +5,23 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- New: guitar, bass, ukulele, mandolin and banjo lessons in Songs show a fretboard under the step
+  title: one dot per note at the string and fret the tab chose, an open string as a ring marked 0,
+  the next note in a dashed ring with the word "next". It follows **Play it**, **Watch and listen**
+  and a timed try, honours left-handed, capo and tuning, and shows only the frets the step needs.
+- New: keyboard lessons show a strip of keys with the keys to play now and next (and R or L when the
+  song has two hands); the finger line stays.
+- New: the strip under the picture names every block: one row per string with the fret for the
+  guitar family, the note letter (and hand) for the keyboard.
+- New: chord songs show a chord box per chord (O open, X not played, base fret away from the nut);
+  the box being strummed and the next one are marked. The shapes in words stay for screen readers.
+- Change: the tab is redrawn sharp, with bigger fret numbers spread across the width by time, string
+  letters at the left and an open string's 0 in a ring; with the staff it is now the "Sheet music"
+  choice.
+- Change: guitar-family and keyboard lessons no longer have "How to play this" (the picture replaces
+  it; it lit every place a note can be played). Bowed, wind, brass, voice, harmonica and mallet
+  lessons keep it. A rhythm step no longer shows the tab or the finger line.
+
 - New: drum lessons in Songs show your kit as a picture under the step title. The drums to hit
   now are filled inside a solid ring, the next ones have a dashed ring and the word "next"; they
   follow **Play it**, **Watch and listen** and a timed try, and the strip under it runs during

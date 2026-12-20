@@ -9,7 +9,9 @@
 // buildCueList({ song, step, instrument, arrangement, fitNotes, mode, input,
 //   sharedHat, rhythmOnly, timed, tickSec, latencyMs }) -> { cues, allowed, beats, latencyMs }
 // Each cue: { i, startTick, startSec, durSec, kind, targets, accepts, checkable,
-// next, label } (a chord cue also has n, symbol, dir). Notes sounding at one tick
+// next, label } (a chord cue also has n, symbol, dir). A key target carries its
+// `letter`, spelled as the staff spells it; a fretted list carries `fretboard`
+// ({ tuning, capo }: the open strings and capo its frets count from). Notes sounding at one tick
 // are one cue. `targets[k].n` is the note's place in step.notes. For drum, fret,
 // key and pitch cues accepts[k] lists what the judge takes for targets[k]; a
 // chord cue accepts the chord as a whole. startSec/durSec are null without a
@@ -21,6 +23,8 @@ import { displayNumber, fretTarget } from '../core/strings.js';
 import { positionsFor } from '../instruments/how/fretboard.js';
 import { chord, voicingsOnFretboard } from '../core/theory/chords.js';
 import { chordFromSymbol } from './chord-chart.js';
+import { spellMidi } from '../notation/spell.js';
+import { writtenMidi, writtenKeyName } from './arrange/transposing.js';
 
 // Step kinds judged by order alone, with no clock (src/ui/songs.js reads this too).
 export const isTimedStep = (step) => step.kind !== 'pitches' && step.kind !== 'drum-order' && step.kind !== 'chord-shapes';
@@ -85,6 +89,9 @@ export function buildCueList({ song, step, instrument, arrangement, fitNotes, mo
     return index === -1 ? null : arrangement.placements.get(index) || null;
   };
   const sec = (tick) => (clock ? clock(tick, origin) : null);
+  // The key in force at a tick, and a pitch spelled in it as the staff does (written pitch, written key).
+  const keyAt = (tick) => { let k = (song && song.key) || { tonic: 0, mode: 'major' }; for (const c of (song && song.keyChanges) || []) if (c.tick <= tick) k = c; return k; };
+  const letterOf = (midi, tick) => { const sp = spellMidi(writtenMidi(instrument || {}, midi), writtenKeyName(instrument || {}, keyAt(tick))); return sp.letter + ({ '#': '♯', b: '♭' }[sp.accidental] || ''); };
 
   function target(note, n) {
     const durSec = clock ? sec(note.start + note.dur) - sec(note.start) : null;
@@ -96,8 +103,8 @@ export function buildCueList({ song, step, instrument, arrangement, fitNotes, mo
       return placed ? { n, durSec, ...fretTarget(tuning, place.string, place.fret, capo) } : { n, midi: note.midi, durSec, string: null, stringIndex: null, fret: null, open: false };
     }
     if (kind === 'key') {
-      const hand = (place && place.hand) || note.hand || null;
-      return place && place.finger != null ? { n, midi: note.midi, durSec, hand, finger: place.finger } : { n, midi: note.midi, durSec, hand };
+      const hand = (place && place.hand) || note.hand || null, letter = letterOf(note.midi, note.start);
+      return place && place.finger != null ? { n, midi: note.midi, durSec, hand, finger: place.finger, letter } : { n, midi: note.midi, durSec, hand, letter };
     }
     return place ? { n, midi: note.midi, durSec, place } : { n, midi: note.midi, durSec };
   }
@@ -144,5 +151,5 @@ export function buildCueList({ song, step, instrument, arrangement, fitNotes, mo
     const lastTick = Math.max(...notes.map((x) => x.start + x.dur));
     for (let tick = origin; tick < lastTick; tick += beatTicks) beats.push(sec(tick));
   }
-  return { cues, allowed, beats, latencyMs };
+  return { cues, allowed, beats, latencyMs, ...(kind === 'fret' ? { fretboard: { tuning, capo } } : {}) };
 }

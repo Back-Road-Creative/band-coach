@@ -99,8 +99,12 @@ test('Check hides help and logs a counted MIDI row, an unrouted one as practice 
 
   await openHotCrossBuns(page);
 
-  // Learn (default): everything shows.
-  assert.ok(await page.evaluate("!!document.querySelector('.panel-songs-view')"), 'expected the step view in Learn');
+  // Learn (default): everything shows. (Changed 20 Dec 2026, play-view plan Part
+  // B: on a keyboard the step view is the Play view's keyboard picture by
+  // default, the staff a choice; either counts as the step view here, and Check
+  // below must show neither.)
+  const STEP_VIEW = "!!document.querySelector('.panel-songs-view, .panel-songs-keys')";
+  assert.ok(await page.evaluate(STEP_VIEW), 'expected the step view in Learn');
   assert.ok(await page.evaluate("!!document.querySelector('.panel-songs-fingering')"), 'expected the fingering line in Learn');
   assert.ok(
     await page.evaluate("Array.from(document.querySelectorAll('.panel-songs-practice button')).some(b => b.textContent === 'Play it')"),
@@ -110,7 +114,7 @@ test('Check hides help and logs a counted MIDI row, an unrouted one as practice 
   await clickMode(page, 'check');
   const heading = await page.evaluate("document.querySelector('.panel-songs-practice h4').textContent");
   assert.ok(heading.startsWith('Listen'), 'Check still starts at step 1: ' + heading);
-  assert.ok(!(await page.evaluate("!!document.querySelector('.panel-songs-view')")), 'expected no step view in Check');
+  assert.ok(!(await page.evaluate(STEP_VIEW)), 'expected no step view in Check');
   assert.ok(!(await page.evaluate("!!document.querySelector('.panel-songs-fingering')")), 'expected no fingering line in Check');
   assert.ok(
     !(await page.evaluate("Array.from(document.querySelectorAll('.panel-songs-practice button')).some(b => b.textContent === 'Play it')")),

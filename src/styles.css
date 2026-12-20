@@ -301,6 +301,57 @@
   .panel-songs-kit .play-next-tag rect { fill: var(--text); }
   .panel-songs-kit .play-next-tag text { fill: var(--ground); font-weight: 700; }
   .panel-songs-guard { color: var(--warn); font-weight: 600; }
+  /* Guitar family, keyboard and chord boxes (play-view.js): NOW is filled inside a solid ring, NEXT a dashed ring with the word next. */
+  .panel-songs-fret, .panel-songs-keys { display: block; width: 100%; max-width: 560px; height: auto; background: var(--ground); border: 1px solid var(--line); border-radius: 8px; }
+  .panel-songs-fret { background: #10141f; } /* always dark, like the strip: the marks are drawn light on it in either theme */
+  .panel-songs-fret text, .panel-songs-keys text, .panel-songs-chord-box text, .panel-songs-tab text { font-family: inherit; font-weight: 700; }
+  .panel-songs-fret .fret-wood { fill: #2a1c12; }
+  .panel-songs-fret .fret-wire, .panel-songs-chord-box .fret-wire { stroke: #8a8f99; stroke-width: 1.5; }
+  .panel-songs-fret .fret-gap { stroke-dasharray: 4 3; }
+  .panel-songs-fret .fret-nut, .panel-songs-chord-box .fret-nut { stroke: #e9edf6; stroke-width: 5; }
+  .panel-songs-fret .fret-inlay { fill: #ffffff22; }
+  .panel-songs-fret .fret-string, .panel-songs-chord-box .fret-string { stroke: #c9ced9; }
+  .panel-songs-fret .fret-num { fill: #93a0bd; }
+  .panel-songs-fret .fret-label { fill: #c4d0e6; }
+  .panel-songs-fret .fret-capo-dim { fill: #05070c99; }
+  .panel-songs-fret .fret-capo { fill: #f3c52f; }
+  .panel-songs-fret .play-dot-now { fill: var(--accent); stroke: #ffffff; stroke-width: 3; }
+  .panel-songs-fret .play-dot.is-now text { fill: #06101d; }
+  .panel-songs-fret .play-dot-next { fill: #10141f; fill-opacity: 0.75; stroke: #e9edf6; stroke-width: 2; stroke-dasharray: 5 3.5; }
+  .panel-songs-fret .play-dot-next-num, .panel-songs-fret .play-muted { fill: #e9edf6; }
+  .panel-songs-play .play-next-tag { display: none; }
+  .panel-songs-play .play-next-tag.on { display: inline; }
+  .panel-songs-play .play-next-tag rect { fill: var(--text); }
+  .panel-songs-play .play-next-tag text { fill: var(--ground); font-weight: 700; }
+  .panel-songs-fret .play-next-tag rect { fill: #e9edf6; }
+  .panel-songs-fret .play-next-tag text { fill: #10141f; }
+  .panel-songs-keys .key-w { fill: #e9edf6; stroke: #10131c; stroke-width: 1; }
+  .panel-songs-keys .key-b { fill: #10131c; }
+  .panel-songs-keys .key-w.is-now, .panel-songs-keys .key-b.is-now { fill: var(--accent); }
+  .panel-songs-keys .key-label { fill: #3a4363; }
+  .panel-songs-keys .play-key-now { fill: none; stroke: #06101d; stroke-width: 3; }
+  .panel-songs-keys .play-key-next { fill: none; stroke: #e05a00; stroke-width: 3; stroke-dasharray: 6 4; }
+  .panel-songs-keys .play-hand { fill: #06101d; }
+  .panel-songs-chord-boxes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .panel-songs-chord-box { width: 104px; height: auto; }
+  @media (min-width: 600px) { .panel-songs-chord-box { width: 136px; } }
+  .panel-songs-chord-box .chord-frame { fill: var(--ground); stroke: var(--line); stroke-width: 1; }
+  .panel-songs-chord-box.is-now .chord-frame { stroke: var(--text); stroke-width: 4; }
+  .panel-songs-chord-box.is-next:not(.is-now) .chord-frame { stroke: var(--text); stroke-width: 2; stroke-dasharray: 6 4; }
+  .panel-songs-chord-box.is-now .chord-dot { fill: var(--accent); }
+  .panel-songs-chord-box .chord-dot { fill: var(--text); }
+  .panel-songs-chord-box .chord-name, .panel-songs-chord-box .chord-mark, .panel-songs-chord-box .chord-base { fill: var(--text); }
+  .panel-songs-tab { display: block; width: 100%; max-width: 480px; height: auto; }
+  .panel-songs-tab .tab-line { stroke: #93a0bd; stroke-width: 1; shape-rendering: crispEdges; }
+  .panel-songs-tab .tab-bg { fill: var(--ground); }
+  .panel-songs-tab .tab-open { fill: var(--ground); stroke: var(--text); stroke-width: 1.5; }
+  .panel-songs-tab text { fill: var(--text); }
+  .panel-songs-tab .tab-string { fill: var(--muted); }
+  .panel-songs-tab .tab-bar { stroke: #93a0bd; stroke-width: 1.5; shape-rendering: crispEdges; }
+  .panel-songs-tab .tab-mark { fill: none; stroke: none; }
+  .panel-songs-tab .tab-note.is-now .tab-mark { stroke: var(--accent); stroke-width: 3; }
+  .panel-songs-tab .tab-note.is-next:not(.is-now) .tab-mark { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .panel-songs-mic-note { color: var(--muted); margin: 0; }
   .panel-songs-transport .panel-songs-count { margin: 0; align-self: center; }
   .panel-songs-play-on-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .panel-songs-instrument-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 10px; }

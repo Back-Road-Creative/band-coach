@@ -6,6 +6,9 @@
 
 import { buildCueList } from '../song/cue-list.js';
 import { DRUM_ROWS } from './drum-table.js';
+import { displayNumber, rowFromTop } from './strings.js';
+import { nameFor } from './note-names.js';
+import { t } from './i18n.js';
 
 // A hit is marked after taking the output latency (and, in the trainer, its
 // learned offset) off the moment it landed, so a hit in time lands that much
@@ -93,11 +96,24 @@ export function runwayBlocks(notes, t, { windowSec, nowX, width }) {
 // would be a clock or an answer. `tickSec(tick, originTick)` is the same timing
 // the judge uses, so the runway and the marking agree. `cueList`: the step's own
 // list, built once by the caller and shared with the other views.
-export function guideSpec({ notes, originTick, song, tickSec, help, timed, kit, rhythmOnly, cueList }) {
+// A fretted list (with names allowed) gets one row per string, string 1 on top as
+// on the tab (mirrored for `leftHanded`, as the fretboard is), each block named
+// "string:fret" and labelled with its fret; a keyboard list labels each block with
+// its letter, and its hand (R/L) when the song has `hands`. A note with no place
+// gets no block, as the tab leaves it blank.
+export function guideSpec({ notes, originTick, song, tickSec, help, timed, kit, rhythmOnly, cueList, leftHanded = false, hands = false }) {
   const perBar = song.metre.num;
-  const { cues, allowed, beats } = cueList || buildCueList({ song, step: { notes, originTick }, instrument: kit ? { kit: true } : null, mode: help ? 'learn' : 'check', timed, rhythmOnly, tickSec });
+  const list = cueList || buildCueList({ song, step: { notes, originTick }, instrument: kit ? { kit: true } : null, mode: help ? 'learn' : 'check', timed, rhythmOnly, tickSec });
+  const { cues, allowed, beats } = list;
   if (!allowed.runway || !cues.length) return { perBar, runway: false, phraseBeats: [], notes: [], rows: [] };
   const shown = cues.flatMap((c) => c.targets.map((x) => ({ c, x }))).sort((a, b) => a.x.n - b.x.n);
+  const kind = cues[0].kind, block = ({ c, x }, row) => ({ sec: c.startSec, dur: x.durSec, row });
+  if (kind === 'fret' && allowed.names && list.fretboard) {
+    const { tuning } = list.fretboard, count = tuning.length, rowText = [];
+    for (let i = 0; i < count; i++) rowText[rowFromTop(i, count, leftHanded)] = displayNumber(i, count) + ' ' + nameFor(tuning[i]);
+    const placed = shown.filter(({ x }) => x.fret != null);
+    return { perBar, runway: true, phraseBeats: beats, rows: rowText.slice(), rowText, notes: placed.map((p) => ({ ...block(p, rowFromTop(p.x.stringIndex, count, leftHanded)), name: p.x.string + ':' + p.x.fret, text: String(p.x.fret), open: p.x.open })) };
+  }
   let rows, rowOf;
   if (kit) {
     rows = DRUM_ROWS.filter((p) => shown.some(({ x }) => x.piece === p));
@@ -106,10 +122,14 @@ export function guideSpec({ notes, originTick, song, tickSec, help, timed, kit, 
     rows = [null];
     rowOf = () => 0;
   } else {
-    // Higher pitch, higher row. No note names yet: the staff above it names them.
+    // Higher pitch, higher row.
     const pitches = [...new Set(shown.map(({ x }) => x.midi))].sort((a, b) => b - a);
     rows = pitches.map(() => null);
     rowOf = (x) => pitches.indexOf(x.midi);
+  }
+  if (kind === 'key' && allowed.names) {
+    const hand = (x) => (hands && x.hand ? ' ' + t(x.hand === 'lh' ? 'play.handL' : 'play.handR') : '');
+    return { perBar, runway: true, phraseBeats: beats, rows, notes: shown.map((p) => ({ ...block(p, rowOf(p.x)), name: String(p.x.midi), text: p.x.letter + hand(p.x) })) };
   }
   return { perBar, runway: true, phraseBeats: beats, rows, notes: shown.map(({ c, x }) => ({ sec: c.startSec, dur: x.durSec, row: rowOf(x), piece: x.piece })) };
 }
