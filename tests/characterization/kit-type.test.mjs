@@ -38,15 +38,16 @@ test('set-up asks what kind of kit, lists every preset from the table, and keeps
   assert.deepEqual(page.exceptions, []);
 });
 
-test('a drum lesson\'s "How to play this" uses electronic-kit words for an electronic kit', async t => {
+// Changed 20 Dec 2026 (play-view plan Part B, item 7): a drum lesson in Songs no longer has "How to play this"; the
+// Play view's kit picture replaced it. The electronic-kit words are checked where they are still shown, the
+// Fingerings panel, which reads the same describeHit() the lesson panel did.
+test('the drum kit\'s help words are the electronic-kit ones for an electronic kit', async t => {
   const page = await launchPage(HTML_PATH);
   t.after(() => page.close());
   await page.evaluate("window.__coach.setMod('drum-kit'); window.__coach.db().prefs.kit = { preset: 'electronic-4-3', type: 'electronic', hiddenPieces: [] }");
-  await page.evaluate("window.__coach.openPanel('songs')");
-  await page.waitFor("document.querySelectorAll('.panel-songs-row button').length > 0");
-  await page.evaluate("document.querySelector('.panel-songs-row button').click()");
-  await page.waitFor("document.querySelector('.panel-songs-practice .how-inline-desc')");
-  const text = await page.evaluate("document.querySelector('.panel-songs-practice .how-inline-desc').textContent");
+  await page.evaluate("window.__coach.openPanel('fingerings')");
+  await page.waitFor("document.querySelector('.fing-drumkit') && document.getElementById('fingDesc').textContent.length > 0");
+  const text = await page.evaluate("document.getElementById('fingDesc').textContent");
   const electronic = PIECES.map(p => describeHit(p.id, { type: 'electronic' }));
   assert.ok(electronic.includes(text), 'an electronic-kit sentence: ' + text);
   assert.doesNotMatch(text, /pair of cymbals|bass drum|\brim|\bbell/i);

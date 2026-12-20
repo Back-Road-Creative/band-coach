@@ -61,7 +61,8 @@ test('a percussion part opens on the drum kit even when a pitched instrument is 
   await page.setFileInput('#songsFileInput', challengePath);
   await page.waitFor("Array.from(document.querySelectorAll('.panel-songs-challenge li button')).some(b => b.textContent.includes('Kit Song'))");
   await page.evaluate("Array.from(document.querySelectorAll('.panel-songs-challenge li button')).find(b => b.textContent.includes('Kit Song')).click()");
-  await page.waitFor('document.querySelector(\'.panel-songs-view[data-view="kit"] canvas\')');
+  // Changed 20 Dec 2026 (play-view plan Part B): a drum lesson opens on the kit picture, not the notation.
+  await page.waitFor('document.querySelector(\'.panel-songs-kit [data-piece]\')');
   const text = await page.evaluate("document.querySelector('.panel-songs-practice').textContent");
   assert.doesNotMatch(text, /Nicely done|None of this part/, 'a real lesson, not an empty or finished one');
 });
