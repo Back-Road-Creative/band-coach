@@ -1830,6 +1830,24 @@ time minus the calibrated latency, and the learned offset in the trainer), so a 
 is what "on time" means. None of this changes how a hit is scored. With reduced motion on, the line
 and the runway step by the beat instead of sliding, and the next drum simply lights in place of a ring.
 
+### One cue list behind every Songs view
+
+`src/song/cue-list.js` builds, once per step, the list of what to play: each moment's time (from the
+judge's own clock), its drums, string and fret, key and hand, or chord shape, what the judge accepts
+for it (either hi-hat on a kit that sends one note for both; any place giving the pitch on a
+microphone), whether the current input can check it (a microphone cannot name toms, crash or ride),
+and what the step may show (Check: nothing past the count-in; a rhythm step: no note, string or pad
+names). The tab, the kit staff, the strum view's chord shapes and the beat guide read it, so they
+cannot disagree with each other or with the judge. Smaller single tables sit under it:
+`src/core/drum-table.js` (drum names, strip order, staff line, notes, what a microphone can name),
+`src/core/strings.js` (string numbers: 1 is the highest string, as on a tab), `src/core/timing-windows.js`
+(every timing window Songs and Practice use) and `src/core/verdicts.js` (the marks on a played note,
+each with words, a colour and a shape). This changes nothing on screen yet, except that a chord shape
+on a ukulele, bass, mandolin or banjo now names each string by its note (as the guitar's always did)
+instead of a number counted from the lowest string, which disagreed with the tab.
+Proof: `node --test tests/unit/cue-list-*.test.mjs` (tables, imports, agreement and round trip over every
+starter song, groove, chord chart and imported drum file, settings, modes, timing).
+
 ## Rhythm vocabulary
 
 `src/core/rhythm.js` is a pure rhythm-notation module: cells (quarter, eighth pairs, rests, ties,
