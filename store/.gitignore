@@ -3,3 +3,4 @@ app/
 release/
 electron-builder.generated.json
 models/
+s1/

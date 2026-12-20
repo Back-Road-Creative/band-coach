@@ -307,7 +307,7 @@ answered `model-hash` and a missing one `model-missing` (exit 7). A 12-minute st
 
 Not checked: anything on Windows (the first proof is a `store-package` run); the real models in a
 packaged app (CI's smoke step is the first); the real models' quality numbers in JavaScript (CI's
-known-answer job is the first); the speed of a real song on Joe's PC; and whether a separated real
+known-answer job is the first); the speed of a real song on Joe's PC (a real song has run on GitHub's Windows machine: row S1, `scripts/s1-song.mjs`, `scripts/s1-score.mjs`; first result 2026-12-19, run 50544374936: a 114 s track in 14.2 s, minus-drums 11.38 dB SDR against 5.23 dB untouched, drums left at -12.2 dB); and whether a separated real
 song sounds right, which is row **S1** in `docs/hand-test.md`.
 
 ## Building a Store submission package
