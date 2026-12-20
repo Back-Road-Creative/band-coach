@@ -108,3 +108,45 @@ test('untimedCues: an untimed chord step times each chord by its own place', () 
   const chords = buildCueList({ song, step: { strum: true, kind: 'chord-shapes', notes: ['G', 'C', 'D'].map((symbol, i) => ({ start: i * 1920, dur: 1920, symbol, pcs: [], dir: 'down' })) }, instrument: { family: 'fretted', tuning: [40, 45, 50, 55, 59, 64] } });
   assert.deepEqual(untimedCues(chords.cues, 1.2).map((c) => [c.startSec, c.durSec]), [[0, 1.2], [1.2, 1.2], [2.4, 1.2]]);
 });
+
+// Fix pass 2, item 17: the guard checks EVERY cue. It used to check a cue only if a screen refresh
+// landed in its second half, so a tab that stalled (a long frame gap) could skip a check. Now each
+// cue is checked on the first frame after it starts, and a frame that lands past several cues
+// checks each of them in turn.
+import { cuesToCheck } from '../../src/song/cue-follow.js';
+
+test('cuesToCheck: every cue started since the last one checked, in order, however long the gap', () => {
+  const { cues } = list();
+  assert.deepEqual(cuesToCheck(cues, -1, -0.2), [], 'nothing before the first cue');
+  assert.deepEqual(cuesToCheck(cues, -1, 0), [0], 'the first frame at a cue\'s start');
+  assert.deepEqual(cuesToCheck(cues, 0, 0.3), [], 'already checked');
+  assert.deepEqual(cuesToCheck(cues, 0, 3.5), [1, 2, 3], 'a stalled tab: every cue it jumped over');
+  assert.deepEqual(cuesToCheck(cues, 3, 9), [], 'all done');
+});
+
+test('followCues: a long frame gap still checks each cue it jumped over, and a wrong one is caught', async () => {
+  const el = (tag) => ({ tag, attrs: {}, children: [], dataset: {}, classList: { toggle() {} }, setAttribute(k, v) { this.attrs[k] = String(v); }, appendChild(c) { this.children.push(c); return c; }, append(...c) { this.children.push(...c); }, querySelectorAll: () => [] });
+  globalThis.document ??= { createElementNS: (ns, tag) => el(tag) };
+  globalThis.window ??= {};
+  const { followCues } = await import('../../src/ui/songs/play-view.js');
+  const l = list();
+  let frame = null, clock = 0;
+  globalThis.requestAnimationFrame = (cb) => { frame = cb; return 1; };
+  globalThis.cancelAnimationFrame = () => { frame = null; };
+  const run = (bad) => {
+    const seen = [], out = { mismatch: null, ended: false };
+    // A picture that draws what it is told, except a wrong drum on cue `bad`.
+    let shown = null;
+    const pic = { show(s) { shown = s; }, stamp() { seen.push(shown.now); const names = (i) => cueNames(i === null ? null : l.cues[i]).join(' '); return { cue: shown.now === null ? '' : String(shown.now), now: shown.now === bad ? 'tom-high' : names(shown.now), next: names(shown.next) }; } };
+    clock = -0.5;
+    followCues({ list: l, originSec: 0, now: () => clock, latencyMs: 0, picture: () => pic, guide: () => null, onCue() {}, onMismatch: (info) => { out.mismatch = info; }, onEnd: () => { out.ended = true; } });
+    for (const t of [-0.5, 0.05, 3.3, 3.6, 9]) { clock = t; if (frame) { const f = frame; frame = null; f(); } }
+    return { seen, ...out };
+  };
+  const good = run(-1);
+  assert.equal(good.mismatch, null);
+  assert.deepEqual([...new Set(good.seen)], [0, 1, 2, 3], 'each cue checked, the skipped ones too');
+  assert.equal(good.ended, true);
+  const caught = run(2);
+  assert.equal(caught.mismatch && caught.mismatch.cue, 2, 'the wrong drum on a cue inside the gap is caught');
+});

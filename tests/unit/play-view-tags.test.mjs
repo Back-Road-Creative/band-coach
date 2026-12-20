@@ -37,3 +37,38 @@ test('a "next" tag never covers a step piece\'s name or the hi-hat\'s "open" and
   assert.ok(checked > 50, `${checked} tags checked`);
   assert.deepEqual(bad, []);
 });
+
+// Fix pass 2, item 12: a ring (NOW or NEXT, dashed or solid) never runs through the hi-hat's "open"
+// or "pedal" word. Above the closed hi-hat the NEXT ring crossed the open tab's word; a ring that
+// would cross a word has a gap cut round it (an SVG mask), for every preset and both hands.
+test('no ring runs through the hi-hat\'s "open" or "pedal" word', () => {
+  const pieces = ['crash', 'hihat-closed', 'hihat-open', 'hihat-pedal', 'kick', 'ride', 'snare', 'tom-floor', 'tom-high', 'tom-mid'];
+  const crosses = (ring, b) => {
+    const a = ring.attrs, sw = 0.01;
+    if (ring.tag === 'circle') {
+      const cx = +a.cx, cy = +a.cy, r = +a.r, nx = Math.max(b.x0, Math.min(cx, b.x1)) - cx, ny = Math.max(b.y0, Math.min(cy, b.y1)) - cy;
+      const far = Math.max(...[[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].map(([x, y]) => Math.hypot(x - cx, y - cy)));
+      return Math.hypot(nx, ny) < r + sw && far > r - sw;
+    }
+    const x0 = +a.x - sw, y0 = +a.y - sw, x1 = +a.x + +a.width + sw, y1 = +a.y + +a.height + sw;
+    const inside = b.x0 > x0 + 2 * sw && b.x1 < x1 - 2 * sw && b.y0 > y0 + 2 * sw && b.y1 < y1 - 2 * sw;
+    return overlap(b, { x0, x1, y0, y1 }) && !inside;
+  };
+  const covers = (r, b) => +r.attrs.x <= b.x0 && +r.attrs.x + +r.attrs.width >= b.x1 && +r.attrs.y <= b.y0 && +r.attrs.y + +r.attrs.height >= b.y1;
+  const bad = [];
+  let crossing = 0;
+  for (const preset of Object.keys(KIT_PRESETS)) for (const leftHanded of [false, true]) {
+    const { svg } = kitPicture(kitLayout({ preset, leftHanded, hiddenPieces: [] }, pieces), pieces);
+    const words = svg.children.filter((c) => c.tag === 'text' && ['hihat-open', 'hihat-pedal'].includes(c.attrs['data-label']));
+    const masks = {};
+    for (const c of svg.children) if (c.tag === 'defs') for (const m of c.children) masks[m.attrs.id] = m;
+    for (const ring of svg.children.filter((c) => /play-ring/.test(c.attrs.class || ''))) for (const w of words) {
+      if (ring.dataset.piece === w.attrs['data-label'] || !crosses(ring, labelBox(w))) continue;
+      crossing++;
+      const id = (ring.attrs.mask || '').replace(/^url\(#(.*)\)$/, '$1'), m = masks[id];
+      if (!m || !m.children.some((r) => r.attrs.fill === '#000' && covers(r, labelBox(w)))) bad.push(`${preset}${leftHanded ? ' left-handed' : ''}: the ${/now/.test(ring.attrs.class) ? 'NOW' : 'NEXT'} ring of ${ring.dataset.piece} runs through "${w.text}"`);
+    }
+  }
+  assert.ok(crossing >= 4, `${crossing} crossings found (the closed hi-hat's NEXT ring on every preset and hand)`);
+  assert.deepEqual(bad, []);
+});

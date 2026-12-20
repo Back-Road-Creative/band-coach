@@ -41,3 +41,12 @@ export const untimedCues = (cues, spacing) => cues.map((c) => {
   const ns = c.kind === 'chord' ? [c.n] : c.targets.map((x) => x.n);
   return { ...c, startSec: Math.min(...ns) * spacing, durSec: ns.length * spacing };
 });
+
+// The guard's cues to check on this frame: every cue that has started since
+// `done` (the last one checked, -1 before any), in order, so a frame that lands
+// late, past several cues, still checks each of them.
+export function cuesToCheck(cues, done, at) {
+  const out = [];
+  for (let i = done + 1; i < cues.length && cues[i].startSec <= at; i++) out.push(i);
+  return out;
+}

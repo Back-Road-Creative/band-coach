@@ -14,7 +14,7 @@ import { drawKit, labelAt } from '../kit-draw.js';
 import { kitWord } from '../../instruments/how/drum-kit.js';
 import { KIT_ASPECT } from '../../instruments/how/kit-presets.js';
 import { cueClock } from '../../core/beat-cues.js';
-import { cueAt, cuePieces, cueNames, stampMatches } from '../../song/cue-follow.js';
+import { cueAt, cuePieces, cueNames, stampMatches, cuesToCheck } from '../../song/cue-follow.js';
 import { displayNumber, rowFromTop, drawIndex } from '../../core/strings.js';
 import { nameFor } from '../../core/note-names.js';
 import { keyLayout } from '../../instruments/how/keyboard.js';
@@ -32,6 +32,7 @@ export function playChoice(view, pick) {
   return box;
 }
 
+let kitSeq = 0;
 // `inStep`: the pieces this step plays; a "next" tag may cover any other piece, never one of these,
 // and never their names or the hi-hat's "open" and "pedal" words.
 export function kitPicture(layout, inStep) {
@@ -53,12 +54,21 @@ export function kitPicture(layout, inStep) {
     }
     return best;
   }
+  // A ring never runs through the hi-hat's "open" or "pedal" word: a mask cuts a gap round each word.
+  const hatWords = layout.filter((q) => /hihat-[op]/.test(q.id)), maskId = 'pvHat' + (++kitSeq), defs = mk('defs', {});
+  if (hatWords.length) {
+    const m = mk('mask', { id: maskId, maskUnits: 'userSpaceOnUse', x: -PAD, y: -PAD, width: KIT_ASPECT + 2 * PAD, height: 1 + 2 * PAD });
+    m.appendChild(mk('rect', { x: -PAD, y: -PAD, width: KIT_ASPECT + 2 * PAD, height: 1 + 2 * PAD, fill: '#fff' }));
+    for (const q of hatWords) { const l = labelAt(q), hw = kitWord(q.id).length * l.size * 0.3 + 0.01; m.appendChild(mk('rect', { x: q.x - hw, y: l.y - l.size * 0.85, width: 2 * hw, height: l.size * 1.15, fill: '#000' })); }
+    defs.appendChild(m); svg.appendChild(defs);
+  }
   for (const p of layout) {
     const round = p.r !== undefined, [pw, ph] = half(p);
     const ring = (cls, pad) => {
       const hw = Math.max(MIN_HALF, pw + pad), hh = Math.max(MIN_HALF, ph + pad);
       const e = mk(round ? 'circle' : 'rect', round ? { cx: p.x, cy: p.y, r: hw } : { x: p.x - hw, y: p.y - hh, width: 2 * hw, height: 2 * hh, rx: 0.02 });
       e.setAttribute('class', 'play-ring ' + cls);
+      if (hatWords.length && !hatWords.includes(p)) e.setAttribute('mask', `url(#${maskId})`);
       e.dataset.piece = p.id;
       return [e, hw, hh];
     };
@@ -103,9 +113,11 @@ export function sayCue(line, state, list, running) {
 }
 
 // Moves NOW and NEXT along `list` from `originSec` (api.now()'s units) on the
-// beat guide's clock, and checks the picture and the strip once in the middle
-// of each cue. `picture()` and `guide()` return the views on screen now (a
-// re-render swaps them).
+// beat guide's clock, and checks the picture and the strip for every cue, on the
+// first frame after it starts (the strip read at the cue's middle). A frame that
+// lands past several cues (a stalled tab) draws and checks each in turn, so no
+// cue goes unchecked. `picture()` and `guide()` return the views on screen now
+// (a re-render swaps them).
 export function followCues({ list, originSec, now, latencyMs, picture, guide, onCue, onMismatch, onEnd }) {
   const cues = list.cues, last = cues[cues.length - 1], endSec = last ? last.startSec + last.durSec + 0.3 : 0;
   let state = null, checked = -1, frame = null, stopped = false;
@@ -117,20 +129,21 @@ export function followCues({ list, originSec, now, latencyMs, picture, guide, on
     if (strip && !stampMatches(list, state, strip, { nextMayBeOff: true })) info.strip = strip;
     if (info.picture || info.strip) { api.stop(); onMismatch({ ...info, want: { now: cueNames(cues[state.now]), next: cueNames(cues[state.next]) } }); }
   }
+  let said = null;
+  const draw = (s) => { if (!state || s.now !== state.now || s.next !== state.next) { state = s; views().forEach((p) => p.show(s, list)); } };
   function tick() {
     frame = null;
     if (stopped) return;
     const at = cueClock(now(), latencyMs, 0) - originSec, s = cueAt(cues, at);
-    if (!state || s.now !== state.now || s.next !== state.next) {
-      state = s;
-      views().forEach((p) => p.show(s, list));
-      onCue(s);
+    for (const i of cuesToCheck(cues, checked, at)) {
+      const c = cues[i], after = cues[i + 1], len = Math.min(c.durSec, after ? after.startSec - c.startSec : Infinity);
+      checked = i;
+      draw({ now: i, next: c.next });
+      check(c.startSec + len / 2);
+      if (stopped) return;
     }
-    if (s.now !== null && checked !== s.now) {
-      const c = cues[s.now], after = cues[s.now + 1], len = Math.min(c.durSec, after ? after.startSec - c.startSec : Infinity);
-      if (at >= c.startSec + len / 2) { checked = s.now; check(at); }
-    }
-    if (stopped) return;
+    draw(s);
+    if (said !== state) { said = state; onCue(state); }
     if (at > endSec) { api.stop(); onEnd(); return; }
     frame = requestAnimationFrame(tick);
   }
