@@ -274,7 +274,7 @@ function fidelityNoticeFor(song, api) {
 
 function stepHint(step) {
   if (step.strum) return step.kind === 'chord-shapes' ? 'Strum each chord in order and let it ring. Speed does not matter yet.' : 'Strum along at ' + step.bpm + ' beats a minute.';
-  if (step.kind === 'listen') return 'Just listen this time.';
+  if (step.kind === 'listen') return t('songs.hint.listen');
   if (step.kind === 'pitches') return 'Play the notes in order. Speed does not matter yet.';
   if (step.kind === 'drum-order') return 'Play the drums in order. Speed does not matter yet.';
   if (step.kind === 'tempo-ladder') return 'Play along at ' + step.bpm + ' beats a minute.';
@@ -2021,7 +2021,7 @@ function mountSongsPanel(hostEl, api) {
     const { plan, stepIndex } = practice;
     if (!plan.steps.length && plan.fit && plan.fit.unplayable.length) {
       // Every note skipped on this instrument: nothing to play, so say so -- never the "played it" end screen or a passed mark. (A part with no notes at all still finishes at once, as before.)
-      practiceSection.appendChild(el('p', { text: 'None of this part\'s notes can be played on ' + practice.instrument.name + ', so there is nothing to practice here. Pick another instrument from "Play it on…".' }));
+      practiceSection.appendChild(el('p', { text: t('songs.unplayablePart', { name: practice.instrument.name }) }));
       practiceSection.appendChild(renderPlayItOn(practice.song, practice.partId, practice.instrumentId)); // the way out the message promises
       practiceSection.appendChild(el('button', { type: 'button', text: 'Back to songs', onclick: () => { practice = null; currentPractice = null; practiceSection.hidden = true; libraryDetails.open = true; } }));
       return;

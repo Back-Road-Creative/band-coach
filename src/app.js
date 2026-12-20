@@ -1404,7 +1404,7 @@ import { register as registerPathway } from './ui/pathway.js';
       task.els.forEach(e => { const mine = bar.onsets.filter(o => o.el === e), ext = extra.filter(tp => tp.t >= bar.playAt + e.b0 * bar.spb - 0.05 && tp.t < bar.playAt + (e.b0 + e.info.beats) * bar.spb - 0.05).length, miss = mine.filter(o => o.hit === null).length; misses += miss; e.rt = 1; if (miss || ext) { e.q = 0; e.failed = true; } else e.q = mine.length ? clamp(1 - 0.4 * mean(mine.map(o => Math.abs(o.hit))) / win, 0.6, 1) : 1; });
       if (!bar.taps.length) sess.idleBars++; else sess.idleBars = 0;
       if (deltas.length) { sess.cal = sess.cal.concat(deltas); if (sess.cal.length >= 12) { const med = median(sess.cal); sess.cal = []; if (Math.abs(med) > 0.02) S.offset = clamp(S.offset + med * 0.5, -0.15, 0.15); } }
-      const bias = deltas.length ? mean(deltas) : 0; say(misses === 0 && !extra.length ? cleanBar(bias) : (misses ? tl('bar.missed', { n: misses }) : '') + (misses && extra.length ? ', ' : '') + (extra.length ? extra.length + ' extra tap' + (extra.length > 1 ? 's' : '') : '') + '. Trouble spot: ' + (task.els.filter(e => e.failed)[0] || task.els[0]).info.label + '.', misses === 0 && !extra.length ? 'ok' : 'no');
+      const bias = deltas.length ? mean(deltas) : 0; say(misses === 0 && !extra.length ? cleanBar(bias) : (misses ? tl('bar.missed', { n: misses }) : '') + (misses && extra.length ? ', ' : '') + (extra.length ? tl(extra.length > 1 ? 'bar.extraTaps' : 'bar.extraTap', { n: extra.length }) : '') + '. ' + tl('bar.trouble', { what: (task.els.filter(e => e.failed)[0] || task.els[0]).info.label }), misses === 0 && !extra.length ? 'ok' : 'no');
       if (sess.idleBars >= 2) { sess.idleBars = 0; task.done = true; takeBreak('away'); return; }
       task.idx = task.els.length; finishTask(); nextTaskAt = now() + 0.4;
     }
@@ -1429,7 +1429,7 @@ import { register as registerPathway } from './ui/pathway.js';
       const extra = bar.taps.filter(tp => !tp.used), misses = bar.onsets.filter(o => o.hit === null).length, e = cur();
       e.rt = 1; e.q = misses || extra.length ? 0 : 1; e.failed = !!(misses || extra.length);
       const bias = deltas.length ? mean(deltas) : 0;
-      say(misses === 0 && !extra.length ? cleanBar(bias) : (misses ? tl('bar.missed', { n: misses }) : '') + (misses && extra.length ? ', ' : '') + (extra.length ? extra.length + ' extra tap' + (extra.length > 1 ? 's' : '') : '') + '.', misses === 0 && !extra.length ? 'ok' : 'no');
+      say(misses === 0 && !extra.length ? cleanBar(bias) : (misses ? tl('bar.missed', { n: misses }) : '') + (misses && extra.length ? ', ' : '') + (extra.length ? tl(extra.length > 1 ? 'bar.extraTaps' : 'bar.extraTap', { n: extra.length }) : '') + '.', misses === 0 && !extra.length ? 'ok' : 'no');
       if (!bar.taps.length) sess.idleBars++; else sess.idleBars = 0;
       if (sess.idleBars >= 2) { sess.idleBars = 0; task.done = true; takeBreak('away'); return; }
       task.idx = task.els.length; finishTask(); nextTaskAt = now() + 0.4;
@@ -1490,8 +1490,8 @@ import { register as registerPathway } from './ui/pathway.js';
     const all = [].concat(...bar.onsets.map(o => o.res)), misses = all.filter(r => r.miss).length, wrong = all.filter(r => r.wrong), flams = all.filter(r => r.flam !== undefined), extra = bar.taps.filter(tp => !tp.used), e = cur(), bad = misses + wrong.length + flams.length + extra.length, parts = [];
     if (misses) parts.push(tl('bar.missed', { n: misses }));
     if (wrong.length) parts.push(tl('bar.wrongDrum', { n: wrong.length, list: wrong.map(r => tl('bar.wanted', { want: kitName(r.p), heard: kitName(r.wrong) })).filter((x, i, a) => a.indexOf(x) === i).join('; ') }));
-    if (flams.length) parts.push(flams.length + ' flam' + (flams.length > 1 ? 's' : '') + (flams[0].flam === null ? ' with one hit, not two' : ' ' + Math.round(flams[0].flam * 1000) + ' ms apart; keep the two snare hits within 40 ms'));
-    if (extra.length) parts.push(extra.length + ' extra hit' + (extra.length > 1 ? 's' : ''));
+    if (flams.length) parts.push(tl(flams.length > 1 ? 'bar.flams' : 'bar.flam', { n: flams.length }) + (flams[0].flam === null ? tl('bar.flamOneHit') : tl('bar.flamApart', { ms: Math.round(flams[0].flam * 1000) })));
+    if (extra.length) parts.push(tl(extra.length > 1 ? 'bar.extraHits' : 'bar.extraHit', { n: extra.length }));
     e.rt = 1; e.q = bad ? 0 : 1; e.failed = !!bad; const bias = deltas.length ? mean(deltas) : 0;
     say(bad ? parts.join(', ') + '.' : cleanBar(bias), bad ? 'no' : 'ok');
     if (!bar.taps.length) sess.idleBars++; else sess.idleBars = 0;

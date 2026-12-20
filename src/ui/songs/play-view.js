@@ -175,7 +175,9 @@ function stampDrawn(svg, state) {
 function nextTag(x, y, word = 'play.nextTag') {
   const g = mk('g', { class: 'play-next-tag on' }), label = mk('text', { x, y: y + 5, 'text-anchor': 'middle', 'font-size': 13 });
   label.textContent = t(word);
-  g.append(mk('rect', { x: x - TAG_W / 2, y: y - TAG_H / 2, width: TAG_W, height: TAG_H, rx: 4 }), label);
+  // As wide as its word ("después" is wider than "next").
+  const w = Math.max(TAG_W, Math.ceil(label.textContent.length * 7.2) + 8);
+  g.append(mk('rect', { x: x - w / 2, y: y - TAG_H / 2, width: w, height: TAG_H, rx: 4 }), label);
   return g;
 }
 // The first of the four spots round a ring (above, below, right, left) that stays
