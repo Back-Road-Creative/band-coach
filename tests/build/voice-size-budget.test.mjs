@@ -139,10 +139,10 @@ test('the voices budget fails loudly if its module is renamed away', async () =>
 // the drum Play view) built to 1,572,619 bytes, 245 under. Part B for the guitar family and
 // the keyboard -- the fretboard, keyboard and chord-box pictures, the named strip, the tab
 // redrawn as SVG with bar lines, the one cue list per step, their test hooks (debug build
-// only) and English and Spanish strings -- built to 1,605,419, +32,800, which is 32,555 over,
+// only) and English and Spanish strings -- built to 1,605,476, +32,857, which is 32,612 over,
 // after removing the replaced code (the guitar and keyboard "How to play this" path and the
-// canvas tab drawing). The release file it ships as went from 905,367 to 925,835 bytes
-// (+20,468). 1.535MB leaves about 4KB: Part C's screen wiring (wait mode, live marks) needs its
+// canvas tab drawing). The release file it ships as went from 905,367 to 925,879 bytes
+// (+20,512). 1.535MB leaves about 4KB: Part C's screen wiring (wait mode, live marks) needs its
 // own measured raise.
 const TOTAL_BUDGET_BYTES = Math.floor(1.535 * 1024 * 1024);
 
