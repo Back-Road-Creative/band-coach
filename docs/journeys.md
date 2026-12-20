@@ -326,6 +326,129 @@ Cancel), proof `node --test tests/characterization/songs-mute-part.test.mjs test
 The checks before separating and the run itself are unit tests with a fake bridge:
 `node --test tests/unit/mute-part.test.mjs`.
 
+## Drum Play view (plan Part B, drums)
+
+Real clicks through the built page with a one-bar drum chart (kick and hi-hat together on the first
+beat, `tests/helpers/drum-play.mjs`), proof
+`node --test tests/characterization/songs-drum-play-view.test.mjs tests/characterization/songs-drum-play-layout.test.mjs`:
+
+- **J-P1** Opening a drum song shows the kit picture under the step title, first beat marked next,
+  no sheet music and no "How to play this".
+- **J-P2** **Watch and listen**: the lesson panel comes to the top of the screen; the lit drums move
+  through every beat in order, the next beat is ringed, kick and hi-hat light together, and the strip
+  names the same drums at every beat.
+- **J-P3** The in-order step: the first beat is lit; half of a two-drum beat does not move it; its
+  second hit does, right or wrong, as the score counts it; a wrong hit is marked wrong on the beat
+  and its pad. (Changed with Part C: before, a wrong drum left the picture waiting while the score
+  had already counted it.)
+- **J-P4** A timed try (Rehearse, after the in-order step): the same as J-P2 on the judge's clock.
+- **J-P5** Check: no picture, nothing lit, no strip, during the try too.
+- **J-P6** A picture forced to disagree with the cue list (test hook): its targets come off, the
+  sheet music and "This screen could not be drawn reliably." show, and the warning is logged.
+
+## Play view: guitar family, keyboard and chord songs (plan Part B)
+
+Real clicks through the built page on the built-in songs and a typed chord chart
+(`tests/helpers/strings-play.mjs`), proof
+`node --test tests/characterization/songs-strings-play-view.test.mjs tests/characterization/songs-strings-play-layout.test.mjs tests/characterization/songs-strings-play-agree.test.mjs`:
+
+- **J-S1** Opening Hot Cross Buns on a guitar shows the fretboard under the step title, the first note
+  (string 1, open: a ring marked 0) as next, in one place only; no sheet music and no "How to play this".
+  On a keyboard: the keyboard picture and the finger line.
+- **J-S2** **Watch and listen** on a guitar: the dot moves through every note in order, the next note is
+  ringed, and the tab and the strip name the same string and fret at every note.
+- **J-S3** A timed guitar try and a timed keyboard try: the same, on the judge's clock.
+- **J-S4** A typed chord chart: a box per chord; the boxes follow **Play it** strum by strum.
+- **J-S5** Check: no fretboard, keyboard, tab, chord boxes or strip runway, during the try too.
+- **J-S6** "Clap the rhythm": nothing that names a string, fret, finger or key.
+- **J-S7** A fretboard forced to disagree with the cue list (test hook): its targets come off, the staff
+  and tab show with "This screen could not be drawn reliably.", and the warning is logged.
+- **J-S8** Left-handed, capo 2 and drop D: every view keeps the same strings and frets; the fretboard and
+  the strip mirror, the tab does not; the capo is drawn and the frets behind it dimmed.
+- **J-S9** Every cue of every built-in song on guitar, bass, ukulele and keyboard (test hook lights each
+  in turn): the fretboard or keyboard, the tab and the strip name the cue list's targets, one mark per note.
+- **J-S10** On a phone: tab numbers at least 14 px, dots at least 28 px, every lit fret on screen,
+  nothing cut off; axe passes at rest, while playing and in Both, and the choice works from the keyboard.
+
+Fix pass 2, proof `node --test tests/unit/play-view-fix2.test.mjs tests/characterization/songs-play-fix2.test.mjs`:
+
+- **J-S11** Capo 2 and drop D: the Songs fretboard and the Practice board name the strings alike (by the
+  note each sounds with the capo on: 1 F♯ ... 6 E); the strip, the tab and the chord words use the same rule.
+- **J-S12** Both built-in chord charts with capo 2, drop D, and both: every chord shape gives the chord's
+  notes, root lowest, playable; the words name the box's frets. Ukulele C, G, F, Am are the standard shapes.
+- **J-S13** A strum try shows "next" once (on the box); the strum row lights the box's cue at every moment.
+- **J-S14** A keyboard try marks the key played last ("Heard", then a wrong key "Wrong one" on that key); a
+  guitar try marks its string and fret.
+- **J-S15** "Play the notes, any speed" on keyboard and guitar: NOW moves on each right note, not on a wrong one.
+- **J-S16** Ode to Joy, both hands: the held left-hand C stays lit, paler, with "hold", while the right
+  hand moves on; it is never named as NOW.
+- **J-S17** At 390 px, every built-in song, capo 0 and capo 5: no NEXT ring touches a NOW dot, at most
+  eight frets at a time.
+- **J-S18** Banjo: the 5th string starts at the 5th fret (the board reaches it) and is played open only.
+- **J-P7** Left-handed, hidden pieces and the electronic 4-drum 3-cymbal layout: the picture is that
+  kit, with the same drums lit.
+- **J-P8** Phone (390 px): the picture is at least 300 px wide, every pad and every lit mark at least
+  44 px; NOW and NEXT differ by ring shape, thickness and the word "next".
+- **J-P9** **Picture / Sheet music / Both** switch in one tap, are saved, survive a backup restore and
+  a reload; axe (WCAG 2.1 AA) passes at rest and while playing; the choice works from the keyboard.
+
+## Wait for me and marks as you play (plan Part C)
+
+Real clicks through the built page, proof
+`node --test tests/characterization/songs-wait-mode.test.mjs tests/characterization/songs-wait-backing.test.mjs`:
+
+- **J-W1** Check has no **Wait for me**; Learn offers it on the timed drum step, not on the in-order
+  step; ticking it is saved, keeps focus, shows the "marked on the right notes in order" line, and a
+  backup carries it.
+- **J-W2** Wait mode on an e-kit over MIDI: after the count-in the picture and the strip stay on the
+  first beat ("Waiting for: Hi-hat closed + Kick"); a wrong drum does not release it; kick and hi-hat
+  together do, and it holds again on the next beat; the held beat is marked on time; **Skip this one**
+  and the space bar each move on.
+- **J-W3** A try without wait mode: each hit's mark appears as it lands (a wrong drum marked wrong,
+  a missing one missed); the try ends by itself after the passage; the result row equals the live
+  row at the end.
+- **J-W4** A microphone drum step: one line says toms, crash and ride are not waited for (or, with the
+  switch off, not checked); skipping to the crash, the try runs past it and ends.
+- **J-W5** The in-order step ends by itself once every beat has its hits.
+- **J-W6** A keyboard lesson with a backing recording and **Wait for me** on: the switch is not offered on
+  "clap the rhythm"; on the timed note step the recording does not start until the first note is
+  played, a wrong note does not start it, and each note plays one beat of the recording; keyboard
+  marks are drawn as a neutral "Heard" ring until the end; held notes are marked on time and timing
+  says "Not assessed (Wait for me was on)".
+- **J-W7** Wait mode on an e-kit: a wrong drum while a beat is held is marked wrong in the row (and on
+  the strip and pad); microphone hits while a MIDI kit is connected do not release the beat; a try whose
+  only fault is an extra drum hit while it waited fails with the line "The extra notes you played while
+  it waited are what failed this one. Play only what it is waiting for."
+- **J-W8** The marks row has a key (each mark in use with its word: "On time", "Wrong one", "Heard"
+  on a keyboard), and after a pass the next step shows no marks row from the try before
+  (`tests/characterization/songs-drum-play-view.test.mjs`).
+- **J-W9** Wait for me off, every beat right and on time, one extra tom hit: the step is not passed,
+  the line says "The extra hits you played are what failed this one. Play only the written hits.",
+  and the only Miss under the result is "Extra hits: Miss (1 more than this step allows)" ("Timing"
+  and "Which drum" read Right).
+- **J-W10** An acoustic kit on the microphone, Wait for me on: the kick's mark on its pad stays when a
+  second kick (a sound the judge forgives) is heard.
+
+## Fix pass 2: drums and tidy-up
+
+Proof `node --test tests/characterization/kit-type.test.mjs tests/characterization/practice-canvas-words.test.mjs`
+and the unit tests named below:
+
+- **J-F1** A drum lesson on the kit shows no "Play it on…" row. A guitar lesson shows the Guitar card
+  first with **Other instruments (27)** beside it; one click shows every card below and the same button,
+  in the same place, reads **Hide other instruments** (`tests/unit/open-request.test.mjs`).
+- **J-F2** Set-up: picking **4 drums, 3 cymbals (electronic)** sets **What kind of kit?** to Electronic;
+  picking **Standard kit** afterwards leaves it Electronic; a backup brings both back
+  (`tests/unit/kit-presets.test.mjs`).
+- **J-F3** Practice, Rhythm reading on a 390 px phone: the "early" and "late" words under a judged bar
+  are at least 12 CSS px.
+- **J-F4** Every preset, both hands: no ring of the kit picture runs through the hi-hat's "open" or
+  "pedal" word; in Spanish the "next" tag holds "después" (`tests/unit/play-view-tags.test.mjs`).
+- **J-F5** A screen refresh that lands several beats late still checks each beat it jumped over, and a
+  wrong drum on one of them is caught (`tests/unit/cue-follow.test.mjs`).
+- **J-F6** Spanish: "Tocarlo en…", the drum kit help, "Así funciona:", "apoyatura" and the bar lines come
+  from the tables; English reads as before (`tests/unit/i18n-drum-words.test.mjs`).
+
 ## Known gaps
 
 - **F1 — closed.** Progress now also renders a "Tries with help / Passed on your own / Retained

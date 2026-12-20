@@ -5,6 +5,12 @@ const NS = 'http://www.w3.org/2000/svg';
 const make = (tag, attrs) => { const node = document.createElementNS(NS, tag); for (const k in attrs) node.setAttribute(k, attrs[k]); return node; };
 const set = (node, attrs) => { for (const k in attrs) node.setAttribute(k, attrs[k]); return node; };
 
+// Where a piece's name sits (its baseline, centred on p.x) and its size: the hi-hat's tab and pedal take one small word.
+export function labelAt(p) {
+  const small = p.shape === 'tab' || p.id === 'hihat-pedal';
+  return { y: p.y + (p.shape === 'cymbal' ? p.r * 0.62 : p.id === 'kick' ? p.h * 0.18 : small ? p.h * (p.shape === 'tab' ? 0.3 : 0.38) : 0.013), size: small ? 0.035 : 0.04 };
+}
+
 // `layout` is kitLayout() output; `parts` is the caller's { shape: {}, icon: {}, text: {} }, filled on the first call (elements are appended to `svg`: every shape first, so no shape covers a name) and updated in place on later ones. `wire(shapeEl, piece)` runs once per new shape.
 export function drawKit(svg, layout, parts, wire) {
   for (const p of layout) {
@@ -19,13 +25,13 @@ export function drawKit(svg, layout, parts, wire) {
   }
   // The icon and the name go on after every shape. The hi-hat is named once ("Hi-hat"), its tab and pedal by one small word each; the words come from kitWord(), the one table the trainer reads too.
   for (const p of layout) {
-    const small = p.shape === 'tab' || p.id === 'hihat-pedal', dy = p.shape === 'cymbal' ? p.r * 0.62 : p.id === 'kick' ? p.h * 0.18 : p.shape === 'tab' ? p.h * 0.3 : small ? p.h * 0.38 : 0.013;
+    const { y, size } = labelAt(p);
     let ic = parts.icon[p.id], tx = parts.text[p.id];
     if (!ic) {
       ic = parts.icon[p.id] = make('path', { 'data-icon': p.id, class: 'kit-ic' + (p.shape === 'drum' ? ' fing-rim' : p.shape === 'cymbal' ? ' fing-bell' : '') });
       tx = parts.text[p.id] = make('text', { 'data-label': p.id, class: 'kit-lab', 'text-anchor': 'middle' }); tx.textContent = kitWord(p.id); svg.appendChild(ic); svg.appendChild(tx);
     }
-    set(ic, { d: pieceIcon(p.id, p) }); set(tx, { x: p.x, y: p.y + dy, 'font-size': small ? 0.035 : 0.04 });
+    set(ic, { d: pieceIcon(p.id, p) }); set(tx, { x: p.x, y, 'font-size': size });
   }
   return parts;
 }

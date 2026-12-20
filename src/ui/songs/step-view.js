@@ -21,6 +21,9 @@ import { spellMidi } from '../../notation/spell.js';
 import { drawPrimitives } from '../../notation/draw-canvas.js';
 import { writtenMidi, writtenKeyName } from '../../song/arrange/transposing.js';
 import { layoutPercussionMeasure } from '../../notation/percussion.js';
+import { buildCueList } from '../../song/cue-list.js';
+import { tabLayout } from './play-layout.js';
+import { stringNote } from '../../core/strings.js';
 
 const MAX_BARS = 16;
 const ROW_HEIGHT_SINGLE = 100;
@@ -173,10 +176,11 @@ function piecePrettyName(pieceId) {
 // label }. A percussion step's own drum-kit staff, one row per bar, drawn
 // via the shared percussion notation layer (src/notation/percussion.js) the
 // same way staffView() above uses the pitched one -- unlike staffView, there
-// is no clef/key/transposition to resolve (a drum piece is not a pitch), so
-// this reads only step.notes' own `.piece`. Capped at MAX_BARS bars for the
-// same reason staffView is.
-export function kitView(song, step) {
+// is no clef/key/transposition to resolve (a drum piece is not a pitch). The
+// drums come from the step's cue list (src/song/cue-list.js), the same one the
+// beat guide and the judge read (`cueList`: the step's own, when the caller has
+// built it). Capped at MAX_BARS bars for the same reason staffView is.
+export function kitView(song, step, cueList) {
   const tpq = song.ticksPerQuarter;
   const boundaries = barsOf(song);
   const [from, rawTo] = step.bars;
@@ -188,14 +192,13 @@ export function kitView(song, step) {
   const rows = [];
   const barLabels = [];
 
+  const hits = (cueList || buildCueList({ step, instrument: { kit: true } })).cues
+    .flatMap((c) => c.targets.filter((x) => x.piece).map((x) => ({ piece: x.piece, tick: c.startTick })));
   for (let bar = from; bar <= to; bar++) {
     const barStart = boundaries[bar];
     const barEnd = boundaries[bar + 1];
     const metre = metreAt(song, boundaries, bar);
-    const barHits = step.notes
-      .filter((n) => n.piece && n.start >= barStart && n.start < barEnd)
-      .sort((a, b) => a.start - b.start)
-      .map((n) => ({ piece: n.piece, start: (n.start - barStart) / tpq }));
+    const barHits = hits.filter((h) => h.tick >= barStart && h.tick < barEnd).map((h) => ({ piece: h.piece, start: (h.tick - barStart) / tpq }));
     const { primitives } = layoutPercussionMeasure({ hits: barHits, time: [metre.num, metre.den], width: CANVAS_WIDTH });
     rows.push({ primitives, y0: (bar - from) * rowHeight });
     barLabels.push(barHits.map((h) => piecePrettyName(h.piece)).join(' '));
@@ -216,10 +219,6 @@ export function renderStepView(container, view) {
   const wrap = document.createElement('div');
   wrap.className = 'panel-songs-view';
   wrap.setAttribute('data-view', view.kind);
-  // Tab views (P4-9) carry a saved capo alongside the kind, so a test (or a
-  // learner's own inspection) can see which capo the diagram it is looking
-  // at was drawn for without re-parsing the label text.
-  if (view.capo !== undefined) wrap.setAttribute('data-capo', String(view.capo));
   const canvas = document.createElement('canvas');
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', view.label);
@@ -237,70 +236,109 @@ export function renderStepView(container, view) {
   return wrap;
 }
 
-// P4-9 -- tab and fingering row: drawn from the arrangement's `placements`
-// (src/song/arrange/index.js), one per note, keyed by that note's position
-// in `fitNotes` (practice.plan.fit.notes, the WHOLE fitted part). A step's
-// own `notes` is a time slice of that same array built by lesson.js's
-// segment()/buildLessonPlan() with `.filter()` alone (never `.map()`), so a
-// step note is the SAME object reference as its element of `fitNotes` --
-// matching by identity here is exact and robust to two notes sharing both
-// start and pitch, which the plan's fallback (matching by start+midi) is
-// not.
-function placementFor(note, fitNotes, arrangement) {
-  const index = fitNotes.indexOf(note);
-  return index === -1 ? null : arrangement.placements.get(index);
+// P4-9 -- tab and fingering row: drawn from the step's cue list
+// (src/song/cue-list.js), which looks each note up in the arrangement's
+// placements by its place in `fitNotes` (practice.plan.fit.notes) -- the one
+// place a note's string, fret, hand or finger is worked out.
+function placedTargets(step, arrangement, instrument, fitNotes, cueList) {
+  return (cueList || buildCueList({ step, instrument, arrangement, fitNotes })).cues.flatMap((c) => c.targets).sort((a, b) => a.n - b.n);
 }
 
-const TAB_STRING_GAP = 10;
-const TAB_MARGIN_X = 20;
-const TAB_NOTE_SPACING = 26;
-const TAB_ROW_MARGIN_X = 10; // right-hand margin so a fret number's own glyph width stays inside the canvas
-// How many notes fit on one row before the next one's fret number would run
-// past the canvas's right edge -- a dense bar (or a long multibar phrase)
-// wraps into extra rows rather than overrunning it (A6).
-const TAB_NOTES_PER_ROW = Math.floor((CANVAS_WIDTH - TAB_MARGIN_X - TAB_ROW_MARGIN_X) / TAB_NOTE_SPACING) + 1;
+const TAB_STRING_GAP = 18;
+const TAB_TOP = 14;
+const TAB_MARGIN_X = 30; // room on the left for each string's letter
+const TAB_ROW_MARGIN_X = 12; // right-hand margin so a two-digit fret number stays inside
+const TAB_MIN_GAP = 24; // closest two notes may sit: room for two two-digit numbers at 16 px
 
-// tabView(step, arrangement, instrument, fitNotes) -> { kind: 'tab', rows,
-// height, label, capo, blankCount }. Each row draws its own string lines (one
-// `line` primitive per string) plus one `fretNumber` primitive per placed
-// note -- NOT tab.js's layoutTab(), which picks its own frets from a raw
-// tuning and knows nothing of a saved capo or alternate tuning. Strings are
-// numbered 1 = highest (the standard tab-staff convention, and the same as the
-// fingerings panel's "string N" in src/ui/fingerings/how.js, the trainer and
-// the tuner; fretboard.js's own stringIndex counts 0 = lowest) -- P4-9's own
-// convention, chosen to match how a guitarist reads a tab on paper. A bar
-// with more than TAB_NOTES_PER_ROW notes wraps into extra rows (each its own
-// full set of string lines) rather than letting fret numbers run off the
-// fixed-width canvas (A6) -- renderStepView() already draws every row in
-// turn, so a wrapped tab needs no change there.
-export function tabView(step, arrangement, instrument, fitNotes) {
-  const stringCount = instrument.tuning.length;
-  const rowHeight = (stringCount + 1) * TAB_STRING_GAP;
-  const labelParts = [];
-  let blankCount = 0;
-  let maxRow = 0;
+// tabView(step, arrangement, instrument, fitNotes, cueList) -> { kind: 'tab',
+// rows, height, label, capo, blankCount }. Drawn from the step's cue list
+// (`cueList`, or one built here for the same step): each row has one `line`
+// primitive per string and one `fretNumber` primitive per placed note ({ x, y,
+// string, fret, open, cue }) -- NOT tab.js's layoutTab(), which picks its own
+// frets from a raw tuning and knows nothing of a saved capo or alternate tuning.
+// Strings are numbered 1 = highest, string 1 on top (src/core/strings.js: the
+// tab-staff convention; a tab is never mirrored). Notes are spread across the
+// width by time (src/ui/songs/play-layout.js tabLayout); a phrase with more
+// notes than fit wraps into extra rows rather than running off the edge (A6).
+// With the song's `bars` (bar-line ticks) a row holds whole bars, with a `bar`
+// primitive ({ x }) at each bar line.
+export function tabView(step, arrangement, instrument, fitNotes, cueList, bars) {
+  const list = cueList || buildCueList({ step, instrument, arrangement, fitNotes });
+  const tuning = list.fretboard ? list.fretboard.tuning : instrument.tuning, stringCount = tuning.length, capo = arrangement.capo || 0;
+  const rowHeight = TAB_TOP * 2 + (stringCount - 1) * TAB_STRING_GAP;
+  const cues = list.cues.filter((c) => c.targets.some((x) => x.fret != null));
+  const spots = tabLayout(cues.map((c) => c.startTick), { left: TAB_MARGIN_X, right: CANVAS_WIDTH - TAB_ROW_MARGIN_X - (bars ? TAB_MIN_GAP / 2 : 0), minGap: TAB_MIN_GAP, bars });
   const byRow = [];
-  step.notes.forEach((note, i) => {
-    const placement = placementFor(note, fitNotes, arrangement);
-    if (!placement) { blankCount++; return; }
-    const displayString = stringCount - placement.string;
-    const row = Math.floor(i / TAB_NOTES_PER_ROW);
-    const col = i % TAB_NOTES_PER_ROW;
-    maxRow = Math.max(maxRow, row);
-    (byRow[row] || (byRow[row] = [])).push({ type: 'fretNumber', x: TAB_MARGIN_X + col * TAB_NOTE_SPACING, string: displayString, fret: placement.fret });
-    labelParts.push('string ' + displayString + ' fret ' + placement.fret);
+  for (const line of spots.lines) (byRow[line.row] || (byRow[line.row] = [])).push({ type: 'bar', x: line.x });
+  spots.forEach(({ i, row, x }) => {
+    for (const target of cues[i].targets) {
+      if (target.fret == null) continue;
+      (byRow[row] || (byRow[row] = [])).push({ type: 'fretNumber', x, y: TAB_TOP + (target.string - 1) * TAB_STRING_GAP, string: target.string, fret: target.fret, open: target.open, cue: cues[i].i });
+    }
   });
+  const targets = list.cues.flatMap((c) => c.targets).sort((a, b) => a.n - b.n);
+  const placed = targets.filter((target) => target.fret != null);
+  const blankCount = targets.length - placed.length;
   const rows = [];
-  for (let r = 0; r <= maxRow; r++) {
+  for (let r = 0; r < Math.max(1, byRow.length); r++) {
     const primitives = [];
-    for (let s = 1; s <= stringCount; s++) primitives.push({ type: 'line', x: 0, y: s * TAB_STRING_GAP, length: CANVAS_WIDTH });
+    for (let s = 1; s <= stringCount; s++) primitives.push({ type: 'line', x: 14, y: TAB_TOP + (s - 1) * TAB_STRING_GAP, length: CANVAS_WIDTH - 14, name: stringNote(tuning, stringCount - s, capo) });
     for (const p of byRow[r] || []) primitives.push(p);
     rows.push({ primitives, y0: r * rowHeight });
   }
-  const capo = arrangement.capo || 0;
-  let label = 'Tab' + (capo ? ', capo ' + capo : '') + ': ' + labelParts.join(', ');
+  let label = 'Tab' + (capo ? ', capo ' + capo : '') + ': ' + placed.map((target) => 'string ' + target.string + ' fret ' + target.fret).join(', ');
   if (blankCount) label += ' (' + blankCount + ' note' + (blankCount === 1 ? '' : 's') + ' with no comfortable fingering)';
   return { kind: 'tab', rows, height: rows.length * rowHeight, label, capo, blankCount };
+}
+
+// Draws a tabView() as SVG (crisp thin string lines, fret numbers at 16 px, an
+// open string's "0" in a ring), appended to `container`. Returns the Play view's
+// usual { el, show, stamp }: show() marks the NOW cue's numbers with a solid box
+// and the NEXT cue's with a dashed one; stamp() reads back what is marked.
+const SVG_NS = 'http://www.w3.org/2000/svg';
+export function renderTab(container, view) {
+  const mk = (tag, attrs) => { const n = document.createElementNS(SVG_NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+  const wrap = document.createElement('div');
+  wrap.className = 'panel-songs-view';
+  wrap.setAttribute('data-view', 'tab');
+  wrap.setAttribute('data-capo', String(view.capo));
+  const svg = mk('svg', { viewBox: `0 0 ${CANVAS_WIDTH} ${view.height}`, class: 'panel-songs-tab', role: 'img', 'aria-label': view.label });
+  view.rows.forEach((row) => {
+    const g = mk('g', { transform: `translate(0 ${row.y0})` });
+    for (const p of row.primitives) {
+      if (p.type === 'bar') { g.appendChild(mk('line', { class: 'tab-bar', x1: p.x, y1: TAB_TOP, x2: p.x, y2: TAB_TOP + (row.primitives.filter((q) => q.type === 'line').length - 1) * TAB_STRING_GAP })); continue; }
+      if (p.type === 'line') {
+        g.appendChild(mk('line', { class: 'tab-line', x1: p.x, y1: p.y + 0.5, x2: p.x + p.length, y2: p.y + 0.5 }));
+        const name = mk('text', { class: 'tab-string', x: 6, y: p.y + 4.5, 'text-anchor': 'middle', 'font-size': 12 });
+        name.textContent = p.name;
+        g.appendChild(name);
+        continue;
+      }
+      const n = mk('g', { class: 'tab-note' + (p.open ? ' is-open' : ''), 'data-cue': p.cue, 'data-name': p.string + ':' + p.fret });
+      const w = String(p.fret).length * 9 + 8;
+      n.appendChild(p.open ? mk('circle', { class: 'tab-open', cx: p.x, cy: p.y, r: 10 }) : mk('rect', { class: 'tab-bg', x: p.x - w / 2, y: p.y - 9, width: w, height: 18 }));
+      n.appendChild(mk('rect', { class: 'tab-mark', x: p.x - w / 2 - 3, y: p.y - 11, width: w + 6, height: 22, rx: 4 }));
+      const t = mk('text', { x: p.x, y: p.y + 5.5, 'text-anchor': 'middle', 'font-size': p.open ? 15 : 16 });
+      t.textContent = String(p.fret);
+      n.appendChild(t);
+      g.appendChild(n);
+    }
+    svg.appendChild(g);
+  });
+  wrap.appendChild(svg);
+  container.appendChild(wrap);
+  const names = (cls) => [...new Set([...svg.querySelectorAll('.tab-note.' + cls)].map((e) => e.dataset.name))].sort().join(' ');
+  return {
+    el: wrap,
+    show(state) {
+      for (const n of svg.querySelectorAll('.tab-note')) {
+        n.classList.toggle('is-now', state.now !== null && n.dataset.cue === String(state.now));
+        n.classList.toggle('is-next', state.next !== null && n.dataset.cue === String(state.next));
+      }
+      Object.assign(svg.dataset, { cue: state.now === null ? '' : state.now, now: names('is-now'), next: names('is-next') });
+    },
+    stamp: () => ({ cue: svg.dataset.cue, now: svg.dataset.now, next: svg.dataset.next }),
+  };
 }
 
 function ordinal(n) {
@@ -320,12 +358,11 @@ function ordinal(n) {
 // (instrument.tuning) rather than kept as separate data -- every bowed
 // instrument's open strings are natural notes, so a plain 'C' key spelling
 // is always the right letter with no accidental.
-function bowedLine(step, arrangement, instrument, fitNotes) {
+function bowedLine(step, arrangement, instrument, fitNotes, cueList) {
   const tuning = instrument.tuning;
   const segments = [];
   let blankCount = 0;
-  step.notes.forEach((note) => {
-    const placement = placementFor(note, fitNotes, arrangement);
+  placedTargets(step, arrangement, instrument, fitNotes, cueList).forEach(({ place: placement }) => {
     if (!placement) { blankCount++; return; }
     const last = segments[segments.length - 1];
     if (last && last.string === placement.string && last.position === placement.position) last.fingers.push(placement.finger);
@@ -341,14 +378,13 @@ function bowedLine(step, arrangement, instrument, fitNotes) {
 
 // Keyboard: right- and left-hand finger numbers, in playing order, one
 // clause per hand actually used in this step.
-function keysLine(step, arrangement, fitNotes) {
+function keysLine(step, arrangement, instrument, fitNotes, cueList) {
   const rh = [];
   const lh = [];
   let blankCount = 0;
-  step.notes.forEach((note) => {
-    const placement = placementFor(note, fitNotes, arrangement);
-    if (!placement) { blankCount++; return; }
-    (placement.hand === 'lh' ? lh : rh).push(placement.finger);
+  placedTargets(step, arrangement, instrument, fitNotes, cueList).forEach((target) => {
+    if (target.finger == null) { blankCount++; return; }
+    (target.hand === 'lh' ? lh : rh).push(target.finger);
   });
   const parts = [];
   if (rh.length) parts.push('Right hand: ' + rh.join(' '));
@@ -360,11 +396,10 @@ function keysLine(step, arrangement, fitNotes) {
 // Harmonica: "Blow 4, Draw 4, Blow 4 …" -- a bent note's own action is
 // already named 'bend' by arrangeHarmonica (src/song/arrange/harmonica.js),
 // so it reads e.g. "Bend 4" with no separate wording needed here.
-function harmonicaLine(step, arrangement, fitNotes) {
+function harmonicaLine(step, arrangement, instrument, fitNotes, cueList) {
   const parts = [];
   let blankCount = 0;
-  step.notes.forEach((note) => {
-    const placement = placementFor(note, fitNotes, arrangement);
+  placedTargets(step, arrangement, instrument, fitNotes, cueList).forEach(({ place: placement }) => {
     if (!placement) { blankCount++; return; }
     parts.push(placement.action.charAt(0).toUpperCase() + placement.action.slice(1) + ' ' + placement.hole);
   });
@@ -372,14 +407,14 @@ function harmonicaLine(step, arrangement, fitNotes) {
   return { text: parts.join(', '), blankCount };
 }
 
-// fingeringLine(step, arrangement, instrument, fitNotes) -> { text,
+// fingeringLine(step, arrangement, instrument, fitNotes, cueList) -> { text,
 // blankCount } | null. Only the three families with a placement but no
 // fret diagram of their own have anything to say here; fretted uses
 // tabView() above instead, and wind/brass/percussion/voice have neither
 // (their arrangementText() summary line, songs.js, already covers them).
-export function fingeringLine(step, arrangement, instrument, fitNotes) {
-  if (arrangement.family === 'bowed') return bowedLine(step, arrangement, instrument, fitNotes);
-  if (arrangement.family === 'keys') return keysLine(step, arrangement, fitNotes);
-  if (arrangement.family === 'free-reed') return harmonicaLine(step, arrangement, fitNotes);
+export function fingeringLine(step, arrangement, instrument, fitNotes, cueList) {
+  if (arrangement.family === 'bowed') return bowedLine(step, arrangement, instrument, fitNotes, cueList);
+  if (arrangement.family === 'keys') return keysLine(step, arrangement, instrument, fitNotes, cueList);
+  if (arrangement.family === 'free-reed') return harmonicaLine(step, arrangement, instrument, fitNotes, cueList);
   return null;
 }

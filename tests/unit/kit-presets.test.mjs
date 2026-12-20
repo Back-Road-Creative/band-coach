@@ -104,3 +104,16 @@ test('a saved pad list counts only with the current learn stamp; older or unstam
   assert.equal(sanitizeKitPrefs({ learnVersion: LEARN_VERSION }).learnVersion, undefined, 'a stamp never exists without a list');
   assert.deepEqual(learnPad({ 38: 'snare' }, 'ride', 48), { 38: 'snare', 48: 'ride' });
 });
+
+// Fix pass 2, item 14: a layout row may say what kind of kit it is. Picking the electronic layout
+// sets the kit type to Electronic (one choice, not two); an acoustic layout forces nothing, so a
+// learner who said Electronic keeps it.
+test('picking a layout: the electronic one sets the kit type, an acoustic one leaves it alone', async () => {
+  const { KIT_PRESETS, presetChoice } = await import('../../src/instruments/how/kit-presets.js');
+  assert.equal(KIT_PRESETS['electronic-4-3'].type, 'electronic');
+  assert.deepEqual(Object.keys(KIT_PRESETS).filter((id) => KIT_PRESETS[id].type), ['electronic-4-3'], 'only that row says a type');
+  assert.deepEqual(presetChoice('electronic-4-3'), { preset: 'electronic-4-3', type: 'electronic' });
+  assert.deepEqual(presetChoice('standard'), { preset: 'standard' });
+  assert.deepEqual(presetChoice('compact'), { preset: 'compact' });
+  assert.deepEqual(sanitizeKitPrefs({ type: 'electronic', ...presetChoice('standard') }), { preset: 'standard', leftHanded: false, hiddenPieces: [], type: 'electronic' });
+});

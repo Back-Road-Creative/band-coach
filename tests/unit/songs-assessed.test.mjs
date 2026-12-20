@@ -169,3 +169,33 @@ test('each line is plain words, never a key name', () => {
     assert.ok(!l.text.toLowerCase().startsWith('tune:'), l.text);
   });
 });
+
+// Fix pass 2, item 10: a try that failed only on extra hits logs the miss as before (XTR above), but
+// the lines on screen say what failed -- the extra hits -- instead of "Which drum: Miss" or "Timing:
+// Miss" beside a row of on-time marks. A dim that was right still reads Right.
+test('an extras-only fail shows the extras as the reason, not a miss on a dim that was right', () => {
+  const drums = step({ kind: 'rhythm', passRule: { maxMeanErrorMs: null, minPieceRate: 1, maxExtras: 0 } });
+  const r = result({ pieceRate: 1, extras: { count: 2 } });
+  const d = dimsFromStep(drums, r, { assess: 'midi' });
+  assert.equal(d.dims.drum, 'miss', 'logged as before');
+  const lines = assessmentLines(d.dims, d.unassessed, { step: { ...drums, waited: true }, extras: d.extras });
+  assert.deepEqual(lines.find((l) => l.dim === 'drum'), { dim: 'drum', state: 'ok', text: 'Which drum: Right' });
+  assert.deepEqual(lines.at(-1), { dim: 'extras', state: 'miss', text: 'Extra hits: Miss (2 more than this step allows)' });
+  assert.ok(!lines.some((l) => l.state === 'miss' && l.dim !== 'extras'), JSON.stringify(lines));
+  // Wait for me off: the timing line was the one folded; it reads Right too.
+  const timed = step({ kind: 'rhythm', passRule: { maxMeanErrorMs: 60, minPieceRate: 1, maxExtras: 0 } });
+  const t2 = dimsFromStep(timed, r, { assess: 'midi' });
+  assert.equal(t2.dims.onset, 'miss', 'logged as before');
+  const l2 = assessmentLines(t2.dims, t2.unassessed, { step: timed, extras: t2.extras });
+  assert.equal(l2.find((l) => l.dim === 'onset').text, 'Timing: Right');
+  assert.equal(l2.at(-1).text, 'Extra hits: Miss (2 more than this step allows)');
+  // A melodic step says notes.
+  const n = dimsFromStep(step({ passRule: rule({ maxExtras: 1 }) }), result({ extras: { count: 3 } }));
+  const l3 = assessmentLines(n.dims, n.unassessed, { step: step(), instrument: kbd, extras: n.extras });
+  assert.equal(l3.find((l) => l.dim === 'pitch').text, 'Notes: Right');
+  assert.equal(l3.at(-1).text, 'Extra notes: Miss (2 more than this step allows)');
+  // No extras over the limit: no extras line and nothing to pass on.
+  const ok = dimsFromStep(drums, result({ pieceRate: 1, extras: { count: 0 } }), { assess: 'midi' });
+  assert.equal(ok.extras, undefined);
+  assert.ok(!assessmentLines(ok.dims, ok.unassessed, { step: drums }).some((l) => l.dim === 'extras'));
+});

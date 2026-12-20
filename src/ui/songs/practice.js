@@ -6,6 +6,8 @@
 // supplies real clocks and real detected notes.
 
 import { judgePitch } from '../../core/judge.js';
+import { DRUMS } from '../../core/drum-table.js';
+import { CHORD_SPREAD_MS } from '../../core/timing-windows.js';
 import { noteName } from '../fingerings/notes.js';
 import { DEFAULT_DURATION_TOLERANCE, passesRule, failedDimension } from '../../core/pass-rule.js';
 // Re-exported so existing importers (src/ui/songs.js, loop-backing.js) keep one import site.
@@ -38,18 +40,17 @@ export function phraseSec(tick, originTick, bpm, ticksPerQuarter, clock) {
 // A keyboard player's MIDI events for a chord (several expected notes at the
 // same `start` tick) arrive in whatever order fingers land — reverse order,
 // or a few ms apart (a "rolled" chord) — never guaranteed to match the order
-// the notes are listed in the song. CHORD_SPREAD_MS is how far apart (from
+// the notes are listed in the song. CHORD_SPREAD_MS (src/core/timing-windows.js) is how far apart (from
 // the first matched note of the chord) a played event can still count as
 // "part of this chord" rather than the start of the next thing.
-const CHORD_SPREAD_MS = 80;
 
 // A drum-name a mic hit cannot give (toms, crash, ride -- the mic's onset
 // classifier only tells kick/snare/hihat apart, see src/audio/drum-classify.js
-// and app.js's own KIT_MIC_UNNAMED, which this copies) is judged
+// and src/core/drum-table.js, which app.js reads too) is judged
 // leniently rather than pretending the mic can name it: a mic hit on one of
 // these pieces leaves pieceOk null (below) instead of false, so it is never
 // held against the learner, only the onset timing is.
-export const MIC_UNNAMEABLE = new Set(['tom-floor', 'tom-mid', 'tom-high', 'crash', 'ride']);
+export const MIC_UNNAMEABLE = new Set(DRUMS.filter((d) => !d.mic).map((d) => d.id));
 
 // Whether a played drum's piece id counts as hitting `expectedPiece`. A MIDI
 // kit names the exact piece (hihat-closed vs hihat-open vs hihat-pedal), but
@@ -514,11 +515,11 @@ export function firstCorrection(result, passRule) {
   if (dim === 'pitch') {
     const miss = (result.matches || []).find((m) => !m.ok);
     if (miss) {
-      const midi = miss.note && miss.note.midi;
+      const midi = miss.note && miss.note.midi, hit = result.marked ?? result.hitCount; // marked: the marks row's count (live-marks.js judgeTry)
       // A rhythm step's ("Clap the rhythm") missed onset has no pitch of its
       // own worth naming -- it is a missed beat, not a missed note.
-      if (midi == null || miss.note.piece != null) return 'Missed a beat — ' + result.hitCount + ' of ' + result.judgedCount + '.';
-      return 'Missed the ' + noteName(midi) + ' — ' + result.hitCount + ' of ' + result.judgedCount + ' notes.';
+      if (midi == null || miss.note.piece != null) return 'Missed a beat — ' + hit + ' of ' + result.judgedCount + '.';
+      return 'Missed the ' + noteName(midi) + ' — ' + hit + ' of ' + result.judgedCount + ' notes.';
     }
   }
   if (dim === 'onset') {

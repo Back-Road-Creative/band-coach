@@ -92,29 +92,57 @@ export function sanitizeKitPrefs(raw) {
   const hidden = Array.isArray(p.hiddenPieces) ? p.hiddenPieces : [];
   const stamped = p.learnVersion === LEARN_VERSION, placements = sanitizePlacements(p.placements), midiMaps = stamped ? sanitizeMidiMaps(p.midiMaps) : {}, hatShared = sanitizeHatShared(stamped ? p.hatShared : null, midiMaps), cc4Only = sanitizeCc4Only(stamped ? p.cc4Only : null, midiMaps);
   return {
-    preset: p.preset === 'compact' ? 'compact' : 'standard',
+    preset: typeof p.preset === 'string' && has(KIT_PRESETS, p.preset) ? p.preset : 'standard',
     leftHanded: p.leftHanded === true,
     hiddenPieces: [...new Set(hidden.filter(id => PIECES.some(p => p.id === id)))],
     ...(Object.keys(placements).length ? { placements } : {}),
     ...(Object.keys(midiMaps).length ? { midiMaps } : {}),
     ...(Object.keys(hatShared).length ? { hatShared } : {}),
     ...(Object.keys(cc4Only).length ? { cc4Only } : {}),
-    ...(Object.keys(midiMaps).length || Object.keys(cc4Only).length ? { learnVersion: LEARN_VERSION } : {})
+    ...(Object.keys(midiMaps).length || Object.keys(cc4Only).length ? { learnVersion: LEARN_VERSION } : {}),
+    // Acoustic is the default and is not stored, so profiles saved before the choice existed read back unchanged.
+    ...(p.type === 'electronic' ? { type: 'electronic' } : {})
   };
 }
 
-const COMPACT = {
-  'tom-high': { x: 0.59, r: 0.10 },
-  'tom-mid': { x: 0.81, r: 0.10 },
-  kick: { y: 0.77, w: 0.18, h: 0.30 }
+// Layouts as data: one row per preset, in the order the set-up sheet lists them; its name is kit.<id> in the locale tables; `type` (optional) is the kind of kit the layout is. `pieces` overrides the standard positions (how/drum-kit.js) per piece, in the same frame units; `desc` swaps a piece's help sentence on an acoustic kit (kit.desc.<value>). A new layout is a new row and its name, no code.
+export const KIT_PRESETS = {
+  standard: {},
+  compact: { desc: { kick: 'kick-compact' }, pieces: {
+    'tom-high': { x: 0.59, r: 0.10 },
+    'tom-mid': { x: 0.81, r: 0.10 },
+    kick: { y: 0.77, w: 0.18, h: 0.30 }
+  } },
+  // A small e-kit with 4 drums (8" snare, three 6" toms) and 3 cymbals (10" hi-hat with pedal, crash, ride) and a kick pad: same-size pads are drawn the same size (the toms no smaller than the standard rack toms, so their names fit). `type`: picking it sets the kit type.
+  'electronic-4-3': { type: 'electronic', desc: { kick: 'kick-compact' }, pieces: {
+    'hihat-closed': { x: 0.15, y: 0.60, r: 0.14 },
+    'hihat-open': { x: 0.15, y: 0.385 },
+    'hihat-pedal': { x: 0.15, y: 0.86 },
+    crash: { x: 0.38, y: 0.14, r: 0.14 },
+    snare: { x: 0.47, y: 0.65, r: 0.13 },
+    'tom-high': { x: 0.59, y: 0.32, r: 0.11 },
+    'tom-mid': { x: 0.82, y: 0.32, r: 0.11 },
+    kick: { x: 0.70, y: 0.77, w: 0.18, h: 0.30 },
+    'tom-floor': { x: 1.05, y: 0.64, r: 0.11 },
+    ride: { x: 1.23, y: 0.30, r: 0.14 }
+  } }
 };
+
+// What picking a layout saves: the layout, and the kit type when its row has one (an acoustic row forces nothing).
+export const presetChoice = (preset) => ({ preset, ...(KIT_PRESETS[preset].type ? { type: KIT_PRESETS[preset].type } : {}) });
+
+// The locale key of a piece's help sentence: an electronic kit has its own words (pads and pedals); an acoustic kit keeps the settled ones, with the preset's swaps.
+export function kitDescKey(id, raw) {
+  const prefs = sanitizeKitPrefs(raw), swap = KIT_PRESETS[prefs.preset].desc;
+  return prefs.type === 'electronic' ? 'kit.edesc.' + id : 'kit.desc.' + (swap && swap[id] ? swap[id] : id);
+}
 
 export function applyKitPreset(layout, aspect, raw, requiredPieces = []) {
   const prefs = sanitizeKitPrefs(raw);
   // A hidden piece reappears when a lesson or reference selects it: never
   // ask the learner to click an invisible target or silently change a beat.
   return layout.filter(p => !prefs.hiddenPieces.includes(p.id) || requiredPieces.includes(p.id)).map(p => {
-    const placed = { ...p, ...(prefs.preset === 'compact' ? COMPACT[p.id] : {}) }, pl = prefs.placements && prefs.placements[p.id];
+    const placed = { ...p, ...(KIT_PRESETS[prefs.preset].pieces || {})[p.id] }, pl = prefs.placements && prefs.placements[p.id];
     if (pl) { placed.x = pl.x; placed.y = pl.y; for (const k of ['r', 'w', 'h']) if (placed[k] !== undefined) placed[k] *= pl.scale; }
     return { ...placed, x: prefs.leftHanded ? aspect - placed.x : placed.x };
   });

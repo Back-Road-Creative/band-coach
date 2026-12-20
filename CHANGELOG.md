@@ -5,6 +5,94 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- Fix: under a capo, the Songs fretboard now names each string by the note it sounds with the capo on,
+  as Practice does; the strip, the tab and the chord words follow the same rule.
+- Fix: chord boxes and chord shapes follow your capo and alternate tuning (before, a capo left the box
+  showing open-position shapes that gave the wrong chord). The words and the boxes always match.
+- Fix: ukulele chord shapes are the standard ones (C 0003, G 0232, F 2010, Am 2000), not shapes built
+  around the high G string; banjo shapes keep the short 5th string open.
+- Fix: a strum try no longer shows a second "Next: X" line beside the chord box; the strum row now lights
+  on the same clock as the boxes.
+- New: during a try the fretboard and the keyboard mark the note played last (neutral "Heard" until the
+  try ends, as the row of marks does).
+- Fix: on an untimed "Play the notes" step the fretboard or keyboard moves on with each right note.
+- New: on the keyboard a note still held from an earlier one stays lit, paler, with the word "hold".
+- Fix: the NEXT ring no longer overlaps the NOW dot on a crowded fretboard; at most eight frets show at
+  a time.
+- Fix: the banjo's short 5th string is drawn from the 5th fret and is only played open (notes that were
+  placed on frets it does not have now go to another string).
+- New: **Wait for me** in Songs (Learn and Rehearse, timed steps). The music, the picture, the strip,
+  the clicks, the other hand and the backing recording stop at each note until you play it. A wrong
+  note does not move it on; **Skip this one**, the space bar or a foot switch always does. A drum
+  the microphone cannot name (toms, crash, ride) is never waited for, and one line says so. Held
+  notes are marked on what you played and the order, not timing. Saved with your settings.
+- New: marks as you play. Each note gets its mark (on time, early, late, missed, wrong, extra) as it
+  happens, under the strip, on the strip and on the pad you hit; the result shows the same marks.
+  Notes on a keyboard or guitar show a neutral ring until the try ends. Check shows none of it.
+- Fix: the result's "N of M notes" now counts the notes marked on time, early or late, so it always
+  matches the row of marks (a hit far off or on the wrong drum is no longer counted). Pass and fail
+  are unchanged.
+- Fix: with **Wait for me**, a wrong drum while a beat is held now shows on the strip and the row of
+  marks, not only on the pad; with a MIDI kit connected, a sound the microphone hears no longer
+  releases a held beat; a try failed only by extra hits while it waited says so in one line.
+- New: a key under the row of marks shows what each mark means (only the ones in use).
+- Fix: the last try's row of marks no longer stays under the next step after a pass.
+- Fix: with reduced motion the strip could show the previous drum for a whole beat (and the drum
+  view's safety check then took the picture away); the "next" tag no longer covers the hi-hat's
+  "open" or "pedal" word or a drum's name; "Hi-hat closed" on the strip is no longer squeezed.
+- Change: a try ends by itself one beat after the passage (1.5 seconds after the last note on a step
+  with no clock). **Stop and check** stays.
+- Change: the marks read a hit the way Practice does: more than 150 ms off is "missed", and a wrong
+  note at the right moment is "wrong". Pass and fail are unchanged.
+- Change: on the drums-in-order step a wrong hit now moves the picture on and is marked wrong, as the
+  score already counted it.
+- New: guitar, bass, ukulele, mandolin and banjo lessons in Songs show a fretboard under the step
+  title: one dot per note at the string and fret the tab chose, an open string as a ring marked 0,
+  the next note in a dashed ring with the word "next". It follows **Play it**, **Watch and listen**
+  and a timed try, honours left-handed, capo and tuning, and shows only the frets the step needs.
+- New: keyboard lessons show a strip of keys with the keys to play now and next (and R or L when the
+  song has two hands); the finger line stays.
+- New: the strip under the picture names every block: one row per string with the fret for the
+  guitar family, the note letter (and hand) for the keyboard.
+- New: chord songs show a chord box per chord (O open, X not played, base fret away from the nut);
+  the box being strummed and the next one are marked. The shapes in words stay for screen readers.
+- Change: the tab is redrawn sharp, with bigger fret numbers spread across the width by time, string
+  letters at the left and an open string's 0 in a ring; with the staff it is now the "Sheet music"
+  choice.
+- Change: guitar-family and keyboard lessons no longer have "How to play this" (the picture replaces
+  it; it lit every place a note can be played). Bowed, wind, brass, voice, harmonica and mallet
+  lessons keep it. A rhythm step no longer shows the tab or the finger line.
+
+- New: drum lessons in Songs show your kit as a picture under the step title. The drums to hit
+  now are filled inside a solid ring, the next ones have a dashed ring and the word "next"; they
+  follow **Play it**, **Watch and listen** and a timed try, and the strip under it runs during
+  Watch and listen too. The in-order step moves on only when the right drums are hit. Check shows
+  none of it. **Show: Picture / Sheet music / Both** is a saved choice. A check compares what the
+  picture and the strip show with the lesson at every beat and takes the targets off if they ever
+  disagree.
+- Change: drum lessons no longer have "How to play this" (the picture replaces it), and the timed
+  rhythm step on a kit is called "Play the beat in time".
+- New: My drum kit asks what kind of kit (acoustic or electronic). An electronic kit gets help
+  words for pads and pedals, never a rim shot or bell; the acoustic words are unchanged.
+- New: kit layouts are one data table, with a new "4 drums, 3 cymbals (electronic)" layout for
+  small e-kits such as the Xkorce kit. Standard and Compact are unchanged.
+- Change: a Songs lesson's "Play it on…" shows only the instrument in use; the other instruments
+  are behind one "Other instruments" button.
+- Fix: a drum lesson on the kit no longer shows a "Play it on…" row with only the drum kit in it. In
+  other lessons the card in use comes first with **Other instruments** beside it, and that button
+  stays put when the other cards open below.
+- Fix: a try failed only by extra hits says so: the lines under the result keep a right drum or
+  timing as "Right" and add "Extra hits: Miss (N more than this step allows)", and on drums with
+  **Wait for me** off one line says the extra hits failed it. Pass and fail are unchanged.
+- Fix: a microphone sound the judge forgives no longer takes the last hit's mark off the drum picture.
+- Fix: the hi-hat's dashed "next" ring no longer runs through the "open" word, on any layout or hand;
+  the "next" tag fits "después" in Spanish.
+- Fix: picking the "4 drums, 3 cymbals (electronic)" layout sets the kit type to Electronic.
+- Fix: the drum view's safety check now looks at every beat, even when the browser tab stalls.
+- Fix: Practice's "early" and "late" words under a rhythm bar are at least 12 px on a phone.
+- Change: in Spanish, the "Play it on…" heading, the drum kit's help, the word "flam" and the lines
+  after a drum or rhythm bar ("2 missed", "wanted … heard …", "Clean bar. Average … ms early.") are
+  translated.
 - New (Windows app): the shell can separate a song into drums, bass, vocals and other on the
   CPU, fully offline, and give back the song without the parts you mute. It runs Deezer's
   Spleeter 4-stem models (MIT) on onnxruntime-node in a utility process; the page reaches it

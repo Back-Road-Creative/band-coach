@@ -17,15 +17,18 @@
 // "nut": playable frets are counted from the capo, not the physical head of
 // the instrument, and a player cannot fret behind the capo (fret 0 is the
 // capo position itself).
+import { drawIndex } from '../../core/strings.js';
+
 export function positionsFor(midi, tuning, opts = {}) {
-  const { capo = 0, maxFret = 12, leftHanded = false } = opts;
+  const { capo = 0, maxFret = 12, leftHanded = false, short } = opts;
   const n = tuning.length;
   const positions = [];
   for (let stringIndex = 0; stringIndex < n; stringIndex++) {
     const openPitch = tuning[stringIndex] + capo;
     const fret = midi - openPitch;
-    if (fret >= 0 && fret <= maxFret) {
-      const displayIndex = leftHanded ? n - 1 - stringIndex : stringIndex;
+    // `short`: a string that starts part-way up the neck (the banjo's 5th) is played open only.
+    if (fret >= 0 && fret <= maxFret && !(short && short.stringIndex === stringIndex && fret)) {
+      const displayIndex = drawIndex(stringIndex, n, leftHanded);
       positions.push({ stringIndex, displayIndex, fret });
     }
   }

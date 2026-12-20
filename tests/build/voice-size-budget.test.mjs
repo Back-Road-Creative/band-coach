@@ -135,7 +135,38 @@ test('the voices budget fails loudly if its module is renamed away', async () =>
 // chart from the muted drums, English and Spanish strings -- built to 1,527,949,
 // +23,102, which is 7,514 over. The release file it ships as is 877,176 bytes
 // (comments stripped). 1.5MB leaves about 45KB past Gap 1.
-const TOTAL_BUDGET_BYTES = Math.floor(1.5 * 1024 * 1024);
+// Raised again to 1.53MB (2026-12-20), measured the same way: feat/play-view (a7a2aa3, after
+// the drum Play view) built to 1,572,619 bytes, 245 under. Part C on screen (Wait for me, marks as
+// you play, a try that ends by itself: src/ui/songs/try-run.js, try-marks.js, src/song/wait-gate.js,
+// and the wait-clock, live-marks and auto-end modules now bundled for the first time, with English
+// and Spanish strings) built to 1,601,152, +28,533, which is 28,288 over. The release file went
+// from 905,367 to 922,005 bytes (+16,638). 1.53MB leaves about 3.2KB past Part C; the Play view
+// for guitar and keys is measured separately and adds its own delta.
+// Raised again to 1.535MB (2026-12-20), measured the same way: feat/play-view (a7a2aa3, after
+// the drum Play view) built to 1,572,619 bytes, 245 under. Part B for the guitar family and
+// the keyboard -- the fretboard, keyboard and chord-box pictures, the named strip, the tab
+// redrawn as SVG with bar lines, the one cue list per step, their test hooks (debug build
+// only) and English and Spanish strings -- built to 1,605,476, +32,857, which is 32,612 over,
+// after removing the replaced code (the guitar and keyboard "How to play this" path and the
+// canvas tab drawing). The release file it ships as went from 905,367 to 925,879 bytes
+// (+20,512). 1.535MB leaves about 4KB: Part C's screen wiring (wait mode, live marks) needs its
+// own measured raise.
+// Combined (2026-12-20): with both Part C's screen wiring and Part B's guitar/keyboard view merged
+// on feat/play-view, the dev build is 1,633,426 bytes and the release file 942,093 (+36,726 over
+// 905,367 before both). The two raises above were each measured alone; together they need 1.56MB,
+// which leaves about 2.3KB. The fix pass on top (one count for the marks row and the "N of M" line,
+// the marks key, the held-extras line, the label column fit) took it to 1,636,604 (+3,178) and the
+// release file to 944,007: 1.565MB, about 4.4KB left.
+// Raised to 1.57MB (2026-12-20), measured the same way: fix pass 2 for guitar, keys and chords (one
+// string-label rule, chord shapes on the capo and tuning, ukulele and banjo shapes, the strum row on
+// the cue list's clock, the last note's mark on the fretboard and keyboard, the in-order picture on
+// pitched steps, held keys with a "hold" tag in two languages, ring spacing, the banjo's short 5th
+// string; dead code removed first: strumCue, its "Next" row, the unused chord `aria` text) took the
+// dev build from 1,636,604 to 1,641,254 (+4,650, 233 over) and the release file from 944,007 to
+// 946,966 (+2,959). 1.57MB leaves about 5KB for the drum and tidy-up fixes measured separately.
+// With both halves of fix pass 2 merged the dev build is 1,645,504 bytes. The last translated
+// lines and the Play view / Wait for me switches took it to 1,647,099 (+1,595): 1.575MB, about 4.4KB left.
+const TOTAL_BUDGET_BYTES = Math.floor(1.575 * 1024 * 1024);
 
 test('the built single-file app stays under its total size ceiling', async () => {
   const outDir = mkdtempSync(join(tmpdir(), 'band-coach-total-budget-'));

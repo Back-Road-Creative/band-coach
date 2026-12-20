@@ -142,6 +142,7 @@ export function arrangeFor(notes, instrument, setup = {}, opts = {}) {
     const arr = arrangeFretted(notes, { ...instrument, tuning: tuningMidi }, { capo });
     result.capo = capo;
     result.tuningName = setup.tuning || null;
+    result.tuningMidi = tuningMidi; // the open strings the frets count from (src/song/cue-list.js)
     arr.placed.forEach(p => result.placements.set(p.index, { string: p.string, fret: p.fret }));
     result.unplayable = arr.unplayable.map(u => unplayableEntry(u.index, u));
     result.summary = buildSummary(instrument, capo, result.tuningName);

@@ -9,6 +9,12 @@ import { launchPage } from '../helpers/browser.mjs';
 
 const htmlPath = HTML_PATH;
 
+// Changed 20 Dec 2026 (play-view plan Part B, item 6): the tab is drawn as SVG
+// (crisp lines, 16 px numbers) and, with the staff, is the "Sheet music" choice
+// of the Play view (the fretboard picture is the default). The guitar test picks
+// Sheet music first and reads the tab's svg instead of a canvas; the assertions
+// on the saved capo are unchanged.
+
 test('guitar shows a tab using the saved capo', async (t) => {
   const page = await launchPage(htmlPath);
   t.after(() => page.close());
@@ -24,16 +30,17 @@ test('guitar shows a tab using the saved capo', async (t) => {
     capo.value = '2'; capo.dispatchEvent(new Event('change'));
   })()`);
   await page.evaluate('window.__coach.closePanel()');
+  await page.evaluate("window.__coach.db().prefs.playView = 'sheet'");
 
   await page.evaluate("window.__coach.openPanel('songs')");
   await page.waitFor("document.querySelectorAll('.panel-songs-row button').length > 0");
   await page.evaluate(
     "Array.from(document.querySelectorAll('.panel-songs-row button')).find(b => b.textContent === 'Hot Cross Buns').click()"
   );
-  await page.waitFor("document.querySelector('.panel-songs-view[data-view=\"tab\"][data-capo=\"2\"] canvas[aria-label]')");
+  await page.waitFor("document.querySelector('.panel-songs-view[data-view=\"tab\"][data-capo=\"2\"] svg[aria-label]')");
 
   const label = await page.evaluate(
-    "document.querySelector('.panel-songs-view[data-view=\"tab\"] canvas').getAttribute('aria-label')"
+    "document.querySelector('.panel-songs-view[data-view=\"tab\"] svg').getAttribute('aria-label')"
   );
   assert.match(label, /^Tab, capo 2:/);
   assert.deepEqual(page.exceptions, []);

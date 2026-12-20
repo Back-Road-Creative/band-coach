@@ -100,6 +100,10 @@ test('a drum part shows kit notation', async (t) => {
   await page.evaluate("window.__coach.setMod('drum-kit')");
   await importChallenge(page, kitChallengeJson(), 'Kit Song');
 
+  // Changed 20 Dec 2026 (play-view plan Part B): the kit picture is the default view and the
+  // notation is one tap away ("Sheet music"), so the test takes that tap first.
+  await page.waitFor('document.querySelector(\'[data-play-view="sheet"]\')');
+  await page.evaluate('document.querySelector(\'[data-play-view="sheet"]\').click()');
   await page.waitFor('document.querySelector(\'.panel-songs-view[data-view="kit"] canvas[aria-label]\')');
   const label = await page.evaluate('document.querySelector(\'.panel-songs-view[data-view="kit"] canvas\').getAttribute(\'aria-label\')');
   assert.match(label, /percussion staff/);

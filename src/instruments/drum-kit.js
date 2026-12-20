@@ -23,6 +23,7 @@
 // the two never drift.
 //
 import { t } from '../core/i18n.js';
+import { DRUMS } from '../core/drum-table.js';
 
 // `key` is the suggested computer key for each piece when the trainer takes
 // the keyboard. The keys are laid out like the kit itself, seen from the
@@ -32,19 +33,9 @@ import { t } from '../core/i18n.js';
 // on the keys nearest where the feet would be (f bass drum, c hi-hat pedal).
 // The keys follow where each piece sits, not which stick hits it.
 // `name` is read live from the locale tables (kit.piece.<id>, the one set of names every screen uses), so it follows the language.
+// Notes, keys and order come from the one drum table (src/core/drum-table.js).
 const piece = (id, midi, key) => ({ id, get name() { return t('kit.piece.' + id); }, midi, key });
-export const PIECES = [
-  piece('kick', [35, 36], 'f'),
-  piece('snare', [38, 37, 40], 'j'),
-  piece('hihat-closed', [42], 'd'),
-  piece('hihat-pedal', [44], 'c'),
-  piece('hihat-open', [46], 'e'),
-  piece('tom-floor', [41, 43], 'k'),
-  piece('tom-mid', [45, 47], 'i'),
-  piece('tom-high', [48, 50], 'u'),
-  piece('crash', [49, 52, 55, 57], 'r'),
-  piece('ride', [51, 53, 59], 'o')
-];
+export const PIECES = DRUMS.map(x => piece(x.id, x.gm, x.pcKey));
 
 // The piece id a MIDI note belongs to, or null when that note is not one of
 // this kit's pieces (e.g. 39, GM hand clap). schema.js guarantees a note
@@ -91,7 +82,7 @@ export function padBleeds(fromNote, toNote, gapMs, fromVelocity) {
 // 'FS' is a flam (two snare hits a hair apart, judged within 40 ms). A hit may
 // end in '/R' or '/L' (right or left hand), e.g. 'S/R': guidance shown under
 // the note, never judged.
-const ALIAS = { K: 'kick', S: 'snare', H: 'hihat-closed', P: 'hihat-pedal', O: 'hihat-open', T1: 'tom-high', T2: 'tom-mid', T3: 'tom-floor', C: 'crash', R: 'ride' };
+const ALIAS = Object.fromEntries(DRUMS.map(x => [x.alias, x.id]));
 export function kitBar(text, tip) {
   const cells = [], hits = [];
   text.split(' ').forEach(step => {

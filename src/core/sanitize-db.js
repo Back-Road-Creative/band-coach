@@ -75,6 +75,10 @@ export function sanitizeDB(v, defaultLatencyMs, modelNow, deps) {
   d.prefs.noiseFloorV = p.noiseFloorV === ROOM_CHECK_VERSION ? ROOM_CHECK_VERSION : null; if (d.prefs.noiseFloorV === null) d.prefs.noiseFloor = null; if (d.prefs.noiseFloor === null) d.prefs.noiseFloorV = null;
   d.prefs.inputDeviceId = typeof p.inputDeviceId === 'string' && p.inputDeviceId ? p.inputDeviceId : null;
   d.prefs.kit = sanitizeKitPrefs(p.kit);
+  // Songs' Play view: Picture is the default and is not stored.
+  if (p.playView === 'sheet' || p.playView === 'both') d.prefs.playView = p.playView;
+  // Songs' "Wait for me": off is the default and is not stored.
+  if (p.waitForMe === true) d.prefs.waitForMe = true;
   // Theme J1: System/Light/Dark, an unrecognised or missing saved value
   // sanitises to 'system' so a corrupt/old backup never leaves the toggle
   // stuck on nothing it can render.

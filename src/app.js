@@ -46,7 +46,7 @@ import { createDrumClassifier } from './audio/drum-classify.js';
 //
 import { chroma, judgeChord } from './audio/chords.js';
 //
-import { makeGrid, scoreTake, tempoLadder } from './core/groove.js';
+import { makeGrid, scoreTake, tempoLadder, noteMark } from './core/groove.js';
 import { stepTuner } from './core/tuner.js';
 import { wrongNoteHint, writtenMidi, midiShift, midiShiftHint, SHIFT_RUN } from './core/wrong-note.js';
 import { shouldReveal, promptFor, hintFor as coreHintFor } from './core/reveal.js';
@@ -65,6 +65,11 @@ import { rangeForInstrument, FALLBACK_RANGE, frameSizeForInstrument } from './au
 import { renderVoice } from './audio/voices.js';
 import { layoutFor as harpLayoutFor } from './instruments/how/harmonica.js';
 import { pieceForMidi, padBleeds, kitRepeatStep, kitRepeatFor, KIT_MAX_TRIES } from './instruments/drum-kit.js';
+import { DRUM, DRUMS, MIC_KINDS } from './core/drum-table.js';
+import { judgeKitBar, kitOnsetVerdict } from './core/kit-judge.js';
+import { stringIndexOf, stringItemTarget, rowFromTop, stringLabel } from './core/strings.js';
+import { HIT_MS, HIT_MS_TIGHT, timingVerdict } from './core/timing-windows.js';
+import { VERDICTS } from './core/verdicts.js';
 import { renderKitSetup, LEARN_QUIET_MS } from './ui/kit-setup.js';
 import { kitNoteFor, deviceKey, hatSharedNote, hatPartner, pedalCc4Only } from './instruments/how/kit-presets.js';
 import { kitFrame, kitRegions, kitLayout, kitLines, pieceIcon, pieceAt, THRONE } from './instruments/how/drum-kit.js';
@@ -594,13 +599,17 @@ import { register as registerPathway } from './ui/pathway.js';
   const lvName = n => levelLabel(n, DB && DB.prefs && DB.prefs.locale), lvNum = n => levelNumLabel(n, DB && DB.prefs && DB.prefs.locale);
   function levelDef(mod, L) { const T = MODS[mod].levels; if (L <= T.length) return T[L - 1]; const k = L - T.length, unstaged = T.filter(x => !x.stage), last = unstaged.length ? unstaged[unstaged.length - 1] : T[T.length - 1]; return { name: 'Everything, faster (' + k + ')', task: 'mix', limit: Math.max(2.5, (last.limit || 8) - 0.75 * k), bpm: Math.min(120, (last.bpm || 72) + 6 * k), fast: true }; }
   function activeItems(mod, L) { const T = MODS[mod].levels, out = []; for (let i = 0; i < Math.min(L, T.length); i++) (T[i].add || []).forEach(id => out.push(id)); return out; }
+  // The saved setup a string item is played on, the one Songs arranges for (instrumentSetup): the tuning (an alternate
+  // one if chosen), the capo (a fretted-guitar idea only, never on a fretless board) and the hand. A string item's fret
+  // counts from the capo, as the tab does (src/core/strings.js stringItemTarget).
+  function stringSetup(m) { const M = MODS[m], inst = instrumentById[m], st = instrumentSetup(inst, { fingeringsStore: (DB && DB.panels && DB.panels.fingerings) || null, prefs: DB && DB.prefs }); return { tuning: st.tuningMidi || M.tuning, capo: !M.fretless && howKindFor(inst) === 'fretboard' ? Math.min(st.capo, M.frets) : 0, leftHanded: !!st.leftHanded }; }
   // what an item id means
   let info = function (mod, id, prefs) {
     const M = MODS[mod], k = id[0], rest = id.slice(1);
     if (k === 'n') { const m = +rest; return { kind: 'note', midi: m, exact: true, label: nname(m) + (m < 60 ? ' (low)' : m >= 72 ? ' (high)' : ''), short: nname(m) }; }
     if (k === 'w') { const w = +rest, kind = WIND_KINDS[(M.windKind || prefs.wind || 'bb')] || WIND_KINDS.bb, wm = kind[2] === 'bass' ? w - 19 : w; return { kind: 'note', written: wm, midi: kind[2] === 'bass' ? wm : w + kind[1], clef: kind[2], label: nname(wm, true), short: nname(wm, true) }; }
-    if (k === 's') { const mm = /^(\d+)f(\d+)$/.exec(rest), s = +mm[1], f = +mm[2], ns = M.tuning.length, m = M.tuning[ns - s] + f; // shortcut: only open strings get Low/High, a fretted note at two octaves still reads by name alone; add it when a level asks for one.
-      const same = f ? [] : M.tuning.filter(x => pc(x) === pc(m)), name = (same.length > 1 ? (m === Math.min(...same) ? 'Low ' : 'High ') : '') + nname(m); return { kind: 'note', midi: m, string: s, fret: f, label: name + ': string ' + s + (f ? ', fret ' + f : ', open'), short: nname(m) + ' (string ' + s + ')' }; }
+    if (k === 's') { const { tuning, capo } = stringSetup(mod), x = stringItemTarget(id, tuning, capo), s = x.string, f = x.fret, m = x.midi; // shortcut: only open strings get Low/High, a fretted note at two octaves still reads by name alone; add it when a level asks for one.
+      const same = f ? [] : tuning.map(o => o + capo).filter(o => pc(o) === pc(m)), name = (same.length > 1 ? (m === Math.min(...same) ? 'Low ' : 'High ') : '') + nname(m); return { kind: 'note', midi: m, string: s, fret: f, label: name + ': string ' + s + (f ? ', fret ' + f : ', open'), short: nname(m) + ' (string ' + s + ')' }; }
     if (k === 'p') { const p = +rest; return { kind: 'note', midi: 60 + p, anywhere: true, label: NAMES[p] + ', anywhere', short: NAMES[p] + ' by name' }; }
     if (k === 'c') return { kind: 'chord', pcs: CHORDS[rest], label: CHORD_NAMES[rest], short: CHORD_NAMES[rest], sym: rest };
     if (k === 'v') { const d = +rest, VKv = Object.assign({}, VOICE_KINDS, prefs.voiceRange ? { mine: ['My range (found by test)', tonicFromRange(exerciseRangeFor(prefs.voiceRange)).tonic] } : {}), base = (VKv[prefs.voice || 'low'] || VKv.low)[1]; return { kind: 'note', midi: base + d, degree: d, tonic: base, label: (SOLFA[d] || nname(base + d)) + ' (' + nname(base + d) + ')', short: SOLFA[d] || nname(base + d) }; }
@@ -1380,7 +1389,7 @@ import { register as registerPathway } from './ui/pathway.js';
     if (calRun) { if (calRun.taps.length >= CAL_TAPS) return; const raw = tapAudioTime(ev); if (calRun.lastRaw !== undefined && raw - calRun.lastRaw < 30 / CAL_BPM) return; const v = judgeTap({ tapTime: raw, beatTimes: calRun.beats, latencyMs: 0, windowMs: 1e9 }); if (v.errorMs !== null) { calRun.lastRaw = raw; calRun.taps.push(v.errorMs); say('Caught ' + calRun.taps.length + ' of ' + CAL_TAPS + ' taps.', ''); } return; }
     if (!playing || !task || (task.kind !== 'bar' && task.kind !== 'bar2') || !bar || bar.judged) return;
     const latencyMs = DB.latencyMs != null ? DB.latencyMs : (actx ? (actx.outputLatency || actx.baseLatency || 0) * 1000 : 0);
-    const win = S.level > MODS.rhy.levels.length ? 0.11 : 0.15;
+    const win = hitWindowSec(S.level > MODS.rhy.levels.length);
     const raw = tapAudioTime(ev) - S.offset, verdict = judgeTap({ tapTime: raw, beatTimes: bar.onsets.map(o => o.t), latencyMs: latencyMs, windowMs: win * 1000 }), t = raw - latencyMs / 1000;
     if (t < bar.playAt - 0.25) return;
     bar.taps.push({ t: t, used: false, live: verdict });
@@ -1389,13 +1398,13 @@ import { register as registerPathway } from './ui/pathway.js';
     if (!bar || !task || task.kind !== 'bar') return; const t = now();
     while (bar.clicks < 8 && bar.t0 + bar.clicks * bar.spb < t + 0.12) { const at = bar.t0 + bar.clicks * bar.spb; if (at > t - 0.01) click(at, bar.clicks % 4 === 0); bar.clicks++; }
     if (!bar.judged && t > bar.end + 0.2) {
-      bar.judged = true; const win = S.level > MODS.rhy.levels.length ? 0.11 : 0.15, deltas = [];
+      bar.judged = true; const win = hitWindowSec(S.level > MODS.rhy.levels.length), deltas = [];
       bar.onsets.forEach(o => { let best = null; bar.taps.forEach(tp => { if (tp.used) return; const d = tp.t - o.t; if (Math.abs(d) <= win && (!best || Math.abs(d) < Math.abs(best.t - o.t))) best = tp; }); if (best) { best.used = true; o.hit = best.t - o.t; deltas.push(o.hit); } });
       const extra = bar.taps.filter(tp => !tp.used); let misses = 0;
       task.els.forEach(e => { const mine = bar.onsets.filter(o => o.el === e), ext = extra.filter(tp => tp.t >= bar.playAt + e.b0 * bar.spb - 0.05 && tp.t < bar.playAt + (e.b0 + e.info.beats) * bar.spb - 0.05).length, miss = mine.filter(o => o.hit === null).length; misses += miss; e.rt = 1; if (miss || ext) { e.q = 0; e.failed = true; } else e.q = mine.length ? clamp(1 - 0.4 * mean(mine.map(o => Math.abs(o.hit))) / win, 0.6, 1) : 1; });
       if (!bar.taps.length) sess.idleBars++; else sess.idleBars = 0;
       if (deltas.length) { sess.cal = sess.cal.concat(deltas); if (sess.cal.length >= 12) { const med = median(sess.cal); sess.cal = []; if (Math.abs(med) > 0.02) S.offset = clamp(S.offset + med * 0.5, -0.15, 0.15); } }
-      const bias = deltas.length ? mean(deltas) : 0; say(misses === 0 && !extra.length ? 'Clean bar. Average ' + Math.round(Math.abs(bias) * 1000) + ' ms ' + (bias < 0 ? 'early' : 'late') + '.' : (misses ? misses + ' missed' : '') + (misses && extra.length ? ', ' : '') + (extra.length ? extra.length + ' extra tap' + (extra.length > 1 ? 's' : '') : '') + '. Trouble spot: ' + (task.els.filter(e => e.failed)[0] || task.els[0]).info.label + '.', misses === 0 && !extra.length ? 'ok' : 'no');
+      const bias = deltas.length ? mean(deltas) : 0; say(misses === 0 && !extra.length ? cleanBar(bias) : (misses ? tl('bar.missed', { n: misses }) : '') + (misses && extra.length ? ', ' : '') + (extra.length ? tl(extra.length > 1 ? 'bar.extraTaps' : 'bar.extraTap', { n: extra.length }) : '') + '. ' + tl('bar.trouble', { what: (task.els.filter(e => e.failed)[0] || task.els[0]).info.label }), misses === 0 && !extra.length ? 'ok' : 'no');
       if (sess.idleBars >= 2) { sess.idleBars = 0; task.done = true; takeBreak('away'); return; }
       task.idx = task.els.length; finishTask(); nextTaskAt = now() + 0.4;
     }
@@ -1415,12 +1424,12 @@ import { register as registerPathway } from './ui/pathway.js';
     if (!bar || !task || task.kind !== 'bar2') return; const t = now(), upTo = barClickCount(false);
     while (bar.clicks < upTo && bar.t0 + bar.clicks * bar.spb < t + 0.12) { const at = bar.t0 + bar.clicks * bar.spb; if (at > t - 0.01) click(at, bar.clicks % bar.countBeats === 0); bar.clicks++; }
     if (!bar.judged && t > bar.end) {
-      bar.judged = true; const win = 0.15, deltas = [];
+      bar.judged = true; const win = hitWindowSec(false), deltas = [];
       bar.onsets.forEach(o => { let best = null; bar.taps.forEach(tp => { if (tp.used) return; const dd = tp.t - o.t; if (Math.abs(dd) <= win && (!best || Math.abs(dd) < Math.abs(best.t - o.t))) best = tp; }); if (best) { best.used = true; o.hit = best.t - o.t; deltas.push(o.hit); } });
       const extra = bar.taps.filter(tp => !tp.used), misses = bar.onsets.filter(o => o.hit === null).length, e = cur();
       e.rt = 1; e.q = misses || extra.length ? 0 : 1; e.failed = !!(misses || extra.length);
       const bias = deltas.length ? mean(deltas) : 0;
-      say(misses === 0 && !extra.length ? 'Clean bar. Average ' + Math.round(Math.abs(bias) * 1000) + ' ms ' + (bias < 0 ? 'early' : 'late') + '.' : (misses ? misses + ' missed' : '') + (misses && extra.length ? ', ' : '') + (extra.length ? extra.length + ' extra tap' + (extra.length > 1 ? 's' : '') : '') + '.', misses === 0 && !extra.length ? 'ok' : 'no');
+      say(misses === 0 && !extra.length ? cleanBar(bias) : (misses ? tl('bar.missed', { n: misses }) : '') + (misses && extra.length ? ', ' : '') + (extra.length ? tl(extra.length > 1 ? 'bar.extraTaps' : 'bar.extraTap', { n: extra.length }) : '') + '.', misses === 0 && !extra.length ? 'ok' : 'no');
       if (!bar.taps.length) sess.idleBars++; else sess.idleBars = 0;
       if (sess.idleBars >= 2) { sess.idleBars = 0; task.done = true; takeBreak('away'); return; }
       task.idx = task.els.length; finishTask(); nextTaskAt = now() + 0.4;
@@ -1430,9 +1439,12 @@ import { register as registerPathway } from './ui/pathway.js';
   // ---------- drum kit: a count-in, then one bar where every note names a drum ----------
   // bar.onsets: one per sounding note, { t, beat (quarter beats into the bar), pieces, flam }.
   // A MIDI note, a kit key and a click on the drawn kit all land in onHit() as one tap { t, piece }.
-  const KIT = instrumentById['drum-kit'].kit, KIT_KEYS = {}; KIT.forEach(p => { KIT_KEYS[p.key] = p.id; });
-  const kitName = id => { const p = KIT.find(k => k.id === id); return p ? p.name : 'a note off the kit'; };
-  let kitFlash = { piece: null, at: -1e12 }, kitBox = null, kitLabels = [];
+  // Names and computer keys from the one drum table (src/core/drum-table.js), the one the cue list reads.
+  const KIT_KEYS = Object.fromEntries(DRUMS.map(d => [d.pcKey, d.id]));
+  const kitName = id => DRUM[id] ? t(DRUM[id].key) : 'a note off the kit';
+  // A clean bar's line: the average miss, early or late.
+  const cleanBar = bias => tl(bias < 0 ? 'bar.clean' : 'bar.cleanLate', { ms: Math.round(Math.abs(bias) * 1000) });
+  let kitFlash = { piece: null, at: -1e12 }, kitBox = null, kitLabels = [], kitPieces = [];
   // How many of this bar's beats click: the count-in always, then on through the bar (clicksThrough says when not).
   const barClickCount = micCounts => clicksThrough({ level: S.level, levels: MODS[mod].levels.length, micCounts: micCounts }) ? Math.round((bar.barEnd - bar.t0) / bar.spb) : bar.countBeats;
   function startKitBar() {
@@ -1448,9 +1460,12 @@ import { register as registerPathway } from './ui/pathway.js';
   // pretending the mic can name it: an unnamed mic hit (piece null, source
   // 'mic') stands in for ANY of these when the bar wants one of them. Timing
   // is still judged normally; only the drum name is not held against you.
-  const KIT_MIC_UNNAMED = new Set(['tom-floor', 'tom-mid', 'tom-high', 'crash', 'ride']);
+  const KIT_MIC_UNNAMED = new Set(DRUMS.filter(d => !d.mic).map(d => d.id));
+  // Timing strictness and the marks drawn for it, from src/core/timing-windows.js and verdicts.js (shared with Songs). o.hit is seconds off the note, or null for none.
+  function hitWindowSec(tight) { return (tight ? HIT_MS_TIGHT : HIT_MS) / 1000; }
+  function hitVerdict(hit) { return timingVerdict(hit === null ? null : hit * 1000, Infinity); }
   // src/audio/drum-classify.js's three classes, named to this kit's piece ids.
-  const DRUM_KIND_TO_PIECE = { kick: 'kick', snare: 'snare', hihat: 'hihat-closed' };
+  const DRUM_KIND_TO_PIECE = Object.fromEntries(MIC_KINDS.map(k => [k, DRUMS.find(d => d.mic === k).id]));
   // Set by the first real note from an e-kit, cleared when no MIDI port is left
   // (midi wire() below). Connect arms the mic and MIDI together, so without this
   // an e-kit player's mic would count each pad thump as a second hit, and would
@@ -1469,20 +1484,16 @@ import { register as registerPathway } from './ui/pathway.js';
     if (!bar || !task || task.kind !== 'kit') return; const t = now(), upTo = barClickCount(micReady && !kitMidiHit);
     while (bar.clicks < upTo && bar.t0 + bar.clicks * bar.spb < t + 0.12) { const at = bar.t0 + bar.clicks * bar.spb; if (at > t - 0.01) click(at, bar.clicks % bar.countBeats === 0); bar.clicks++; }
     if (bar.judged || t <= bar.end) return;
-    bar.judged = true; const win = S.level > MODS[mod].levels.length ? 0.11 : 0.15, deltas = [];
-    const near = (o, ok) => { let best = null; bar.taps.forEach(tp => { if (!tp.used && ok(tp) && Math.abs(tp.t - o.t) <= win && (!best || Math.abs(tp.t - o.t) < Math.abs(best.t - o.t))) best = tp; }); if (best) best.used = true; return best; };
-    // A mic hit the classifier could not name (piece null, source 'mic') still counts for a tom/crash/ride onset -- the mic can only tell kick, snare and hi-hat apart.
-    const tapMatches = (tp, p) => tp.piece === p || (tp.alt && tp.alt === p) || (tp.piece === null && tp.source === 'mic' && KIT_MIC_UNNAMED.has(p));
-    // right drum first (a flam wants a second snare hit within 40 ms), then an on-time hit on another drum is "wrong drum"; what is left over is extra
-    bar.onsets.forEach(o => { o.res = o.pieces.map(p => { const hit = near(o, tp => tapMatches(tp, p)); if (!hit) return { p: p, miss: true }; deltas.push(hit.t - o.t); if (!o.flam) return { p: p, dt: hit.t - o.t }; const two = near(o, tp => tapMatches(tp, p)), gap = two ? Math.abs(two.t - hit.t) : null; return gap !== null && gap <= 0.04 ? { p: p, dt: hit.t - o.t } : { p: p, flam: gap }; }); });
-    bar.onsets.forEach(o => o.res.forEach(r => { if (!r.miss) return; const other = near(o, tp => tp.piece && tp.piece !== r.p); if (other) { r.miss = false; r.wrong = other.piece; } }));
+    bar.judged = true; const win = hitWindowSec(S.level > MODS[mod].levels.length);
+    // right drum first, then a hit on another drum inside the window is "wrong drum"; what is left over is extra (src/core/kit-judge.js, marked by the rule Songs uses)
+    const deltas = judgeKitBar(bar.onsets, bar.taps, win, KIT_MIC_UNNAMED);
     const all = [].concat(...bar.onsets.map(o => o.res)), misses = all.filter(r => r.miss).length, wrong = all.filter(r => r.wrong), flams = all.filter(r => r.flam !== undefined), extra = bar.taps.filter(tp => !tp.used), e = cur(), bad = misses + wrong.length + flams.length + extra.length, parts = [];
-    if (misses) parts.push(misses + ' missed');
-    if (wrong.length) parts.push(wrong.length + ' on the wrong drum (' + wrong.map(r => 'wanted ' + kitName(r.p) + ', heard ' + kitName(r.wrong)).filter((x, i, a) => a.indexOf(x) === i).join('; ') + ')');
-    if (flams.length) parts.push(flams.length + ' flam' + (flams.length > 1 ? 's' : '') + (flams[0].flam === null ? ' with one hit, not two' : ' ' + Math.round(flams[0].flam * 1000) + ' ms apart; keep the two snare hits within 40 ms'));
-    if (extra.length) parts.push(extra.length + ' extra hit' + (extra.length > 1 ? 's' : ''));
+    if (misses) parts.push(tl('bar.missed', { n: misses }));
+    if (wrong.length) parts.push(tl('bar.wrongDrum', { n: wrong.length, list: wrong.map(r => tl('bar.wanted', { want: kitName(r.p), heard: kitName(r.wrong) })).filter((x, i, a) => a.indexOf(x) === i).join('; ') }));
+    if (flams.length) parts.push(tl(flams.length > 1 ? 'bar.flams' : 'bar.flam', { n: flams.length }) + (flams[0].flam === null ? tl('bar.flamOneHit') : tl('bar.flamApart', { ms: Math.round(flams[0].flam * 1000) })));
+    if (extra.length) parts.push(tl(extra.length > 1 ? 'bar.extraHits' : 'bar.extraHit', { n: extra.length }));
     e.rt = 1; e.q = bad ? 0 : 1; e.failed = !!bad; const bias = deltas.length ? mean(deltas) : 0;
-    say(bad ? parts.join(', ') + '.' : 'Clean bar. Average ' + Math.round(Math.abs(bias) * 1000) + ' ms ' + (bias < 0 ? 'early' : 'late') + '.', bad ? 'no' : 'ok');
+    say(bad ? parts.join(', ') + '.' : cleanBar(bias), bad ? 'no' : 'ok');
     if (!bar.taps.length) sess.idleBars++; else sess.idleBars = 0;
     // Repeat a failed bar (kitRepeatStep: normal-table levels only, never a no-hit bar, 3 tries). Readiness is charged once per bar, not once per try: a failed repeat is told to credit() as a warm-up (`warm` skips the model, S.ready and sess.failRun), so three tries cannot also trip the "rough patch" failRun>=5 reset.
     const step = kitRepeatStep(kitRep, { mod: mod, level: S.level, inTable: S.level <= MODS[mod].levels.length, bar: task.kit.bar, failed: !!bad, hits: bar.taps.length });
@@ -1542,8 +1553,8 @@ import { register as registerPathway } from './ui/pathway.js';
       const expected = task.els.map((e, i) => ({ beat: i, midi: fold ? pc(e.info.midi) : e.info.midi }));
       const onsets = groove.onsets.map(o => ({ t: o.t, midi: fold ? pc(o.midi) : o.midi }));
       const latencyMs = DB.latencyMs != null ? DB.latencyMs : (actx ? (actx.outputLatency || actx.baseLatency || 0) * 1000 : 0);
-      const result = grooveLast = scoreTake({ onsets: onsets, grid: groove.grid, expected: expected, latencyMs: latencyMs, windowMs: 150 });
-      result.notes.forEach((r, i) => { const e = task.els[i]; e.rt = 1; if (r.ok) e.q = clamp(1 - Math.abs(r.errorMs || 0) / 150, 0.6, 1); else { e.q = 0; e.failed = true; } });
+      const result = grooveLast = scoreTake({ onsets: onsets, grid: groove.grid, expected: expected, latencyMs: latencyMs, windowMs: HIT_MS });
+      result.notes.forEach((r, i) => { const e = task.els[i], v = noteMark(r); e.rt = 1; if (v !== 'missed' && v !== 'wrong') e.q = clamp(1 - Math.abs(r.errorMs || 0) / 150, 0.6, 1); else { e.q = 0; e.failed = true; } });
       const passed = result.summary.hitRate >= 0.75 && result.summary.tendency === 'steady' && task.els.every(e => e.q > 0);
       S.grooveBpm = tempoLadder({ bpm: groove.bpm, passed: passed });
       const tend = result.summary.tendency;
@@ -1801,12 +1812,14 @@ import { register as registerPathway } from './ui/pathway.js';
   // idea only (howKindFor === 'fretboard'), never on a fretless board. Left-handed
   // reverses the string rows exactly as the How panel does (fretboard.js displayIndex,
   // fingerings.js stringRowOrder): the nut stays on the left, the lowest string's row
-  // swaps with the highest's; pitches, strings and frets never change.
+  // swaps with the highest's; pitches, strings and frets never change. Rows, string
+  // numbers and a string item's note come from src/core/strings.js, as in the cue list;
+  // under a capo the fret numbers count from it, as the tab and the item's words do.
   let fretViewLast = null;
   function drawFret(M, e, W, H) {
-    const setup = instrumentSetup(instrumentById[mod], { fingeringsStore: (DB.panels && DB.panels.fingerings) || null, prefs: DB.prefs }), lh = !!setup.leftHanded, ns = M.tuning.length, nf = M.frets, capo = !M.fretless && howKindFor(instrumentById[mod]) === 'fretboard' ? Math.min(setup.capo, nf) : 0;
-    const x0 = W * 0.15, x1 = W * 0.97, y0 = H * 0.16, y1 = H * 0.84, fx = f => f === 0 ? x0 - W * 0.035 : x0 + (x1 - x0) * ((f - 0.5) / nf), sy = s => y0 + (y1 - y0) * (((lh ? ns + 1 - s : s) - 1) / (ns - 1));
-    const fv = fretViewLast = { leftHanded: lh, capo: capo, nutX: x0, W: W, dots: [] };
+    const { tuning, capo, leftHanded: lh } = stringSetup(mod), ns = tuning.length, nf = M.frets, open = s => tuning[stringIndexOf(s, ns)]; // open(s): string s's open note, without the capo
+    const x0 = W * 0.15, x1 = W * 0.97, y0 = H * 0.16, y1 = H * 0.84, fx = f => f === 0 ? x0 - W * 0.035 : x0 + (x1 - x0) * ((f - 0.5) / nf), sy = s => y0 + (y1 - y0) * (rowFromTop(stringIndexOf(s, ns), ns, lh) / (ns - 1));
+    const fv = fretViewLast = { leftHanded: lh, capo: capo, nutX: x0, W: W, dots: [], labels: [] };
     rr(x0, y0 - H * 0.05, x1 - x0, y1 - y0 + H * 0.1, 6); g.fillStyle = '#2a1c12'; g.fill();
     [3, 5, 7, 9, 12].forEach(f => { if (f > nf) return; g.fillStyle = '#ffffff22'; g.beginPath(); g.arc(fx(f), (y0 + y1) / 2 + (f === 12 ? -H * 0.12 : 0), H * 0.022, 0, 7); g.fill(); if (f === 12) { g.beginPath(); g.arc(fx(f), (y0 + y1) / 2 + H * 0.12, H * 0.022, 0, 7); g.fill(); } });
     // Fretless (bowed) fingerboards draw only the nut, not a grid of fret
@@ -1814,14 +1827,14 @@ import { register as registerPathway } from './ui/pathway.js';
     // the same fx(f) x-coordinates (f is a semitone position, not a real
     // fret), just with nothing drawn under them to claim a fret is there.
     if (M.fretless) { const x = x0; g.strokeStyle = '#e9edf6'; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); }
-    else for (let f = 0; f <= nf; f++) { const x = x0 + (x1 - x0) * f / nf; g.strokeStyle = f === 0 ? '#e9edf6' : '#8a8f99'; g.lineWidth = f === 0 ? 6 : 2; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); if (f > 0) { g.fillStyle = '#93a0bd'; font(H * 0.05, 600); g.textAlign = 'center'; g.fillText(String(f), fx(f), H * 0.97); } }
-    for (let s = 1; s <= ns; s++) { g.strokeStyle = '#c9ced9'; g.lineWidth = 1 + (s / ns) * 3; g.beginPath(); g.moveTo(x0 - W * 0.06, sy(s)); g.lineTo(x1, sy(s)); g.stroke(); g.fillStyle = '#93a0bd'; font(H * 0.055, 600); g.textAlign = 'right'; g.fillText(s + (DB.prefs.names ? '  ' + nname(M.tuning[ns - s]) : ''), x0 - W * 0.07, sy(s) + H * 0.02); }
+    else for (let f = 0; f <= nf; f++) { const x = x0 + (x1 - x0) * f / nf; g.strokeStyle = f === 0 ? '#e9edf6' : '#8a8f99'; g.lineWidth = f === 0 ? 6 : 2; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); if (f > capo) { g.fillStyle = '#93a0bd'; font(H * 0.05, 600); g.textAlign = 'center'; g.fillText(String(f - capo), fx(f), H * 0.97); } } // numbered from the capo, as the words and the tab count
+    for (let s = 1; s <= ns; s++) { g.strokeStyle = '#c9ced9'; g.lineWidth = 1 + (s / ns) * 3; g.beginPath(); g.moveTo(x0 - W * 0.06, sy(s)); g.lineTo(x1, sy(s)); g.stroke(); g.fillStyle = '#93a0bd'; font(H * 0.055, 600); g.textAlign = 'right'; const lb = DB.prefs.names ? stringLabel(tuning, stringIndexOf(s, ns), capo) : String(s); fv.labels.push(lb); g.fillText(lb, x0 - W * 0.07, sy(s) + H * 0.02); } // the one string-label rule (src/core/strings.js), as Songs
     // capo: frets behind it (nut side) are dimmed and unplayable; the bar sits at fret `capo`
     if (capo > 0) { const cx = fx(capo), nx = x0 - W * 0.06; g.fillStyle = '#05070c99'; g.fillRect(Math.min(nx, cx), y0 - H * 0.05, Math.abs(cx - nx), y1 - y0 + H * 0.1); g.strokeStyle = '#f3c52f'; g.lineWidth = H * 0.035; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, y0 - H * 0.04); g.lineTo(cx, y1 + H * 0.04); g.stroke(); g.lineCap = 'butt'; }
     const dot = (s, f, col, txt, a, kind) => { fv.dots.push({ string: s, fret: f, x: fx(f), y: sy(s), kind: kind }); g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.arc(fx(f), sy(s), H * 0.05, 0, 7); g.fill(); g.globalAlpha = 1; if (txt) { g.fillStyle = '#06101d'; font(H * 0.05); g.textAlign = 'center'; g.fillText(txt, fx(f), sy(s) + H * 0.018); } };
-    if (e && e.info.kind === 'note' && (e.reveal || e.failed)) { if (e.info.string && e.info.fret >= capo) dot(e.info.string, e.info.fret, accent(), DB.prefs.names ? nname(e.info.midi) : '', 1, 'target'); else for (let s = 1; s <= ns; s++) for (let f = capo; f <= nf; f++) if (pc(M.tuning[ns - s] + f) === pc(e.info.midi)) dot(s, f, accent(), '', 0.85, 'target'); }
+    if (e && e.info.kind === 'note' && (e.reveal || e.failed)) { if (e.info.string && (!capo || capo + e.info.fret <= nf)) dot(e.info.string, capo + e.info.fret, accent(), DB.prefs.names ? nname(e.info.midi) : '', 1, 'target'); else for (let s = 1; s <= ns; s++) for (let f = capo; f <= nf; f++) if (pc(open(s) + f) === pc(e.info.midi)) dot(s, f, accent(), '', 0.85, 'target'); } // a string item's fret counts from the capo; the board is drawn from the nut
     // Hollow, and only at the octave heard, so what the mic hears never looks like the note being asked for.
-    if (heard && heard.freq && MODS[mod].input === 'pluck') { const hm = Math.round(heard.midi); for (let s = 1; s <= ns; s++) for (let f = capo; f <= nf; f++) if (M.tuning[ns - s] + f === hm) { fv.dots.push({ string: s, fret: f, x: fx(f), y: sy(s), kind: 'hint' }); g.strokeStyle = '#9fb4d8'; g.lineWidth = H * 0.012; g.beginPath(); g.arc(fx(f), sy(s), H * 0.05, 0, 7); g.stroke(); } }
+    if (heard && heard.freq && MODS[mod].input === 'pluck') { const hm = Math.round(heard.midi); for (let s = 1; s <= ns; s++) for (let f = capo; f <= nf; f++) if (open(s) + f === hm) { fv.dots.push({ string: s, fret: f, x: fx(f), y: sy(s), kind: 'hint' }); g.strokeStyle = '#9fb4d8'; g.lineWidth = H * 0.012; g.beginPath(); g.arc(fx(f), sy(s), H * 0.05, 0, 7); g.stroke(); } }
     fv.caption = [e && e.info.kind === 'note' && !fv.dots.some(d => d.kind === 'target') ? t('stage.fromMemory') : '', fv.dots.some(d => d.kind === 'hint') ? t('stage.heardRing') : ''].filter(Boolean).slice(0, stageCue() ? 1 : 2).join('  ·  '); // one part while the corner cue shares this row
     if (fv.caption) { g.fillStyle = '#93a0bd'; font(H * 0.05, 600); g.textAlign = 'left'; g.fillText(fv.caption, x0, H * 0.085, x1 - x0); }
     if (e && e.info.kind === 'chord') { g.fillStyle = '#e9edf6'; font(H * 0.2); g.textAlign = 'center'; g.fillText(e.info.sym, W * 0.5, H * 0.56); if (typeof e.score === 'number') { g.fillStyle = '#05070c'; rr(W * 0.3, H * 0.66, W * 0.4, H * 0.04, 4); g.fill(); g.fillStyle = e.score > 0.5 ? '#5be08a' : accent(); rr(W * 0.3, H * 0.66, W * 0.4 * c01(e.score), H * 0.04, 4); g.fill(); } }
@@ -1892,7 +1905,7 @@ import { register as registerPathway } from './ui/pathway.js';
       else if (c === 'dqe') { head(b0); g.beginPath(); g.arc(X(b0) + nh * 2.6, y, nh * 0.4, 0, 7); g.fill(); head(b0 + 1.5); flag(b0 + 1.5); } else if (c === 'ree') { rest8(b0); head(b0 + 0.5); flag(b0 + 0.5); }
       else if (c === 'ess') { head(b0); head(b0 + 0.5); head(b0 + 0.75); beam(b0, b0 + 0.75, 0); beam(b0 + 0.5, b0 + 0.75, 1); } else if (c === 'sse') { head(b0); head(b0 + 0.25); head(b0 + 0.5); beam(b0, b0 + 0.5, 0); beam(b0, b0 + 0.25, 1); }
       else if (c === 'eqe') { head(b0); flag(b0); head(b0 + 0.5); head(b0 + 1.5); flag(b0 + 1.5); } });
-    if (bar.judged) { bar.onsets.forEach(o => { const beat = (o.t - bar.playAt) / bar.spb, onTime = o.hit !== null && Math.abs(o.hit) < 0.06, mark = o.hit === null ? '✗' : onTime ? '✓' : (o.hit < 0 ? 'early' : 'late'); g.fillStyle = o.hit === null ? '#ff6b5e' : onTime ? '#5be08a' : '#f3c52f'; const mx = X(beat) - 3 + (o.hit || 0) / bar.spb * bw; g.fillRect(mx, y + H * 0.2, 6, H * 0.08); font(H * 0.032, 700); g.textAlign = 'center'; g.fillText(mark, mx + 3, y + H * 0.2 - 4); }); bar.taps.filter(tp => !tp.used).forEach(tp => { g.fillStyle = '#ff6b5e'; font(H * 0.07); g.textAlign = 'center'; g.fillText('×', X((tp.t - bar.playAt) / bar.spb), y + H * 0.28); }); }
+    if (bar.judged) { bar.onsets.forEach(o => { const beat = (o.t - bar.playAt) / bar.spb, v = hitVerdict(o.hit), mark = v === 'missed' ? '✗' : v === 'on-time' ? '✓' : v === 'early' ? tl('verdict.earlyMark') : tl('verdict.lateMark'); g.fillStyle = VERDICTS[v].ink; const mx = X(beat) - 3 + (o.hit || 0) / bar.spb * bw; g.fillRect(mx, y + H * 0.2, 6, H * 0.08); font(Math.max(H * 0.032, 12 * cssK()), 700); g.textAlign = 'center'; g.fillText(mark, Math.max(mx + 3, x0 + g.measureText(mark).width / 2 + 4), y + H * 0.2 - 4); }); bar.taps.filter(tp => !tp.used).forEach(tp => { g.fillStyle = VERDICTS.extra.ink; font(H * 0.07); g.textAlign = 'center'; g.fillText('×', X((tp.t - bar.playAt) / bar.spb), y + H * 0.28); }); }
     if (!bar.judged) drawBarCue('bar', t, W, H, y, [{ t: bar.t0, x: x0 - 10 }, { t: bar.playAt, x: X(0) }, { t: bar.barEnd, x: X(4) }]);
     if (!bar.judged && t >= bar.playAt) bar.taps.forEach(tp => { g.fillStyle = '#93a0bd'; g.fillRect(X((tp.t - bar.playAt) / bar.spb) - 2, y + H * 0.2, 4, H * 0.06); });
   }
@@ -1910,7 +1923,7 @@ import { register as registerPathway } from './ui/pathway.js';
   // the staff, a line crossing each note on time, and a ring closing on each drum as its next hit nears.
   // what each drawn piece is called on the kit (a beginner reads the name; the key letter is only a hint); the words come from drum-kit.js's kitLines(), the table the set-up sheet and the panel read too. [name, second line, side it prefers (l/r/u/d), 's' for the small print of the hi-hat's tab and pedal]; the hi-hat is named once, on its disc
   const KIT_SIDE = { 'hihat-pedal': ['l', 's'], 'hihat-open': ['u', 's'], 'tom-floor': ['l'], 'tom-mid': ['u'], 'tom-high': ['u'] };
-  const kitDrawNames = () => Object.fromEntries(KIT.map(k => { const [a, b = ''] = kitLines(k.id), [side = '', small = ''] = KIT_SIDE[k.id] || []; return [k.id, [a, b, side, small]]; }));
+  const kitDrawNames = () => Object.fromEntries(DRUMS.map(k => { const [a, b = ''] = kitLines(k.id), [side = '', small = ''] = KIT_SIDE[k.id] || []; return [k.id, [a, b, side, small]]; }));
   function requiredKitPieces() { return task && task.kind === 'kit' && bar ? [...new Set(bar.onsets.flatMap(o => o.pieces))] : []; }
   function drawKit(W, H) {
     const on = bar && task && task.kind === 'kit' && bar.staff, t = cueClock(now(), cueLatency(), S.offset), cueLit = {}, want = {}, bw = W * 0.94, bh = on ? H * 0.62 : H * 0.9, box = { x: (W - bw) / 2, y: on ? H * 0.37 : (H - bh) / 2, w: bw, h: bh, s: bh };
@@ -1926,10 +1939,11 @@ import { register as registerPathway } from './ui/pathway.js';
       }
       g.save(); g.translate(x0, y0); g.scale(sc, sc); g.strokeStyle = '#c9ced9'; g.fillStyle = '#e9edf6'; g.lineWidth = 1.5 / sc; drawPrimitives(g, bar.staff, {}); g.restore();
       if (!bar.judged) { g.strokeStyle = accent(); g.lineWidth = 3; g.beginPath(); g.moveTo(sweepX, y0); g.lineTo(sweepX, y0 + 130 * sc); g.stroke(); }
-      bar.onsets.forEach((o, i) => { const x = x0 + (bar.noteX[i] || 0) * sc; if (o.flam) { g.fillStyle = '#93a0bd'; font(11 * sc, 700); g.textAlign = 'center'; g.fillText('flam', x, y0 + 10 * sc); } const sk = task.kit.bar.hits[i] && task.kit.bar.hits[i].sticking; if (sk) { g.fillStyle = '#93a0bd'; font(11 * sc, 700); g.textAlign = 'center'; g.fillText(tl('kit.stick.' + sk), x, y0 + 100 * sc); } if (!bar.judged || !o.res) return; const bad = o.res.some(r => r.dt === undefined), off = Math.max(...o.res.map(r => Math.abs(r.dt || 0))); g.fillStyle = bad ? '#ff6b5e' : off > 0.05 ? '#f3c52f' : '#5be08a'; g.beginPath(); g.arc(x, y0 + 122 * sc, 5 * sc, 0, 7); g.fill(); }); }
+      bar.onsets.forEach((o, i) => { const x = x0 + (bar.noteX[i] || 0) * sc; if (o.flam) { g.fillStyle = '#93a0bd'; font(11 * sc, 700); g.textAlign = 'center'; g.fillText(tl('kit.flam'), x, y0 + 10 * sc); } const sk = task.kit.bar.hits[i] && task.kit.bar.hits[i].sticking; if (sk) { g.fillStyle = '#93a0bd'; font(11 * sc, 700); g.textAlign = 'center'; g.fillText(tl('kit.stick.' + sk), x, y0 + 100 * sc); } if (!bar.judged || !o.res) return; g.fillStyle = VERDICTS[kitOnsetVerdict(o.res)].ink; g.beginPath(); g.arc(x, y0 + 122 * sc, 5 * sc, 0, 7); g.fill(); }); }
     // the kit is drawn from the throne in a frame that keeps its shape inside the box (drum-kit.js): drums are heads with a rim, cymbals discs with a bell, pedals footboards, the open hi-hat a square tab resting on the hi-hat disc
     const f = kitFrame(box), m = f.h, thr = { x: f.x + (THRONE.x - THRONE.w / 2) * m, y: f.y + (THRONE.y - THRONE.h / 2) * m, w: THRONE.w * m, h: THRONE.h * m };
     const laid = Object.fromEntries(kitLayout(DB.prefs.kit, requiredKitPieces()).map(q => [q.id, q])), pcs = kitRegions(box, DB.prefs.kit, requiredKitPieces()).map(r => { const flash = kitFlash.piece === r.id && performance.now() - kitFlash.at < 160, c = r.kind === 'circle', p = { id: r.id, shape: r.shape }; return { p, r, x: r.cx, y: r.cy, hw: c ? r.r : r.w / 2, hh: c ? r.r : r.h / 2, rr: c ? r.r : 0, bb: c ? { x: r.cx - r.r, y: r.cy - r.r, w: r.r * 2, h: r.r * 2 } : { x: r.x, y: r.y, w: r.w, h: r.h }, lit: flash || !!cueLit[r.id], flash, hint: r.id === 'hihat-pedal' && want['hihat-closed'] && !want['hihat-pedal'] }; });
+    kitPieces = pcs.map(c => c.r); // the regions this frame draws (window.__coach.kitPieces())
     g.beginPath(); g.ellipse(thr.x + thr.w / 2, thr.y + thr.h / 2, thr.w / 2, thr.h / 2, 0, 0, 7); g.fillStyle = '#1b2130'; g.fill(); g.strokeStyle = '#93a0bd'; g.lineWidth = 1; g.stroke();
     // the tab is first in hit order and drawn last, over the hi-hat disc; a closed hi-hat wanted outlines the hi-hat pedal (dashed, never filled) because the left foot holds it shut
     pcs.slice().reverse().forEach(({ p, r, x, y, lit, flash, hint }) => { const rc = r.kind === 'circle'; g.beginPath(); if (rc) g.arc(x, y, r.r, 0, 7); else g.rect(r.x, r.y, r.w, r.h); g.fillStyle = flash ? '#f3c52f' : lit ? '#f08a4b' : p.shape === 'cymbal' || p.shape === 'tab' ? '#2a3140' : '#1b2130'; g.fill(); const on = want[p.id] || hint; g.strokeStyle = on ? '#f08a4b' : '#93a0bd'; g.lineWidth = on ? 3 : 1.5; if (hint) g.setLineDash([6, 4]); g.stroke(); g.setLineDash([]);
@@ -1940,7 +1954,7 @@ import { register as registerPathway } from './ui/pathway.js';
     // Names go on after every circle is down. A name that fits is written inside its circle; any other tries its own side, the opposite side, then under and over the circle, and takes the first spot that touches no other name, no other piece and not the canvas edge; with none free it loses its second line (closed/pedal/open) and tries again, so two names never run into each other on a phone-width kit.
     const drawNames = kitDrawNames(), placed = [], hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     pcs.slice().sort((a, b) => Number(a.p.id === 'kick') - Number(b.p.id === 'kick')).forEach(({ p, r: reg, x, y, rr, hw, hh, lit }) => {
-      const nm = drawNames[p.id], small = nm[3] === 's', fs = small ? 11 : Math.max(13, m * 0.05), key = KIT.find(k => k.id === p.id).key.toUpperCase(); font(fs, small ? 400 : 700); const tw = g.measureText(nm[0]).width, kick = p.id === 'kick', inside = (kick ? tw + 2 <= hw * 2 : rr > 0 && tw + 6 <= rr * 2) && !nm[1] && !nm[2]; let sw = 0; if (nm[1]) { font(Math.max(11, fs * 0.85), 400); sw = g.measureText(nm[1]).width; font(fs, 700); }
+      const nm = drawNames[p.id], small = nm[3] === 's', fs = small ? 11 : Math.max(13, m * 0.05), key = DRUM[p.id].pcKey.toUpperCase(); font(fs, small ? 400 : 700); const tw = g.measureText(nm[0]).width, kick = p.id === 'kick', inside = (kick ? tw + 2 <= hw * 2 : rr > 0 && tw + 6 <= rr * 2) && !nm[1] && !nm[2]; let sw = 0; if (nm[1]) { font(Math.max(11, fs * 0.85), 400); sw = g.measureText(nm[1]).width; font(fs, 700); }
       g.fillStyle = inside && lit ? '#05070c' : '#e9edf6';
       if (inside) { const ny = kick ? y - fs * 0.5 : y - fs * 0.05; g.textAlign = 'center'; g.fillText(nm[0], x, ny); const r = { id: p.id, x: x - tw / 2, y: ny - fs * 1.0, w: tw, h: fs * 1.2 }; kitLabels.push(r); placed.push(r); }
       else {
@@ -1993,7 +2007,7 @@ import { register as registerPathway } from './ui/pathway.js';
       cursor += ev.dur;
     });
     tripletGroups.forEach(grp => { const x2 = X(grp.lastTick != null ? grp.lastTick : grp.firstTick) + nh * 1.3, x1t = X(grp.firstTick); g.strokeStyle = '#93a0bd'; g.lineWidth = 2; g.beginPath(); g.moveTo(x1t, y - stem * 1.15); g.lineTo(x2, y - stem * 1.15); g.stroke(); g.fillStyle = '#93a0bd'; font(H * 0.06, 700); g.textAlign = 'center'; g.fillText('3', (x1t + x2) / 2, y - stem * 1.25); });
-    if (bar.judged) { bar.onsets.forEach(o => { const tick = Math.round(((o.t - bar.playAt) / (bar.end - 0.3 - bar.playAt)) * total); g.fillStyle = o.hit === null ? '#ff6b5e' : Math.abs(o.hit) < 0.06 ? '#5be08a' : '#f3c52f'; g.fillRect(X(tick) - 3, y + H * 0.2, 6, H * 0.08); }); bar.taps.filter(tp => !tp.used).forEach(tp => { g.fillStyle = '#ff6b5e'; font(H * 0.07); g.textAlign = 'center'; g.fillText('×', X(((tp.t - bar.playAt) / (bar.end - 0.3 - bar.playAt)) * total), y + H * 0.28); }); }
+    if (bar.judged) { bar.onsets.forEach(o => { const tick = Math.round(((o.t - bar.playAt) / (bar.end - 0.3 - bar.playAt)) * total); g.fillStyle = VERDICTS[hitVerdict(o.hit)].ink; g.fillRect(X(tick) - 3, y + H * 0.2, 6, H * 0.08); }); bar.taps.filter(tp => !tp.used).forEach(tp => { g.fillStyle = VERDICTS.extra.ink; font(H * 0.07); g.textAlign = 'center'; g.fillText('×', X(((tp.t - bar.playAt) / (bar.end - 0.3 - bar.playAt)) * total), y + H * 0.28); }); }
     if (!bar.judged) drawBarCue('bar2', t, W, H, y, [{ t: bar.t0, x: x0 - 10 }, { t: bar.playAt, x: X(0) }, { t: bar.barEnd, x: X(total) }]);
   }
   // Play in time: a strip over the instrument with the count, the four notes in a row, and a line that reaches each note's cell on its beat.
@@ -2337,7 +2351,7 @@ import { register as registerPathway } from './ui/pathway.js';
   function showAll() {
     const tool = !!TOOLS[mod]; $('prompt').hidden = tool;
     applyAccent();
-    $('helpText').innerHTML = ''; const st = document.createElement('strong'); st.textContent = 'How this one works: '; $('helpText').appendChild(st); $('helpText').appendChild(document.createTextNode((MODS[mod] || TOOLS[mod]).help)); if (instrumentUnreviewed(instrumentById[mod])) { const rv = document.createElement('span'); rv.setAttribute('role', 'note'); rv.className = 'small'; rv.textContent = ' ' + t('review.unreviewed'); $('helpText').appendChild(rv); }
+    $('helpText').innerHTML = ''; const st = document.createElement('strong'); st.textContent = t('settings.thisOne'); $('helpText').appendChild(st); $('helpText').appendChild(document.createTextNode((MODS[mod] || TOOLS[mod]).help)); if (instrumentUnreviewed(instrumentById[mod])) { const rv = document.createElement('span'); rv.setAttribute('role', 'note'); rv.className = 'small'; rv.textContent = ' ' + t('review.unreviewed'); $('helpText').appendChild(rv); }
     document.querySelectorAll('.side .card, .side .stats, #playBtn, #resetBtn').forEach(el => { el.style.display = tool && !(mod === 'capture' && el.id === 'feedbackCard') ? 'none' : ''; }); $('tapPad').hidden = mod !== 'rhy'; $('timeFill').parentElement.style.visibility = tool || mod === 'rhy' || (MODS[mod] && MODS[mod].kit) ? 'hidden' : 'visible'; // capture's own messages ('Nothing captured yet.') need the feedback card; .hidden still hides it while empty
     if (tool) { $('prompt').textContent = ''; $('hint').textContent = mod === 'tuner' ? 'One open string at a time.' : 'One note at a time.'; $('choices').hidden = true; $('replayBtn').hidden = true; $('showMeBtn').hidden = true; $('howPeekHost').hidden = true; return; }
     const d = D(); $('levelNum').textContent = lvNum(S.level); $('levelName').textContent = lvName(customOn ? 'Your captured melody' : d.name); $('limitOut').textContent = d.task === 'bar' || mod === 'rhy' || MODS[mod].kit ? t('level.limitBeats', { n: d.bpm || 72 }) : t('level.limitSeconds', { n: d.limit || 8 }); $('readyBar').setAttribute('aria-label', t('level.progressAria'));
@@ -3394,7 +3408,7 @@ import { register as registerPathway } from './ui/pathway.js';
   if (__DEBUG_HOOK__) Object.assign(hook, { kbdOverview: () => kbdOverviewRect ? JSON.parse(JSON.stringify(kbdOverviewRect)) : null });
   if (__DEBUG_HOOK__) Object.assign(hook, { audioHeardTicks: () => audioHeardTicks });
   if (__DEBUG_HOOK__) Object.assign(hook, { rangeHeld: () => rangeTest && rangeTest.curMidi !== null ? { stage: rangeTest.stage, midi: rangeTest.curMidi, ms: performance.now() - rangeTest.curSince } : null });
-  if (__DEBUG_HOOK__) Object.assign(hook, { kitBox: () => kitBox, kitLabels: () => kitLabels });
+  if (__DEBUG_HOOK__) Object.assign(hook, { kitBox: () => kitBox, kitLabels: () => kitLabels, kitPieces: () => kitPieces });
   if (__DEBUG_HOOK__) Object.assign(hook, { micHits: () => drumMicHits.slice() });
   if (__DEBUG_HOOK__) Object.assign(hook, { tones: () => toneTrail.slice() });
   if (__DEBUG_HOOK__) window.__coach = hook;

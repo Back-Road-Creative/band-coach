@@ -403,7 +403,7 @@ one-page, printer-friendly summary for a teacher or parent. The backup, restore 
 above are read from the string tables in `src/core/i18n.js` (`t(id, params)`) rather than
 hardcoded. Settings > Language switches the app between English and Español (the choice is saved
 with your other preferences, travels in a backup, and is applied at startup before the first
-screen; `<html lang>` follows it). What is translated (each `group.*` below is a key prefix in the string tables): the app tagline and the start-up failure notice (`app.*`, `boot.*`); the nav bar and its landmark name (`nav.*`); the instrument sheet and its Tools/More headings (`picker.*`); the "Set up input" panel (`setup.*`), its "Set my keyboard's range" button and range line (`range.*`), the input hints (`io.*`), the keyboard help and keyboard-path hand-off (`kbd.*`) and the microphone messages such as blocked or not found (`mic.*`, `audio.*` for "Sound stopped", `tuner.*`); the practice stage, its tap pad and replay button (`stage.*`), the side panel with End session and the energy readout (`side.*`, `energy.*`, `break.*`), the level card (`level.*`), the practice option rows (session length, Show, Hands, Play in time; `opt.*`), the wrong-note hints (`wrongNote.*`, `hint.*`) and the written "how to play this" charts (`how.*`, `howInline.*`, `fingerings.*`); the "Today: ..." plan line (`plan.*`) and the coach lines around a level-up and a session start (`coach.*`: the level-up note, the warm-up and long-day notes, the 45-minute cap); the reset button, its confirmation and the sidebar backup and reset controls (`reset.*`, `rail.*`), the "Erase all my data" button and its question (`erase.*`), the backup/restore messages (`backup.*`), the save-failed notice (`storage.*`) and the update-check messages (`update.*`); every label on the Settings screen (`settings.*`), "Copy diagnostics" (`diag.*`), the general error notice (`error.*`); the whole Progress screen including its printable weekly report (`history.*`) and its small stats (`stats.*`); the keyboard path (`pathway.*`); the "not yet checked by a player" review labels (`review.*`); the Ear training screen's own labels, buttons and status lines (`ear.*`; the exercise prompts, level names and "why" text stay English); the Metronome tool (`metronome.*`); the Songs screen (`songs.*`: panel titles, buttons, modes, the hand and step wording, the import and pack messages, and the status messages under `songs.say.*`; the names of panels such as "Play Along" stay English, as on screen); and the Play Along screen (`playalong.*`: its buttons, labels, the tempo, key and tuning it found, the loop line and its messages, and "Use as a song's backing track"; its name on the tool button stays "Play Along"). That `songs.*` group is the app's own wording around songs, not the songs themselves: a song's title and notes stay as the file or the built-in list gave them, and lesson text not routed through `t()` stays English. Everything else not yet routed
+screen; `<html lang>` follows it). What is translated (each `group.*` below is a key prefix in the string tables): the app tagline and the start-up failure notice (`app.*`, `boot.*`); the nav bar and its landmark name (`nav.*`); the instrument sheet and its Tools/More headings (`picker.*`); the "Set up input" panel (`setup.*`), its "Set my keyboard's range" button and range line (`range.*`), the input hints (`io.*`), the keyboard help and keyboard-path hand-off (`kbd.*`) and the microphone messages such as blocked or not found (`mic.*`, `audio.*` for "Sound stopped", `tuner.*`); the practice stage, its tap pad and replay button (`stage.*`), the side panel with End session and the energy readout (`side.*`, `energy.*`, `break.*`), the level card (`level.*`), the practice option rows (session length, Show, Hands, Play in time; `opt.*`), the wrong-note hints (`wrongNote.*`, `hint.*`) and the written "how to play this" charts (`how.*`, `howInline.*`, `fingerings.*`); the "Today: ..." plan line (`plan.*`) and the coach lines around a level-up and a session start (`coach.*`: the level-up note, the warm-up and long-day notes, the 45-minute cap); the reset button, its confirmation and the sidebar backup and reset controls (`reset.*`, `rail.*`), the "Erase all my data" button and its question (`erase.*`), the backup/restore messages (`backup.*`), the save-failed notice (`storage.*`) and the update-check messages (`update.*`); every label on the Settings screen (`settings.*`), "Copy diagnostics" (`diag.*`), the general error notice (`error.*`); the whole Progress screen including its printable weekly report (`history.*`) and its small stats (`stats.*`); the keyboard path (`pathway.*`); the "not yet checked by a player" review labels (`review.*`); the marks on a played note, such as "Early" and "Late" (`verdict.*`), and the spoken text for what to play next (`cue.*`); the Play view's Picture / Sheet music / Both choice, its kit, fretboard and keyboard pictures' words, the hand letters, the microphone line, its spoken line and its warning (`play.*`); the Songs "Wait for me" switch, its lines and Skip this one (`wait.*`) and the row of marks a try shows (`marks.*`); the lines Practice says at the end of a drum or rhythm bar, such as "2 missed" and "Clean bar. Average 12 ms early." (`bar.*`); the drum kit's set-up sheet, its piece names, its help text and the word "flam" Practice writes under a flam (`kit.*`); the Ear training screen's own labels, buttons and status lines (`ear.*`; the exercise prompts, level names and "why" text stay English); the Metronome tool (`metronome.*`); the Songs screen (`songs.*`: panel titles, buttons, modes, the hand and step wording, the import and pack messages, and the status messages under `songs.say.*`; the names of panels such as "Play Along" stay English, as on screen); and the Play Along screen (`playalong.*`: its buttons, labels, the tempo, key and tuning it found, the loop line and its messages, and "Use as a song's backing track"; its name on the tool button stays "Play Along"). That `songs.*` group is the app's own wording around songs, not the songs themselves: a song's title and notes stay as the file or the built-in list gave them, and lesson text not routed through `t()` stays English. Everything else not yet routed
 through `t()` -- most of the exercise prompts, the remaining coach lines, the "why" sentence after the plan line, the item names in Progress, the teacher summary text -- stays in English whichever language is picked. The Spanish table is a
 machine-translated first pass that has not yet been reviewed by a native speaker; a unit test
 fails if any English string lacks a Spanish one. `src/index.html`'s own
@@ -681,9 +681,12 @@ checked on each row. A one-hand lesson carries on from its own saved place, and 
 replaces that saved place rather than starting a second one. A melody-only song shows no Hands
 control.
 
-In Learn and Rehearse, a **"How to play this"** button under the current step expands the same
+In Learn and Rehearse, on an instrument the Play view does not draw (bowed strings, wind, brass,
+voice, harmonica, mallets), a **"How to play this"** button under the current step expands the same
 "How to play it" diagram and description shown elsewhere in the app, for the lesson's instrument
 and the step's first note, using the saved capo, tuning, left-handed setting and harmonica key.
+The drum kit, the guitar family and the keyboard have no such button: the Play view's picture
+(below) replaced it.
 It shows the "Not yet checked by a player" line for an instrument no musician has reviewed yet.
 The "How this one works" line under every instrument's name shows the same label for an instrument
 no musician has reviewed yet, read from the same record field.
@@ -1265,9 +1268,10 @@ read back, `src/ui/fingerings/setup.js`'s `readFingeringSetup` re-checks each fi
 that instrument allows today and replaces any field that fails with its default (capo 0,
 standard tuning, right-handed): a capo outside 0-11, a tuning the instrument does not offer, or a
 corrupt entry. The same saved setup is what Songs arranges a song for and what a drill's "How to
-play this" peek draws (`instrumentSetup()` in the same file). Mirroring the trainer's own
+play this" peek draws (`instrumentSetup()` in the same file). The trainer's own
 fretboard canvas (the practice view drawn in `src/app.js`, separate from this reference panel)
-and capo-aware trainer tasks are still out of scope.
+follows the same capo, tuning and left-handed choice: its string items count frets from the capo
+and name the tuned strings (see "One cue list behind every Songs view").
 
 ## Show me: asking for help
 
@@ -1576,9 +1580,24 @@ height, and the canvas is taller for the kit than for other instruments. Every p
 included, is at least 24 CSS px across even on a 320x568 phone with a bar showing. Where each piece sits is one
 table in `src/instruments/how/drum-kit.js`.
 
-To match your kit, choose **Drum kit → Set up input → My drum kit**. Pick the
-standard layout or compact electronic kit, and turn on **Left-handed (mirror)**
-to swap sides. The compact preset has closer rack toms and a smaller kick tower.
+To match your kit, choose **Drum kit → Set up input → My drum kit**. First say
+**What kind of kit?**: **Acoustic kit** (the default) or **Electronic kit**. The
+choice only changes the words in How to play it and the Songs help: an electronic
+kit is described as pads with a kick pedal and a hi-hat pedal, and the words never
+ask for a rim shot or a cymbal bell. Then pick a **Layout**: **Standard kit**,
+**Compact electronic kit**, or **4 drums, 3 cymbals (electronic)**, and turn on
+**Left-handed (mirror)** to swap sides. Picking **4 drums, 3 cymbals (electronic)** sets
+**What kind of kit?** to **Electronic kit** as well; picking another layout leaves the kit type as it
+is. The compact preset has closer rack toms
+and a smaller kick tower. The 4-drum, 3-cymbal preset is a small e-kit (for
+example the Xkorce kit): snare front left, high and mid tom side by side over a
+kick pad, floor tom on the right, hi-hat on the left with its pedal, crash up and
+left of the toms, ride on the right; same-size pads are drawn the same size. The
+layouts are one table (`KIT_PRESETS` in `src/instruments/how/kit-presets.js`):
+each row overrides the standard positions per piece, and a new layout is a new
+row plus its name (`kit.<id>`) in the locale tables, no code. The kit type is
+saved as `type: 'electronic'` in the kit preferences only when chosen (acoustic is
+not stored, so older profiles read back unchanged).
 Uncheck pieces to hide them from the idle drawing. A hidden piece reappears when
 a lesson or reference diagram uses it; hiding it does not remove notes from a
 beat or change scoring. The practice drawing, click targets, How to play it and
@@ -1773,7 +1792,13 @@ written", "Transposed to G", "3 notes skipped" -- never a guessed score.
 The songs panel (`src/ui/songs.js`) shows one "Play it on…" card per ready
 instrument (the card row is `renderPlayItOnCards` in `src/ui/songs/open-request.js`, shared with the review screen in `src/ui/songs/review.js`), badge included, on a lesson's first (listen) step, before the
 learner has attempted anything; picking a card starts that same song on the
-chosen instrument without leaving the panel.
+chosen instrument without leaving the panel. Only the card for the instrument in
+use shows, first; the rest are behind one **Other instruments (N)** button beside it, which
+stays where it is when the cards open below and then reads **Hide other instruments**. It is
+already open when the instrument in use cannot play the part (that lesson points
+to these cards). With no instrument in use, every card shows. A drum part still
+lists the drum kit only, so a drum lesson on the kit shows no "Play it on…" row at all (the
+review screen, where the card starts the practice, keeps it).
 
 `src/song/eval/fidelity.js`'s `fidelityReport(sourceNotes, song, partId, instrument)`
 is a pure, non-user-facing measurement of the same divergence (worded for the learner only by
@@ -1829,6 +1854,202 @@ The cues run on the same clock the judge marks hits with (`cueClock` in `src/cor
 time minus the calibrated latency, and the learned offset in the trainer), so a line reaching a note
 is what "on time" means. None of this changes how a hit is scored. With reduced motion on, the line
 and the runway step by the beat instead of sliding, and the next drum simply lights in place of a ring.
+Each step lands exactly on the note's own time, so a drum sits on the line for its whole turn
+(`tests/unit/beat-guide-steps.test.mjs`; before, for some try start times it sat a hair past the line
+and the strip showed the drum before). The strip's drum names fit in their column ("Hi-hat closed"
+and the Spanish names included); a name too long for the column is drawn smaller, never squeezed.
+On the kit picture, a "next" tag never covers the name of a drum the step uses, nor the hi-hat's small
+"open" and "pedal" words (`tests/unit/play-view-tags.test.mjs`).
+
+### One cue list behind every Songs view
+
+`src/song/cue-list.js` builds, once per step, the list of what to play: each moment's time (from the
+judge's own clock), its drums, string and fret, key and hand, or chord shape, what the judge accepts
+for it (either hi-hat on a kit that sends one note for both; any place giving the pitch on a
+microphone), whether the current input can check it (a microphone cannot name toms, crash or ride),
+and what the step may show (Check: nothing past the count-in; a rhythm step: no note, string or pad
+names). The tab, the kit staff, the strum view's chord shapes and the beat guide read it, so they
+cannot disagree with each other or with the judge. Smaller single tables sit under it:
+`src/core/drum-table.js` (drum names, strip order, staff line, notes, what a microphone can name),
+`src/core/strings.js` (string numbers: 1 is the highest string, as on a tab), `src/core/timing-windows.js`
+(every timing window Songs and Practice use) and `src/core/verdicts.js` (the marks on a played note,
+each with words, a colour and a shape). This changes nothing on screen yet, except that a chord shape
+on a ukulele, bass, mandolin or banjo now names each string by its note (as the guitar's always did)
+instead of a number counted from the lowest string, which disagreed with the tab.
+Proof: `node --test tests/unit/cue-list-*.test.mjs` (tables, imports, agreement and round trip over every
+starter song, groove, chord chart and imported drum file, settings, modes, timing).
+
+### Wait for me, marks as you play, and a try that ends by itself
+
+These run in a Songs try, on the step's one cue list (`src/ui/songs/try-run.js` wires them).
+
+- **Wait for me** (`src/song/wait-clock.js`, `src/song/wait-gate.js`). A switch under **Your turn** on a
+  timed step that judges what you play, in Learn and Rehearse. It is not offered in Check (no help
+  there), on an in-order step (it waits already), on a strum step (a chord never holds) or on "clap the
+  rhythm" (any sound is right). It is saved with your settings and goes into a backup. When it is on,
+  the song clock runs until the next cue is due, then holds there until you play what that cue accepts.
+  The picture, the strip, its clicks, the other hand's notes and the backing recording all follow the
+  held clock: the recording plays from each held note to the next and starts again only once that note
+  is played. A wrong drum or note does nothing. "Waiting for: ..." names what it waits for. It never
+  traps you: a cue the input cannot check (toms, crash or ride on a microphone) never holds, and a
+  line on a microphone drum step says so; **Skip this one**, the space bar and a foot switch always
+  move on (while a try waits, Space skips instead of stopping the try; **Stop and check** is still on
+  screen). Drums struck together must land within 150 ms of each other; a microphone hears them as one
+  hit, so one is enough. A held note is marked on what you played and the order, not its timing (one
+  line says so while the switch is on), timing shows as "Not assessed (Wait for me was on)", the try is
+  logged as guided practice, and the tempo ladder keeps its rate. Passing a step this way still moves
+  the lesson on. A wrong hit while it waits still counts as an extra (the pass rule is unchanged), so
+  on a step that allows none it can fail the try; when that is the only reason, the result says so in
+  one line ("The extra notes you played while it waited are what failed this one."). With the switch
+  off, a drum try failed only by extra hits says so the same way ("The extra hits you played are what
+  failed this one."). Either way the lines under the result show each dim as it was (a right drum
+  still reads "Which drum: Right") and a last line names the extras ("Extra hits: Miss (1 more than
+  this step allows)"); what is logged for Progress is unchanged. With a MIDI kit
+  connected, or once the kit has sent a note in this try, the microphone never releases a held beat:
+  it hears the room and the e-kit's own sound.
+- **Marks as you play** (`src/song/live-marks.js`, drawn by `src/ui/songs/try-marks.js`). Outside Check,
+  each cue gets its mark as it happens: a row of marks under the strip, the newest one in words, a mark
+  on the strip's block, and on the drum picture a mark on the pad you hit last (a microphone sound the
+  judge forgives has no mark and leaves that one in place). Each mark has its own
+  shape and colour (on time, early, late, missed, wrong, extra), never colour alone. A mark is what the
+  final judge would say if the try ended then, read through the same rule as Practice (`markFor`): a hit
+  more than 150 ms off is "missed", and a wrong note at the right moment is "wrong" (before, Songs said
+  "missed" plus an extra), so the same note at the same moment gets the same mark in both. On notes a
+  mark can still change until the try ends, so until then it is drawn as a plain ring ("Heard"); on
+  drums it is fixed once the clock is halfway to the next beat. The result shows the same row, built
+  from the result itself by the same rule, so it equals the marks at the end of the try. A key under
+  the row shows each mark in use with its word (on time, early, late, missed, wrong, heard). The
+  result line's "N of M notes" counts the notes marked on time, early or late, from the same reading
+  (`judgeTry`), so it always matches the row (before, it counted every note the judge paired, including
+  a hit more than 150 ms off or on the wrong drum). While a beat is held, a wrong drum shows on the
+  strip and the row as well as on the pad (the moment allowed for a partner drum runs on the wall
+  clock, not the held song clock). The row goes when the lesson moves to another step; the bar strip
+  stays with the verdict line.
+- **A try ends by itself** (`src/song/auto-end.js`) one beat after the last note ends (in wait mode
+  that moves with the held clock). Steps with no clock end 1.5 seconds after the last note is played.
+  **Stop and check** stays.
+- **Drums in order.** That step's judge takes your hits in order, as many per beat as the beat has drums,
+  right or wrong, and its pass rule allows no wrong or extra hit. The picture now does the same: a wrong
+  hit moves NOW on and its beat is marked wrong, so the picture and the score agree. (Before, the
+  picture waited on the right drum while the score had already counted the wrong one.)
+
+Proof: `node --test tests/unit/wait-clock.test.mjs tests/unit/wait-gate.test.mjs tests/unit/live-marks.test.mjs tests/unit/live-marks-practice.test.mjs tests/unit/live-marks-count.test.mjs tests/unit/try-run.test.mjs tests/unit/auto-end.test.mjs tests/unit/wait-pref.test.mjs`.
+The live-marks test plays thousands of generated tries (right, early, late, missed, wrong, extra and
+doubled notes) on drums over MIDI and a microphone, guitar and keyboard, and checks the live marks
+against the final judge. In a real browser: `tests/characterization/songs-wait-mode.test.mjs` (holds,
+wrong drum, Skip, Space, the microphone limit, Check, the saved choice and backup, marks equal the
+result, the end on its own) and `tests/characterization/songs-wait-backing.test.mjs` (the recording
+waits with the clock). None of this has been tried on a real kit, keyboard or guitar.
+Practice (the trainer in `src/app.js`) has no cue list, because it builds its own exercises, but it reads
+the same tables, and the import rule covers it too (only drum-table reads for names and keys, and input
+or repeat rules from `src/instruments/drum-kit.js`, each with a written reason; no string arithmetic of
+its own). A string item ("string 6, fret 1") becomes a note through the same `src/core/strings.js`
+function the cue list uses, on the saved tuning and capo, and the fretboard draws its rows with the same
+left-handed rule as How to play it. Under a capo the fret counts from the capo, as on the tab: string 6
+fret 1 with a capo on 2 is G2, string 1 open is the string at the capo, and the trainer board numbers
+its frets from the capo (before, it asked for the note from the nut, which a capo'd string cannot play,
+and lit every place with that letter). An alternate tuning names and checks the tuned string (drop D:
+string 6 open is D2). The drum bar judge is `src/core/kit-judge.js`; the dot under each judged drum
+note and every mark take the one rule `markFor` in `timing-windows.js` (on time under 60 ms, as in
+Songs; the dot used to turn yellow past 50 ms), and the "early" and "late" words under a judged
+rhythm bar come from the locale tables (`verdict.earlyMark`, `verdict.lateMark`), at least 12 CSS px
+on a phone (they were about 5). The word "flam" over a flam and the lines a judged drum or rhythm bar
+ends with ("2 missed", "wanted Snare, heard Kick", "Clean bar. Average 12 ms early.") come from the
+tables too (`kit.flam`, `bar.*`). Practice's kit
+drawing and the set-up sheet's are checked piece by piece for every layout, hand and hidden piece.
+Proof: `node --test tests/unit/practice-songs-agreement.test.mjs tests/unit/kit-draw-agreement.test.mjs`
+and `tests/characterization/{kit-practice-agrees,practice-canvas-words,trainer-fretboard-setup}.test.mjs`.
+### Drum Play view
+
+A drum kit lesson in Songs shows your kit as a picture right under the step title, with nothing to
+open: your saved layout, kit type, hidden pieces and left-handed mirror, full width on a phone. While
+the app plays the passage (**Play it**, **Watch and listen**) and while you play a timed try, the
+drums to hit now are filled inside a solid ring and the next ones carry a dashed ring and the word
+"next"; two drums played together (kick and hi-hat) light together. The strip under it names each
+drum on its own row, marks the next block with the same dashed outline, and runs during **Watch and
+listen** too. On the "in order, any speed" step the first beat is lit and moves on only when every
+drum of it has been hit right; a wrong drum leaves it where it is. A ring never runs through the
+hi-hat's small "open" or "pedal" word (a gap is cut round each), and the "next" tag is as wide as its
+word in the language in use. Check shows no picture, nothing
+lit and no strip. **Show: Picture / Sheet music / Both** picks the view (Picture to start with); the
+choice is kept with your settings and in the progress file. The old "How to play this" panel is gone
+from drum lessons (other instruments keep it), and the timed rhythm step on a kit is called "Play the
+beat in time", since it is judged on the drums too.
+
+Every view reads the step's one cue list, built once in `src/ui/songs.js`; `src/song/cue-follow.js`
+holds the one rule for what is now and next. Each view stamps what it shows (`data-cue`, `data-now`,
+`data-next` on the picture and the strip), and a check compares the stamps with the list for every
+beat, on the first screen refresh after it starts (`cuesToCheck`); if the tab stalls past several
+beats, the check draws and compares each of them in turn, so no beat goes unchecked. If they disagree, the targets come off, the sheet music shows with the line
+"This screen could not be drawn reliably.", and the mismatch is logged with the prefix
+`[band-coach] play view:`, so a wrong drum is never shown. This is checked in a test browser only;
+nobody has played it on a real kit yet.
+Proof: `node --test tests/unit/cue-follow.test.mjs tests/unit/play-view-pref.test.mjs
+tests/characterization/songs-drum-play-view.test.mjs tests/characterization/songs-drum-play-layout.test.mjs`.
+
+### Play view: guitar family, keyboard and chord songs
+
+A Songs lesson on a guitar, bass, ukulele (any of them), mandolin or 5-string banjo shows a fretboard
+right under the step title, full width on a phone: string 1 on top as on a tab (string 6 on top for a
+left-handed player, as in Practice), each string named by its number and the note it sounds in your
+saved tuning with the capo on (drop D names string 6 D; with capo 2 it reads E, as Practice, the strip,
+the tab and the chord words also name it), the nut on the left, and only the frets the step needs (at
+most eight at a time). Under a capo the frets behind it are dimmed and the fret numbers count from it,
+as the tab does. On a 5-string banjo the short 5th string starts at the 5th fret (a dotted line runs to
+it) and is only ever played open; the board always reaches that fret. What to play now is
+one filled dot per note at the string and fret the tab chose, with the fret number inside (never every
+place that gives the pitch); an open string is a ring left of the nut marked 0; in a chord, a string
+left out has an X at the nut. What comes next has a dashed ring and the word "next"; one fret from the
+note being played the ring shrinks so the two never overlap. A step that ranges wider than the screen
+starts on the frets its first notes need and moves its window only when the next note would fall
+outside it. During a try the note played last gets its mark on its dot (a neutral "Heard" ring until
+the try ends, as in the row of marks; a wrong note is marked on the dot being asked for). On an untimed
+"Play the notes, any speed" step the dot moves on each right note during a try (a wrong note leaves it
+waiting, as the judge reads it). On a
+microphone one line says that it hears the note, not the string, so the same note on another string
+also counts.
+
+A keyboard lesson shows a strip of keys around the step's notes: the keys to play now are filled inside
+a solid outline (with R or L on them when the song has two hands), the next ones have a dashed outline
+and the word "next" above; the "Right hand: 3 2 1" finger line stays under it. A key still held from an
+earlier note (a left-hand note under a moving right hand) stays lit, paler, with the word "hold" above.
+During a try the key played last carries its mark, and the untimed in-order step moves on each right note,
+as on the fretboard.
+
+The strip under the picture names every block: for the guitar family one row per string (string 1 on
+top, mirrored with the picture for a left-handed player) with the fret on each block, an open string's 0
+in a ring; for the keyboard each block's letter, spelled as the staff spells it, and its hand when the
+song has two. It is taller on a phone. **Show: Picture / Sheet music / Both** works as on the drums:
+Sheet music is the staff and, for the guitar family, the tab, now drawn sharp with 16-pixel fret numbers,
+the notes spread across the width by time, each string's letter at the left and an open string's 0 in a
+ring; while the music runs the tab boxes the notes being played (solid) and the next ones (dashed). A
+note the arranger found no comfortable place for is left out of the fretboard, the strip and the tab
+alike, and counted in the tab's spoken label.
+
+A chord song (strum-along) shows a chord box for each chord, in the order they come: strings low to
+high from the left (mirrored for a left-handed player), four frets, a dot per fretted string, O above a
+string played open, X above one not played, and the base fret beside a shape away from the nut. The box
+of the chord being strummed has a solid frame, the next one a dashed frame and the word "next"; they
+follow **Play it**, **Watch and listen** and a timed try. The shapes in words stay for screen readers. A
+keyboard's chord song keeps the words only (no box). The shapes follow your capo and tuning: with capo 2
+a sounding A is fingered as a G shape (frets counted from the capo), and drop D gives drop-D shapes;
+every shape uses only notes of the chord, the root lowest on a guitar, no muted string above the lowest
+one played, within five frets. A ukulele (and a banjo) gets the standard shapes with every string played
+where it can be (C 0003, G 0232, F 2010, Am 2000). During a try the strum row lights the strum on the
+same clock as the boxes; what comes next is the box's "next" tag and the screen reader's line, not a
+separate "Next:" row.
+
+All of these read the step's one cue list, so the picture, the tab, the strip and the chord boxes cannot
+name a different string, fret, key or chord from each other or from the judge; each stamps what it drew
+and the same guard as the drums takes the targets off if one ever disagrees. Check shows none of it. A
+rhythm step ("Clap the rhythm") shows no fretboard, keyboard, tab, finger line or "How to play this", and
+its strip has one plain row. This is checked in a test browser only; nobody has played it on a real
+guitar, bass, ukulele or keyboard yet. The fretboard's left-handed layout mirrors the strings top to
+bottom (as Practice and the Fingerings panel do), not the nut left to right.
+Proof: `node --test tests/unit/play-layout.test.mjs tests/unit/cue-list-play-view.test.mjs
+tests/unit/cue-follow.test.mjs tests/characterization/songs-strings-play-view.test.mjs
+tests/characterization/songs-strings-play-layout.test.mjs tests/characterization/songs-strings-play-agree.test.mjs
+tests/unit/play-view-fix2.test.mjs tests/characterization/songs-play-fix2.test.mjs`.
 
 ## Rhythm vocabulary
 
