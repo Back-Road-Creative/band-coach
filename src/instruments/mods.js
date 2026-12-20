@@ -268,6 +268,6 @@ export function buildMods() {
   for (const row of WIND_MODS) MODS[row[0]] = windMod(...row);
   // Drum kit (src/instruments/drum-kit.js): a percussion-staff bar like rhythm reading, but each
   // note names a drum, so task 'kit' judges WHICH piece and WHEN (startKitBar/tickKitBar in src/app.js).
-  MODS['drum-kit'] = { name: instrumentById['drum-kit'].name, tag: 'MIDI / keys / mic', color: '#f08a4b', input: 'mic+midi', kit: true, help: 'Drum kit: plug in an electronic kit over MIDI, use the keys (F kick, J snare, D closed hat, E open hat, C hat pedal, U high tom, I mid tom, K floor tom, R crash, O ride), click the drawn kit, or press Connect and play a real kit in front of your microphone. Read the bar, listen to the count, play it. Marks under the notes: green on time, yellow a little early or late, red missed or the wrong drum. Through a microphone the app hears kick, snare and hi-hat only; a tom, crash or ride comes back as a hit with no drum name, so a level that needs one of those still passes it on time, just without naming the drum -- for a chart that grades which drum, plug in MIDI or use the keys instead.', levels: KIT_LEVELS.map(l => Object.assign({ task: 'kit' }, l)) };
+  MODS['drum-kit'] = { name: instrumentById['drum-kit'].name, tag: 'MIDI / keys / mic', color: '#f08a4b', input: 'mic+midi', kit: true, get help() { return t('kit.help'); }, levels: KIT_LEVELS.map(l => Object.assign({ task: 'kit' }, l)) };
   return MODS;
 }

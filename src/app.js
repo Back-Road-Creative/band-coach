@@ -1404,7 +1404,7 @@ import { register as registerPathway } from './ui/pathway.js';
       task.els.forEach(e => { const mine = bar.onsets.filter(o => o.el === e), ext = extra.filter(tp => tp.t >= bar.playAt + e.b0 * bar.spb - 0.05 && tp.t < bar.playAt + (e.b0 + e.info.beats) * bar.spb - 0.05).length, miss = mine.filter(o => o.hit === null).length; misses += miss; e.rt = 1; if (miss || ext) { e.q = 0; e.failed = true; } else e.q = mine.length ? clamp(1 - 0.4 * mean(mine.map(o => Math.abs(o.hit))) / win, 0.6, 1) : 1; });
       if (!bar.taps.length) sess.idleBars++; else sess.idleBars = 0;
       if (deltas.length) { sess.cal = sess.cal.concat(deltas); if (sess.cal.length >= 12) { const med = median(sess.cal); sess.cal = []; if (Math.abs(med) > 0.02) S.offset = clamp(S.offset + med * 0.5, -0.15, 0.15); } }
-      const bias = deltas.length ? mean(deltas) : 0; say(misses === 0 && !extra.length ? 'Clean bar. Average ' + Math.round(Math.abs(bias) * 1000) + ' ms ' + (bias < 0 ? 'early' : 'late') + '.' : (misses ? misses + ' missed' : '') + (misses && extra.length ? ', ' : '') + (extra.length ? extra.length + ' extra tap' + (extra.length > 1 ? 's' : '') : '') + '. Trouble spot: ' + (task.els.filter(e => e.failed)[0] || task.els[0]).info.label + '.', misses === 0 && !extra.length ? 'ok' : 'no');
+      const bias = deltas.length ? mean(deltas) : 0; say(misses === 0 && !extra.length ? cleanBar(bias) : (misses ? tl('bar.missed', { n: misses }) : '') + (misses && extra.length ? ', ' : '') + (extra.length ? extra.length + ' extra tap' + (extra.length > 1 ? 's' : '') : '') + '. Trouble spot: ' + (task.els.filter(e => e.failed)[0] || task.els[0]).info.label + '.', misses === 0 && !extra.length ? 'ok' : 'no');
       if (sess.idleBars >= 2) { sess.idleBars = 0; task.done = true; takeBreak('away'); return; }
       task.idx = task.els.length; finishTask(); nextTaskAt = now() + 0.4;
     }
@@ -1429,7 +1429,7 @@ import { register as registerPathway } from './ui/pathway.js';
       const extra = bar.taps.filter(tp => !tp.used), misses = bar.onsets.filter(o => o.hit === null).length, e = cur();
       e.rt = 1; e.q = misses || extra.length ? 0 : 1; e.failed = !!(misses || extra.length);
       const bias = deltas.length ? mean(deltas) : 0;
-      say(misses === 0 && !extra.length ? 'Clean bar. Average ' + Math.round(Math.abs(bias) * 1000) + ' ms ' + (bias < 0 ? 'early' : 'late') + '.' : (misses ? misses + ' missed' : '') + (misses && extra.length ? ', ' : '') + (extra.length ? extra.length + ' extra tap' + (extra.length > 1 ? 's' : '') : '') + '.', misses === 0 && !extra.length ? 'ok' : 'no');
+      say(misses === 0 && !extra.length ? cleanBar(bias) : (misses ? tl('bar.missed', { n: misses }) : '') + (misses && extra.length ? ', ' : '') + (extra.length ? extra.length + ' extra tap' + (extra.length > 1 ? 's' : '') : '') + '.', misses === 0 && !extra.length ? 'ok' : 'no');
       if (!bar.taps.length) sess.idleBars++; else sess.idleBars = 0;
       if (sess.idleBars >= 2) { sess.idleBars = 0; task.done = true; takeBreak('away'); return; }
       task.idx = task.els.length; finishTask(); nextTaskAt = now() + 0.4;
@@ -1442,6 +1442,8 @@ import { register as registerPathway } from './ui/pathway.js';
   // Names and computer keys from the one drum table (src/core/drum-table.js), the one the cue list reads.
   const KIT_KEYS = Object.fromEntries(DRUMS.map(d => [d.pcKey, d.id]));
   const kitName = id => DRUM[id] ? t(DRUM[id].key) : 'a note off the kit';
+  // A clean bar's line: the average miss, early or late.
+  const cleanBar = bias => tl(bias < 0 ? 'bar.clean' : 'bar.cleanLate', { ms: Math.round(Math.abs(bias) * 1000) });
   let kitFlash = { piece: null, at: -1e12 }, kitBox = null, kitLabels = [], kitPieces = [];
   // How many of this bar's beats click: the count-in always, then on through the bar (clicksThrough says when not).
   const barClickCount = micCounts => clicksThrough({ level: S.level, levels: MODS[mod].levels.length, micCounts: micCounts }) ? Math.round((bar.barEnd - bar.t0) / bar.spb) : bar.countBeats;
@@ -1486,12 +1488,12 @@ import { register as registerPathway } from './ui/pathway.js';
     // right drum first, then a hit on another drum inside the window is "wrong drum"; what is left over is extra (src/core/kit-judge.js, marked by the rule Songs uses)
     const deltas = judgeKitBar(bar.onsets, bar.taps, win, KIT_MIC_UNNAMED);
     const all = [].concat(...bar.onsets.map(o => o.res)), misses = all.filter(r => r.miss).length, wrong = all.filter(r => r.wrong), flams = all.filter(r => r.flam !== undefined), extra = bar.taps.filter(tp => !tp.used), e = cur(), bad = misses + wrong.length + flams.length + extra.length, parts = [];
-    if (misses) parts.push(misses + ' missed');
-    if (wrong.length) parts.push(wrong.length + ' on the wrong drum (' + wrong.map(r => 'wanted ' + kitName(r.p) + ', heard ' + kitName(r.wrong)).filter((x, i, a) => a.indexOf(x) === i).join('; ') + ')');
+    if (misses) parts.push(tl('bar.missed', { n: misses }));
+    if (wrong.length) parts.push(tl('bar.wrongDrum', { n: wrong.length, list: wrong.map(r => tl('bar.wanted', { want: kitName(r.p), heard: kitName(r.wrong) })).filter((x, i, a) => a.indexOf(x) === i).join('; ') }));
     if (flams.length) parts.push(flams.length + ' flam' + (flams.length > 1 ? 's' : '') + (flams[0].flam === null ? ' with one hit, not two' : ' ' + Math.round(flams[0].flam * 1000) + ' ms apart; keep the two snare hits within 40 ms'));
     if (extra.length) parts.push(extra.length + ' extra hit' + (extra.length > 1 ? 's' : ''));
     e.rt = 1; e.q = bad ? 0 : 1; e.failed = !!bad; const bias = deltas.length ? mean(deltas) : 0;
-    say(bad ? parts.join(', ') + '.' : 'Clean bar. Average ' + Math.round(Math.abs(bias) * 1000) + ' ms ' + (bias < 0 ? 'early' : 'late') + '.', bad ? 'no' : 'ok');
+    say(bad ? parts.join(', ') + '.' : cleanBar(bias), bad ? 'no' : 'ok');
     if (!bar.taps.length) sess.idleBars++; else sess.idleBars = 0;
     // Repeat a failed bar (kitRepeatStep: normal-table levels only, never a no-hit bar, 3 tries). Readiness is charged once per bar, not once per try: a failed repeat is told to credit() as a warm-up (`warm` skips the model, S.ready and sess.failRun), so three tries cannot also trip the "rough patch" failRun>=5 reset.
     const step = kitRepeatStep(kitRep, { mod: mod, level: S.level, inTable: S.level <= MODS[mod].levels.length, bar: task.kit.bar, failed: !!bad, hits: bar.taps.length });
@@ -1937,7 +1939,7 @@ import { register as registerPathway } from './ui/pathway.js';
       }
       g.save(); g.translate(x0, y0); g.scale(sc, sc); g.strokeStyle = '#c9ced9'; g.fillStyle = '#e9edf6'; g.lineWidth = 1.5 / sc; drawPrimitives(g, bar.staff, {}); g.restore();
       if (!bar.judged) { g.strokeStyle = accent(); g.lineWidth = 3; g.beginPath(); g.moveTo(sweepX, y0); g.lineTo(sweepX, y0 + 130 * sc); g.stroke(); }
-      bar.onsets.forEach((o, i) => { const x = x0 + (bar.noteX[i] || 0) * sc; if (o.flam) { g.fillStyle = '#93a0bd'; font(11 * sc, 700); g.textAlign = 'center'; g.fillText('flam', x, y0 + 10 * sc); } const sk = task.kit.bar.hits[i] && task.kit.bar.hits[i].sticking; if (sk) { g.fillStyle = '#93a0bd'; font(11 * sc, 700); g.textAlign = 'center'; g.fillText(tl('kit.stick.' + sk), x, y0 + 100 * sc); } if (!bar.judged || !o.res) return; g.fillStyle = VERDICTS[kitOnsetVerdict(o.res)].ink; g.beginPath(); g.arc(x, y0 + 122 * sc, 5 * sc, 0, 7); g.fill(); }); }
+      bar.onsets.forEach((o, i) => { const x = x0 + (bar.noteX[i] || 0) * sc; if (o.flam) { g.fillStyle = '#93a0bd'; font(11 * sc, 700); g.textAlign = 'center'; g.fillText(tl('kit.flam'), x, y0 + 10 * sc); } const sk = task.kit.bar.hits[i] && task.kit.bar.hits[i].sticking; if (sk) { g.fillStyle = '#93a0bd'; font(11 * sc, 700); g.textAlign = 'center'; g.fillText(tl('kit.stick.' + sk), x, y0 + 100 * sc); } if (!bar.judged || !o.res) return; g.fillStyle = VERDICTS[kitOnsetVerdict(o.res)].ink; g.beginPath(); g.arc(x, y0 + 122 * sc, 5 * sc, 0, 7); g.fill(); }); }
     // the kit is drawn from the throne in a frame that keeps its shape inside the box (drum-kit.js): drums are heads with a rim, cymbals discs with a bell, pedals footboards, the open hi-hat a square tab resting on the hi-hat disc
     const f = kitFrame(box), m = f.h, thr = { x: f.x + (THRONE.x - THRONE.w / 2) * m, y: f.y + (THRONE.y - THRONE.h / 2) * m, w: THRONE.w * m, h: THRONE.h * m };
     const laid = Object.fromEntries(kitLayout(DB.prefs.kit, requiredKitPieces()).map(q => [q.id, q])), pcs = kitRegions(box, DB.prefs.kit, requiredKitPieces()).map(r => { const flash = kitFlash.piece === r.id && performance.now() - kitFlash.at < 160, c = r.kind === 'circle', p = { id: r.id, shape: r.shape }; return { p, r, x: r.cx, y: r.cy, hw: c ? r.r : r.w / 2, hh: c ? r.r : r.h / 2, rr: c ? r.r : 0, bb: c ? { x: r.cx - r.r, y: r.cy - r.r, w: r.r * 2, h: r.r * 2 } : { x: r.x, y: r.y, w: r.w, h: r.h }, lit: flash || !!cueLit[r.id], flash, hint: r.id === 'hihat-pedal' && want['hihat-closed'] && !want['hihat-pedal'] }; });

@@ -207,3 +207,39 @@ test('when the instrument in use cannot play the part, the other cards are alrea
     delete globalThis.document;
   }
 });
+
+// Fix pass 2, item 8: in a drum lesson the drum kit is the only card, and a "Play it on…" row with one
+// card (the one in use) offers nothing. The lesson asks for the row without a lone card (`hideAlone`)
+// and gets none; the review screen, whose card starts the practice, still gets its one card (above).
+test('in a lesson, a row whose only card is the instrument in use is not drawn; one that offers a way out still is', () => {
+  globalThis.document = { createElement: fakeNode };
+  try {
+    const s = song();
+    s.parts = [{ id: 'drums', name: 'Drums', role: 'percussion', notes: [{ start: 0, dur: 120, midi: 36, piece: 'kick' }] }];
+    assert.equal(renderPlayItOnCards(s, 'drums', 'drum-kit', () => {}, { hideAlone: true }), null);
+    const kbdOnDrums = renderPlayItOnCards(s, 'drums', 'kbd', () => {}, { hideAlone: true });
+    assert.deepEqual(visible(kbdOnDrums).map((c) => all(c, (n) => n.attrs.class === 'panel-songs-instrument-name')[0].textContent), ['Drum kit'], 'an instrument that cannot play the part still sees the drum kit');
+    const stuck = renderPlayItOnCards(song(), 'melody', 'drum-kit', () => {}, { hideAlone: true });
+    assert.equal(visible(stuck).length, READY.length, 'the unplayable part still opens every other instrument');
+    assert.notEqual(renderPlayItOnCards(song(), 'melody', READY[1].id, () => {}, { hideAlone: true }), null);
+  } finally {
+    delete globalThis.document;
+  }
+});
+
+// Fix pass 2, item 9: the button that shows and hides the other cards stays where it was pressed,
+// beside the card in use, instead of dropping below every card once they open.
+test('"Other instruments" sits in the card in use, so it does not move when the other cards open', () => {
+  globalThis.document = { createElement: fakeNode };
+  try {
+    const current = READY[1].id, section = renderPlayItOnCards(song(), 'melody', current, () => {});
+    const card = all(section, (n) => n.tagName === 'li').find((c) => /current/.test(c.attrs.class));
+    const more = moreBtn(section);
+    assert.ok(all(card, (n) => n === more).length === 1, 'the button is inside the card in use');
+    more.listeners.click();
+    assert.equal(more.textContent, 'Hide other instruments');
+    assert.ok(all(card, (n) => n === more).length === 1, 'and stays there once the others show');
+  } finally {
+    delete globalThis.document;
+  }
+});

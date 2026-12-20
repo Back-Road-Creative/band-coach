@@ -72,3 +72,33 @@ test('a guitar lesson shows its own card and one button for the other instrument
   assert.equal(await page.evaluate(`${more}.getAttribute('aria-expanded')`), 'true');
   assert.deepEqual(page.exceptions, []);
 });
+
+// Fix pass 2, item 9: the button stays beside the card in use when the other cards open, rather than
+// dropping below all of them (and the same button then hides them again).
+test('"Other instruments" stays where it was pressed when the cards open, and the same button hides them', async t => {
+  const page = await launchPage(HTML_PATH);
+  t.after(() => page.close());
+  await page.setViewport({ width: 1280, height: 900 });
+  await page.evaluate("window.__coach.setMod('gtr')");
+  await page.evaluate("window.__coach.openPanel('songs')");
+  await page.waitFor("document.querySelectorAll('.panel-songs-row button').length > 0");
+  await page.evaluate("Array.from(document.querySelectorAll('.panel-songs-row button')).find(b => b.textContent === 'Hot Cross Buns').click()");
+  await page.waitFor("document.querySelector('.panel-songs-play-on-more')");
+  const where = () => page.evaluate("(() => { const m = document.querySelector('.panel-songs-play-on-more'), c = document.querySelector('.panel-songs-instrument-card-current .panel-songs-instrument-btn'), a = m.getBoundingClientRect(), b = c.getBoundingClientRect(); return { dx: Math.round(a.left - b.right), dy: Math.round(a.top - b.top), text: m.textContent }; })()");
+  const before = await where();
+  assert.ok(before.dx >= 0 && before.dx < 40 && Math.abs(before.dy) < 30, 'beside the Guitar card: ' + JSON.stringify(before));
+  await page.evaluate("document.querySelector('.panel-songs-play-on-more').click()");
+  const after = await where();
+  assert.deepEqual([after.dx, after.dy], [before.dx, before.dy], 'still beside the Guitar card');
+  assert.equal(after.text, 'Hide other instruments');
+  assert.deepEqual(page.exceptions, []);
+});
+
+// Fix pass 2, item 8: a drum lesson on the drum kit has nothing else to offer, so no "Play it on…" row.
+test('a drum lesson on the kit shows no "Play it on…" row', async t => {
+  const { openDrumSong } = await import('../helpers/drum-play.mjs');
+  const page = await openDrumSong(t);
+  assert.equal(await page.evaluate("!!document.querySelector('.panel-songs-practice h4')"), true);
+  assert.equal(await page.evaluate("document.querySelectorAll('.panel-songs-play-on').length"), 0);
+  assert.deepEqual(page.exceptions, []);
+});

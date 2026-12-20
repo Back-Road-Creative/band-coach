@@ -1421,8 +1421,8 @@ function mountSongsPanel(hostEl, api) {
   // attempted anything, so the badge is always seen before they commit to
   // an instrument. Computed lazily here, only for the song actually open --
   // never for the whole library up front.
-  function renderPlayItOn(song, partId, currentInstrumentId) {
-    return renderPlayItOnCards(song, partId, currentInstrumentId, (instrument) => startPractice(song, partId, instrument, { mode: practice.mode, hands: practice.hands }));
+  function renderPlayItOn(song, partId, currentInstrumentId, opts) {
+    return renderPlayItOnCards(song, partId, currentInstrumentId, (instrument) => startPractice(song, partId, instrument, { mode: practice.mode, hands: practice.hands }), opts);
   }
 
   // Shared restart used by the mode control (a click on a DIFFERENT mode
@@ -2057,9 +2057,8 @@ function mountSongsPanel(hostEl, api) {
     // out of a phone's first screen even once the library (above) stopped
     // doing the same. Still exactly one step's worth of scrolling, still
     // shown only on the lesson's first (listen) step, same as before.
-    if (stepIndex === 0) {
-      practiceSection.appendChild(renderPlayItOn(practice.song, practice.partId, practice.instrumentId));
-    }
+    const playOn = stepIndex === 0 && renderPlayItOn(practice.song, practice.partId, practice.instrumentId, { hideAlone: true }); // none when the instrument in use is the only card
+    if (playOn) practiceSection.appendChild(playOn);
   }
 
   // A demo or transfer step (src/core/teaching.js interludeAfter): never
