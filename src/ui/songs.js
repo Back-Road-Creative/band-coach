@@ -70,7 +70,7 @@ import { guideSpec, clicksThrough } from '../core/beat-cues.js';
 import { isTimedStep, buildCueList } from '../song/cue-list.js';
 import { cuePieces, untimedCues } from '../song/cue-follow.js';
 // Part C: wait mode, live marks and the end on its own, on the step's one cue list.
-import { createTryRun } from './songs/try-run.js';
+import { createTryRun, heldExtrasOnly } from './songs/try-run.js';
 import { marksRow, stripMarks, padMark } from './songs/try-marks.js';
 import { resumeRuns, waitAllowed } from '../song/wait-gate.js';
 import { judgeTry, verdictOf, cueMarks } from '../song/live-marks.js';
@@ -2719,7 +2719,7 @@ function mountSongsPanel(hostEl, api) {
     stopFollow();
     if (practice.beatGuide) practice.beatGuide.stop();
     const cueList = kit ? drumCueList(step) : undefined, list = cueList || tryCueList(step);
-    const run = practice.run = createTryRun({ list, notes: handSplit(step).step.notes, judgeOptions: judgeOptionsFor(step), passRule: step.passRule, wait: waitOnFor(step), startSec: practice.recordStartSec, latencyMs: practiceLatencyMs(), now: api.now });
+    const run = practice.run = createTryRun({ list, notes: handSplit(step).step.notes, judgeOptions: judgeOptionsFor(step), passRule: step.passRule, wait: waitOnFor(step), startSec: practice.recordStartSec, latencyMs: practiceLatencyMs(), now: api.now, midiKit: () => kit && api.midiConnected() });
     Object.assign(run, { list, step });
     practice.lastFed = null;
     practice.marksView = marksOnFor(step) && !step.strum ? marksRow(list.cues, !kit && !onsetsOnly) : null;
@@ -2982,7 +2982,8 @@ function mountSongsPanel(hostEl, api) {
     // -- instead of the generic retry prompt, so the learner knows the
     // ONE thing to work on next.
     const strumFix = !passed && result && step.strum ? strumCorrection(result) : null;
-    const correction = !passed && result ? (step.strum ? (strumFix && t(strumFix.key, strumFix.params)) : firstCorrection(result, step.passRule)) : null;
+    // Wait for me: a fail that came only from extra hits while it waited says so (the pass rule stands).
+    const correction = !passed && result ? (step.strum ? (strumFix && t(strumFix.key, strumFix.params)) : practice.tryWaited && heldExtrasOnly(result, step.passRule) ? t('wait.heldExtras') : firstCorrection(result, step.passRule)) : null;
     sayVerdict(passed
       ? (result ? t(step.strum ? 'songs.say.verdictNiceChords' : 'songs.say.verdictNiceNotes', { hit: result.marked ?? result.hitCount, judged: result.judgedCount }) : t('songs.say.verdictNice'))
       : correction || t('songs.say.verdictRetry'), passed ? 'ok' : 'no');
