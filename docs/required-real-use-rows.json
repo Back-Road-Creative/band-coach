@@ -6,6 +6,9 @@
     "G2 real guitar strum-along",
     "Hand check: backing track and strum-along",
     "S1: packaged app separates a real song on a Windows machine",
-    "Hand check: muted part"
+    "Hand check: muted part",
+    "P1 drums: which pad next, within five seconds",
+    "P2 guitar: which string and fret next, within five seconds",
+    "P3 Wait for me never held on a note you had played"
   ]
 }

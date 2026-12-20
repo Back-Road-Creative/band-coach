@@ -1866,30 +1866,51 @@ instead of a number counted from the lowest string, which disagreed with the tab
 Proof: `node --test tests/unit/cue-list-*.test.mjs` (tables, imports, agreement and round trip over every
 starter song, groove, chord chart and imported drum file, settings, modes, timing).
 
-### Wait for me, marks as you play, and a try that ends by itself (not on screen yet)
+### Wait for me, marks as you play, and a try that ends by itself
 
-Three pure modules read the cue list. None is wired into a screen yet.
+These run in a Songs try, on the step's one cue list (`src/ui/songs/try-run.js` wires them).
 
-- **Wait for me** (`src/song/wait-clock.js`). The song clock runs until the next cue is due, then holds
-  there until the input that cue accepts arrives, and carries on from that point. The backing track,
-  click and picture follow the held clock. A wrong drum or note does nothing. It never traps you:
-  a cue the input cannot check (toms, crash or ride on a microphone) never holds, nor does a chord,
-  because judging a strum needs audio. **Skip this one** always moves on. Drums struck together
-  (kick and hi-hat) must all land within 150 ms of each other. A microphone hears them as one hit,
-  so one hit it accepts is enough. A hit up to 150 ms before the cue counts, so the clock never
-  holds for a note you just played.
-- **Marks as you play** (`src/song/live-marks.js`). Each note's mark (on time, early, late, missed,
-  wrong drum, extra) is what the final judge would say if the try ended at that moment, so at the end
-  the marks are the final result, note for note. The judge can re-pair a note when a later one
-  arrives, so a mark can still change, but only when you play something. On drums a mark is fixed once
-  the clock is halfway to the next beat. On notes it is fixed when the try ends.
-- **A try ends by itself** (`src/song/auto-end.js`) one beat after the last note ends. Steps with no
-  clock end 1.5 seconds after the last note is played. **Stop and check** stays.
+- **Wait for me** (`src/song/wait-clock.js`, `src/song/wait-gate.js`). A switch under **Your turn** on a
+  timed step that judges what you play, in Learn and Rehearse. It is not offered in Check (no help
+  there), on an in-order step (it waits already), on a strum step (a chord never holds) or on "clap the
+  rhythm" (any sound is right). It is saved with your settings and goes into a backup. When it is on,
+  the song clock runs until the next cue is due, then holds there until you play what that cue accepts.
+  The picture, the strip, its clicks, the other hand's notes and the backing recording all follow the
+  held clock: the recording plays from each held note to the next and starts again only once that note
+  is played. A wrong drum or note does nothing. "Waiting for: ..." names what it waits for. It never
+  traps you: a cue the input cannot check (toms, crash or ride on a microphone) never holds, and a
+  line on a microphone drum step says so; **Skip this one**, the space bar and a foot switch always
+  move on (while a try waits, Space skips instead of stopping the try; **Stop and check** is still on
+  screen). Drums struck together must land within 150 ms of each other; a microphone hears them as one
+  hit, so one is enough. A held note is marked on what you played and the order, not its timing (one
+  line says so while the switch is on), timing shows as "Not assessed (Wait for me was on)", the try is
+  logged as guided practice, and the tempo ladder keeps its rate. Passing a step this way still moves
+  the lesson on.
+- **Marks as you play** (`src/song/live-marks.js`, drawn by `src/ui/songs/try-marks.js`). Outside Check,
+  each cue gets its mark as it happens: a row of marks under the strip, the newest one in words, a mark
+  on the strip's block, and on the drum picture a mark on the pad you hit last. Each mark has its own
+  shape and colour (on time, early, late, missed, wrong, extra), never colour alone. A mark is what the
+  final judge would say if the try ended then, read through the same rule as Practice (`markFor`): a hit
+  more than 150 ms off is "missed", and a wrong note at the right moment is "wrong" (before, Songs said
+  "missed" plus an extra), so the same note at the same moment gets the same mark in both. On notes a
+  mark can still change until the try ends, so until then it is drawn as a plain ring ("Heard"); on
+  drums it is fixed once the clock is halfway to the next beat. The result shows the same row, built
+  from the result itself by the same rule, so it equals the marks at the end of the try.
+- **A try ends by itself** (`src/song/auto-end.js`) one beat after the last note ends (in wait mode
+  that moves with the held clock). Steps with no clock end 1.5 seconds after the last note is played.
+  **Stop and check** stays.
+- **Drums in order.** That step's judge takes your hits in order, as many per beat as the beat has drums,
+  right or wrong, and its pass rule allows no wrong or extra hit. The picture now does the same: a wrong
+  hit moves NOW on and its beat is marked wrong, so the picture and the score agree. (Before, the
+  picture waited on the right drum while the score had already counted the wrong one.)
 
-Proof: `node --test tests/unit/wait-clock.test.mjs tests/unit/live-marks.test.mjs tests/unit/auto-end.test.mjs`.
+Proof: `node --test tests/unit/wait-clock.test.mjs tests/unit/wait-gate.test.mjs tests/unit/live-marks.test.mjs tests/unit/live-marks-practice.test.mjs tests/unit/auto-end.test.mjs tests/unit/wait-pref.test.mjs`.
 The live-marks test plays thousands of generated tries (right, early, late, missed, wrong, extra and
 doubled notes) on drums over MIDI and a microphone, guitar and keyboard, and checks the live marks
-against the final judge.
+against the final judge. In a real browser: `tests/characterization/songs-wait-mode.test.mjs` (holds,
+wrong drum, Skip, Space, the microphone limit, Check, the saved choice and backup, marks equal the
+result, the end on its own) and `tests/characterization/songs-wait-backing.test.mjs` (the recording
+waits with the clock). None of this has been tried on a real kit, keyboard or guitar.
 Practice (the trainer in `src/app.js`) has no cue list, because it builds its own exercises, but it reads
 the same tables, and the import rule covers it too (only drum-table reads for names and keys, and input
 or repeat rules from `src/instruments/drum-kit.js`, each with a written reason; no string arithmetic of

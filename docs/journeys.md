@@ -337,8 +337,10 @@ beat, `tests/helpers/drum-play.mjs`), proof
 - **J-P2** **Watch and listen**: the lesson panel comes to the top of the screen; the lit drums move
   through every beat in order, the next beat is ringed, kick and hi-hat light together, and the strip
   names the same drums at every beat.
-- **J-P3** The in-order step: the first beat is lit; a wrong drum, or half of the beat, does not move
-  it; the whole beat does.
+- **J-P3** The in-order step: the first beat is lit; half of a two-drum beat does not move it; its
+  second hit does, right or wrong, as the score counts it; a wrong hit is marked wrong on the beat
+  and its pad. (Changed with Part C: before, a wrong drum left the picture waiting while the score
+  had already counted it.)
 - **J-P4** A timed try (Rehearse, after the in-order step): the same as J-P2 on the judge's clock.
 - **J-P5** Check: no picture, nothing lit, no strip, during the try too.
 - **J-P6** A picture forced to disagree with the cue list (test hook): its targets come off, the
@@ -349,6 +351,30 @@ beat, `tests/helpers/drum-play.mjs`), proof
   44 px; NOW and NEXT differ by ring shape, thickness and the word "next".
 - **J-P9** **Picture / Sheet music / Both** switch in one tap, are saved, survive a backup restore and
   a reload; axe (WCAG 2.1 AA) passes at rest and while playing; the choice works from the keyboard.
+
+## Wait for me and marks as you play (plan Part C)
+
+Real clicks through the built page, proof
+`node --test tests/characterization/songs-wait-mode.test.mjs tests/characterization/songs-wait-backing.test.mjs`:
+
+- **J-W1** Check has no **Wait for me**; Learn offers it on the timed drum step, not on the in-order
+  step; ticking it is saved, keeps focus, shows the "marked on the right notes in order" line, and a
+  backup carries it.
+- **J-W2** Wait mode on an e-kit over MIDI: after the count-in the picture and the strip stay on the
+  first beat ("Waiting for: Hi-hat closed + Kick"); a wrong drum does not release it; kick and hi-hat
+  together do, and it holds again on the next beat; the held beat is marked on time; **Skip this one**
+  and the space bar each move on.
+- **J-W3** A try without wait mode: each hit's mark appears as it lands (a wrong drum marked wrong,
+  a missing one missed); the try ends by itself after the passage; the result row equals the live
+  row at the end.
+- **J-W4** A microphone drum step: one line says toms, crash and ride are not waited for (or, with the
+  switch off, not checked); skipping to the crash, the try runs past it and ends.
+- **J-W5** The in-order step ends by itself once every beat has its hits.
+- **J-W6** A keyboard lesson with a backing recording and **Wait for me** on: the switch is not offered on
+  "clap the rhythm"; on the timed note step the recording does not start until the first note is
+  played, a wrong note does not start it, and each note plays one beat of the recording; keyboard
+  marks are drawn as a neutral "Heard" ring until the end; held notes are marked on time and timing
+  says "Not assessed (Wait for me was on)".
 
 ## Known gaps
 

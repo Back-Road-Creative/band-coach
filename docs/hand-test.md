@@ -69,6 +69,17 @@ Use a real band recording of a song you have a chart for.
 | Hand check: backing track and strum-along | Listen to the slowed step and the muted part. | The slow step sounds clean (no warble that hides the beat) and the level never jumps. | |
 | S1: packaged app separates a real song on a Windows machine | Run the `store-package` workflow by hand with **real_song** ticked. On GitHub's Windows machine the packaged app mutes the drums of a real recording (a CC BY 4.0 album track built from its own stems, `store/scripts/s1-song.mjs`), and `s1-score.mjs` scores the kept track against the true drumless mix. Record the run link and its numbers. (Reworded 2026-12-19, agreed with Joe: any Windows machine, not only Joe's PC. Speed on Joe's PC is still unmeasured.) | The run passes: the app finishes with no error and full length, the parts add back to the mix, and the kept track is at least 3 dB closer to the true drumless mix than the untouched mix is. | |
 
+## 2c. Play view and Wait for me (every release)
+
+These three rows go into the release record under exactly these names, like the rows above. Use a
+real song lesson in Songs (Learn or Rehearse), on the instrument you really play.
+
+| Row | What to do | Pass when | Result |
+|---|---|---|---|
+| P1 drums: which pad next, within five seconds | Your kit, a drum song's timed step. Press **Your turn** and look at the picture only. | Within five seconds, can you tell which pad to hit next? Yes, every time you look. | |
+| P2 guitar: which string and fret next, within five seconds | Your guitar, a melody song's timed step. Press **Your turn** and look at the screen only. | Within five seconds, can you tell which string and fret to play next, and which strings stay open? Yes, every time you look. | |
+| P3 Wait for me never held on a note you had played | Tick **Wait for me** on a timed step and play the whole passage, on drums over MIDI and on the guitar into the microphone. Play some notes right and some wrong. | Did wait mode ever hold on a note you had played? No. It waited only on notes you had not played yet, and **Skip this one** (or the space bar) always moved on. | |
+
 ### Mute a part (Windows app)
 
 Not yet a required release row: it joins `docs/required-real-use-rows.json` with the Windows app's
