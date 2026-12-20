@@ -91,10 +91,11 @@ export function runwayBlocks(notes, t, { windowSec, nowX, width }) {
 // use. `help` false (Check) or `timed` false (a step with no tempo to follow)
 // leaves only the count-in (the cue list's `allowed`), since anything more
 // would be a clock or an answer. `tickSec(tick, originTick)` is the same timing
-// the judge uses, so the runway and the marking agree.
-export function guideSpec({ notes, originTick, song, tickSec, help, timed, kit, rhythmOnly }) {
+// the judge uses, so the runway and the marking agree. `cueList`: the step's own
+// list, built once by the caller and shared with the other views.
+export function guideSpec({ notes, originTick, song, tickSec, help, timed, kit, rhythmOnly, cueList }) {
   const perBar = song.metre.num;
-  const { cues, allowed, beats } = buildCueList({ song, step: { notes, originTick }, instrument: kit ? { kit: true } : null, mode: help ? 'learn' : 'check', timed, rhythmOnly, tickSec });
+  const { cues, allowed, beats } = cueList || buildCueList({ song, step: { notes, originTick }, instrument: kit ? { kit: true } : null, mode: help ? 'learn' : 'check', timed, rhythmOnly, tickSec });
   if (!allowed.runway || !cues.length) return { perBar, runway: false, phraseBeats: [], notes: [], rows: [] };
   const shown = cues.flatMap((c) => c.targets.map((x) => ({ c, x }))).sort((a, b) => a.x.n - b.x.n);
   let rows, rowOf;
