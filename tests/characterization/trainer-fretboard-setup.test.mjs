@@ -54,21 +54,37 @@ test('left-handed: string rows reversed like the How panel, nut and fret positio
   assert.equal(tgt(l5)[0].y, tgt(r)[0].y, 'string 5 takes the row string 2 has right-handed');
 });
 
-test('capo 2: hint dots stay at f >= 2, behind-capo target moves to reachable positions', async (t) => {
+// Changed in Part E (recorded reason): a string item's fret now counts from the
+// capo, as the tab, the cue list and the How panel count it (src/core/strings.js
+// stringItemTarget). Before, "string 1, open" under capo 2 asked for E4, which the
+// capo'd string cannot play, and lit every place with the letter E at any octave;
+// now it is F#4, the string at the capo, shown once. `fret` in fretView().dots is
+// where the dot sits on the drawn board, counted from the nut.
+test('capo 2: a string item counts frets from the capo and is drawn once, at capo + fret', async (t) => {
   const page = await launchPage(HTML_PATH); t.after(() => page.close());
   await setup(page, { capo: 2, leftHanded: false });
   await page.waitFor('window.__coach.task()');
-  // E4 (64): open high E (string 1, fret 0) is behind the capo; reachable: string 2 fret 5, string 3 fret 9...
-  await target(page, { midi: 64, string: 1, fret: 0 });
-  const v = await view(page, 'v.capo === 2 && v.dots.some(d => d.kind === "target" && d.string === 2)');
-  assert.ok(tgt(v).length >= 1);
-  assert.ok(tgt(v).every(d => d.fret >= 2), 'no target behind the capo');
-  assert.ok(tgt(v).some(d => d.string === 2 && d.fret === 5));
-  assert.ok(!tgt(v).some(d => d.string === 1 && d.fret === 0));
-  // a target at/after the capo is untouched
-  await target(page, { midi: 66, string: 1, fret: 2 });
-  const w = await view(page, 'v.dots.some(d => d.kind === "target" && d.string === 1 && d.fret === 2)');
-  assert.deepEqual(tgt(w).map(d => [d.string, d.fret]), [[1, 2]]);
+  const real = id => page.evaluate(`(() => { const e = window.__coach.cur(); e.info = window.__coach.inf(${JSON.stringify(id)}); e.reveal = true; return JSON.parse(JSON.stringify(e.info)); })()`);
+  const open = await real('s1f0');
+  assert.deepEqual([open.midi, open.string, open.fret], [66, 1, 0], 'string 1 open under capo 2 sounds F#4');
+  assert.match(open.label, /string 1, open/);
+  const v = await view(page, 'v.capo === 2 && v.dots.some(d => d.kind === "target" && d.string === 1)');
+  assert.deepEqual(tgt(v).map(d => [d.string, d.fret]), [[1, 2]], 'one dot, on the capo');
+  const fretted = await real('s1f2');
+  assert.deepEqual([fretted.midi, fretted.fret], [68, 2]);
+  const w = await view(page, 'v.dots.some(d => d.kind === "target" && d.string === 1 && d.fret === 4)');
+  assert.deepEqual(tgt(w).map(d => [d.string, d.fret]), [[1, 4]], 'fret 2 from the capo is the 4th fret on the board');
+  assert.ok(tgt(w).every(d => d.fret >= 2), 'no target behind the capo');
+});
+
+test('an alternate tuning: a string item names and judges the tuned string (drop D: string 6 open is D2)', async (t) => {
+  const page = await launchPage(HTML_PATH); t.after(() => page.close());
+  await setup(page, { capo: 0, leftHanded: false, tuning: 'drop-d' });
+  await page.waitFor('window.__coach.task()');
+  const i = await page.evaluate("JSON.parse(JSON.stringify(window.__coach.inf('s6f0')))");
+  assert.deepEqual([i.midi, i.string, i.fret], [38, 6, 0]);
+  assert.match(i.label, /^Low D: string 6, open$/);
+  assert.equal((await page.evaluate("window.__coach.inf('s5f0')")).midi, 45, 'the other strings are unchanged');
 });
 
 for (const [capo, label] of [[0, 'control: no capo'], [2, 'capo 2']]) {

@@ -4,6 +4,7 @@
 // module builds the beat grid a metronome plays to, scores a take of played
 // notes against it, and adapts the tempo. No DOM, no AudioContext, no
 // Math.random: callers own the clock and the sound.
+import { markFor } from './timing-windows.js';
 
 function num(x, d) {
   return typeof x === 'number' && isFinite(x) ? x : d;
@@ -39,6 +40,9 @@ const stdev = (a) => {
 // latencyMs already NOT subtracted (this function subtracts it once).
 // Greedy nearest-neighbour matching, one onset per expected note, closest
 // unclaimed onset within windowMs wins; leftover onsets are "extra".
+// A scored note's mark (src/core/timing-windows.js markFor, the rule Songs uses too).
+export const noteMark = (n) => markFor({ errorMs: n.missed ? null : n.errorMs, wrong: n.pitchOk === false });
+
 export function scoreTake({ onsets, grid, expected, latencyMs = 0, windowMs = 150 } = {}) {
   const g = Array.isArray(grid) ? grid : [];
   const exp = Array.isArray(expected) ? expected : [];

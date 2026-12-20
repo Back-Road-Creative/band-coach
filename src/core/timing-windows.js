@@ -21,3 +21,11 @@ export function timingVerdict(errorMs, hitMs = HIT_MS) {
   if (Math.abs(errorMs) < ON_TIME_MS) return 'on-time';
   return errorMs < 0 ? 'early' : 'late';
 }
+
+// The ONE mark for a written note: no hit, or a hit outside the window, is
+// missed (it was not this note's hit); a hit inside it on the wrong drum or
+// pitch is wrong; otherwise timingVerdict. Practice and Songs both read it.
+export function markFor({ errorMs, wrong = false }, hitMs = HIT_MS) {
+  if (errorMs == null || Math.abs(errorMs) > hitMs) return 'missed';
+  return wrong ? 'wrong' : timingVerdict(errorMs, hitMs);
+}

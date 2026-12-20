@@ -17,7 +17,7 @@
 import { t } from '../core/i18n.js';
 import { name } from '../core/note-names.js';
 import { DRUM } from '../core/drum-table.js';
-import { displayNumber } from '../core/strings.js';
+import { displayNumber, fretTarget } from '../core/strings.js';
 import { positionsFor } from '../instruments/how/fretboard.js';
 import { chord, voicingsOnFretboard } from '../core/theory/chords.js';
 import { chordFromSymbol } from './chord-chart.js';
@@ -93,7 +93,7 @@ export function buildCueList({ song, step, instrument, arrangement, fitNotes, mo
     const place = placeOf(note);
     if (kind === 'fret') {
       const placed = !!place && Number.isInteger(place.string);
-      return { n, midi: note.midi, durSec, string: placed ? displayNumber(place.string, tuning.length) : null, stringIndex: placed ? place.string : null, fret: placed ? place.fret : null, open: placed && place.fret === 0 };
+      return placed ? { n, durSec, ...fretTarget(tuning, place.string, place.fret, capo) } : { n, midi: note.midi, durSec, string: null, stringIndex: null, fret: null, open: false };
     }
     if (kind === 'key') {
       const hand = (place && place.hand) || note.hand || null;
@@ -107,7 +107,7 @@ export function buildCueList({ song, step, instrument, arrangement, fitNotes, mo
     if (kind === 'drum') return drumAccepts(tg.piece, input, sharedHat);
     if (kind === 'fret' && input === 'mic') {
       // The mic hears a pitch, not a string: any place that gives it is right.
-      return positionsFor(tg.midi, tuning, { capo, maxFret: 24 }).map((p) => ({ midi: tg.midi, string: displayNumber(p.stringIndex, tuning.length), stringIndex: p.stringIndex, fret: p.fret }));
+      return positionsFor(tg.midi, tuning, { capo, maxFret: 24 }).map((p) => fretTarget(tuning, p.stringIndex, p.fret, capo));
     }
     return [{ midi: tg.midi }];
   }
