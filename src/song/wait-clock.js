@@ -2,7 +2,7 @@
 // normally until the next cue is due, then HOLDS there (song time frozen) until
 // the input that cue accepts arrives, then resumes from that point. Pure: every
 // time is a parameter (wall seconds, the caller's audio clock); song seconds are
-// the cue list's startSec. Not on screen yet.
+// the cue list's startSec. On screen in Songs (src/ui/songs.js, "Wait for me").
 //
 // createWaitClock({ cues, now, startSec = 0, groupMs = HIT_MS, earlyMs = HIT_MS, policy = 'exact' })
 //   tick(nowSec)  -> { cueIndex, holding, songSec, holdAtSec }
@@ -37,7 +37,9 @@
 import { HIT_MS } from '../core/timing-windows.js';
 import { judgePitch } from '../core/judge.js';
 
-const holds = (cue) => cue.checkable && cue.kind !== 'chord';
+// Exported: the gate that books sounds around a hold (src/song/wait-gate.js) uses the same rule.
+export const holdsCue = (cue) => cue.checkable && cue.kind !== 'chord';
+const holds = holdsCue;
 
 function accepts(list, ev, policy) {
   return list.some((a) => a === 'any'

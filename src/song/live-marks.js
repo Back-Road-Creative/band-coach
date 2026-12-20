@@ -3,7 +3,7 @@
 // the inputs so far, read through one verdict mapping (verdictOf). At the end
 // they are judgeAttempt's per-note result, so live and final cannot disagree.
 // Pure; every time is song seconds from the step origin (the judge's atSec).
-// Not on screen yet.
+// On screen in Songs (src/ui/songs/try-marks.js).
 //
 // createLiveMarker({ cues, notes, judgeOptions, passRule })
 //   onInput(ev)       an input as the judge takes it ({ piece | midi, atSec, source, ... })
@@ -33,15 +33,54 @@
 //   once the real D and the rest of the phrase arrive.
 // - Settling assumes inputs arrive in time order (pass nowSec net of latency).
 import { judgeAttempt, phraseSec, passesRule } from '../ui/songs/practice.js';
-import { HIT_MS, timingVerdict } from '../core/timing-windows.js';
+import { HIT_MS, markFor } from '../core/timing-windows.js';
 
-// The one reading of a judged note as a mark (Practice reads hits the same way: a matched hit is never "missed").
-export function verdictOf(match) {
-  if (!match.ok) return 'missed';
-  if (match.pieceOk === false) return 'wrong';
-  return match.errorMs == null ? 'on-time' : timingVerdict(match.errorMs, Infinity);
+// The one reading of a judged note as a mark, through Practice's mark rule
+// (markFor), so the same hit at the same moment gets the same mark in both.
+// `near`: a missed note with a left-over input inside its window (wrongNear).
+export function verdictOf(match, near = false) {
+  if (!match.ok) return near ? 'wrong' : 'missed';
+  const wrong = match.pieceOk === false;
+  return match.errorMs == null ? (wrong ? 'wrong' : 'on-time') : markFor({ errorMs: match.errorMs, wrong });
+}
+
+// A wrong note at the right time: the pitched judge pairs no note with it (a
+// miss, and the input left over); Practice marks that note "wrong". Each
+// left-over input with a pitch marks the nearest still-missed written note
+// inside HIT_MS of it. Timed pitched steps only (drums carry pieceOk; an onset
+// step has no pitch). `played`: the inputs the judge was given.
+function wrongNear(result, played, o) {
+  const out = new Set();
+  if (o.percussion || o.onsetsOnly || o.timed === false) return out;
+  const paired = new Set(result.matches.map((m) => m.played).filter(Boolean));
+  const missed = result.matches.filter((m) => !m.ok).map((m) => ({ note: m.note, at: phraseSec(m.note.start, o.originTick || 0, o.bpm, o.ticksPerQuarter || 480, o.clock) }));
+  played.filter((ev) => ev.midi != null && !paired.has(ev)).sort((a, b) => a.atSec - b.atSec).forEach((ev) => {
+    let best = null;
+    for (const x of missed) if (!out.has(x.note) && Math.abs(x.at - ev.atSec) * 1000 <= HIT_MS && (!best || Math.abs(x.at - ev.atSec) < Math.abs(best.at - ev.atSec))) best = x;
+    if (best) out.add(best.note);
+  });
+  return out;
+}
+
+// The marks for a judged try, note by note (the final result screen's marks).
+export function verdictsFor(result, notes, played, o) {
+  const near = wrongNear(result, played, o), match = new Map(result.matches.map((m) => [m.note, m]));
+  return notes.map((note) => verdictOf(match.get(note), near.has(note)));
 }
 const RANK = { missed: 4, wrong: 3, early: 2, late: 2, 'on-time': 1 };
+// A cue's mark: its worst target's (the larger timing error between equals); null until every target has one.
+const worst = (targets) => (targets.some((t) => t.verdict == null) ? null : targets.reduce((a, b) => (RANK[b.verdict] > RANK[a.verdict] || (RANK[b.verdict] === RANK[a.verdict] && Math.abs(b.m.errorMs || 0) > Math.abs(a.m.errorMs || 0)) ? b : a)).verdict);
+
+// The final result's marks per cue, from the judge's result and verdictsFor:
+// the same shape and the same per-cue rule as marksAt(Infinity).cues.
+export function cueMarks(cues, notes, result, verdicts) {
+  const match = new Map(result.matches.map((m) => [m.note, m]));
+  return cues.map((c) => {
+    if (c.kind === 'chord') return { i: c.i, verdict: null, targets: c.targets.map(() => ({ n: null, verdict: null, settled: false })) };
+    const targets = c.targets.map((t) => ({ n: t.n, verdict: verdicts[t.n], settled: true, m: match.get(notes[t.n]) }));
+    return { i: c.i, verdict: worst(targets), targets: targets.map(({ n, verdict, settled }) => ({ n, verdict, settled })) };
+  });
+}
 
 export function createLiveMarker({ cues, notes, judgeOptions, passRule = null }) {
   const o = judgeOptions;
@@ -61,8 +100,8 @@ export function createLiveMarker({ cues, notes, judgeOptions, passRule = null })
   function marksAt(nowSec) {
     const played = inputs.filter((ev) => ev.atSec <= nowSec);
     const key = inputs.length + ':' + played.length;
-    if (!cache || cache.key !== key) { const result = judge(played); cache = { key, result, match: byNote(result) }; }
-    const { result, match } = cache;
+    if (!cache || cache.key !== key) { const result = judge(played); cache = { key, result, match: byNote(result), near: wrongNear(result, played, o) }; }
+    const { result, match, near } = cache;
     const sawMidi = played.some((ev) => ev.source === 'midi');
     const micRisk = o.percussion && !sawMidi && played.some((ev) => ev.source === 'mic');
     let lastPaired = -1;
@@ -79,21 +118,21 @@ export function createLiveMarker({ cues, notes, judgeOptions, passRule = null })
       const due = onsets || !timed || nowSec >= at[i] - HIT_MS / 1000;
       const targets = c.targets.map((t) => {
         const m = match.get(notes[t.n]);
-        let verdict = (m.ok && due) || over ? verdictOf(m) : null;
+        const w = !m.ok && near.has(notes[t.n]);
+        let verdict = (m.ok && due) || over || (w && due) ? verdictOf(m, w) : null;
         // A drum struck with its partner arrives a moment apart: the first one alone is not "wrong" yet.
-        if (verdict === 'wrong' && !over && !settled && nowSec < m.played.atSec + HIT_MS / 1000) verdict = null;
+        if (verdict === 'wrong' && m.played && !over && !settled && nowSec < m.played.atSec + HIT_MS / 1000) verdict = null;
         return { n: t.n, verdict, settled, m };
       });
-      const worst = targets.some((t) => t.verdict == null) ? null : targets.reduce((a, b) => (RANK[b.verdict] > RANK[a.verdict] || (RANK[b.verdict] === RANK[a.verdict] && Math.abs(b.m.errorMs || 0) > Math.abs(a.m.errorMs || 0)) ? b : a));
-      return { i, verdict: worst && worst.verdict, targets: targets.map(({ n, verdict, settled: s }) => ({ n, verdict, settled: s })) };
+      return { i, verdict: worst(targets), targets: targets.map(({ n, verdict, settled: s }) => ({ n, verdict, settled: s })) };
     });
-    return { cues: out, extras: result.extras.list };
+    return { cues: out, extras: result.extras.list, result };
   }
 
   function finalFromLive() {
     const result = judge(inputs);
     const match = byNote(result);
-    return { result, verdicts: notes.map((note) => verdictOf(match.get(note))), passed: passesRule(result, passRule) };
+    return { result, verdicts: verdictsFor(result, notes, inputs, o), passed: passesRule(result, passRule) };
   }
 
   return { onInput: (ev) => { inputs.push(ev); }, marksAt, finalFromLive };

@@ -69,21 +69,37 @@ test('reduced motion: the strip steps from beat to beat and still agrees with th
   assert.deepEqual(page.exceptions, []);
 });
 
-test('the in-order step: NOW starts on the first beat and moves only when every drum of it is hit right', async (t) => {
+// Changed with Part C (the drum view's open issue "a wrong hit still counts in
+// the score while the picture waits on the right drum"). The step's pass rule
+// is strict (every hit named and in place, nothing extra) and its judge takes
+// the hits in order, as many per beat as the beat has drums. The picture now
+// follows that judge instead of waiting on the right drum: a wrong hit moves
+// NOW on like any hit, and its beat is marked wrong, so picture and score agree.
+// The old test asserted "a wrong drum does not move NOW"; the replacement
+// checks more (the mark on the beat, the pad and the score).
+test('the in-order step: NOW starts on the first beat and moves as the judge takes the hits; a wrong hit is marked, not waited on', async (t) => {
   const page = await openDrumSong(t, { mode: 'rehearse' });
   await toTurn(page);
   assert.match(await page.evaluate(H4), /^Play the drums in order/);
   await page.evaluate(`${btn('Your turn')}.click()`);
   await countedIn(page);
   const at = () => page.evaluate(`(() => { const k = ${KIT}; return [k.dataset.cue, k.dataset.now, k.dataset.next]; })()`);
+  const mark = (i) => page.evaluate(`document.querySelectorAll('.panel-songs-marks li')[${i}].dataset.verdict`);
   assert.deepEqual(await at(), ['0', 'hihat-closed kick', 'hihat-closed']);
   assert.equal(await page.evaluate(`${GUIDE}.dataset.runway`), 'off', 'no runway: there is no clock to follow');
   await page.evaluate(`window.__coach.songsNote(${GM_NOTE.snare}, true)`);
-  assert.deepEqual(await at(), ['0', 'hihat-closed kick', 'hihat-closed'], 'a wrong drum does not move NOW');
+  assert.deepEqual(await at(), ['0', 'hihat-closed kick', 'hihat-closed'], 'one hit of a two-drum beat does not move NOW');
   await page.evaluate(`window.__coach.songsNote(${GM_NOTE.kick}, true)`);
-  assert.deepEqual(await at(), ['0', 'hihat-closed kick', 'hihat-closed'], 'half the beat does not move NOW');
+  assert.deepEqual(await at(), ['1', 'hihat-closed', 'hihat-closed snare'], 'the beat has its two hits: NOW moves on, as the judge does');
+  await page.waitFor("document.querySelectorAll('.panel-songs-marks li')[0].dataset.verdict === 'wrong'", 3000);
+  assert.equal(await page.evaluate(`${KIT}.dataset.mark`), 'kick on-time', 'the pad hit last carries its own mark');
   await page.evaluate(`window.__coach.songsNote(${GM_NOTE['hihat-closed']}, true)`);
-  assert.deepEqual(await at(), ['1', 'hihat-closed', 'hihat-closed snare']);
+  assert.deepEqual(await at(), ['2', 'hihat-closed snare', 'hihat-closed']);
+  assert.equal(await mark(1), 'on-time');
+  await page.evaluate(`${btn('Stop and check')}.click()`);
+  await page.waitFor("document.querySelector('.panel-songs-marks-final')", 5000);
+  assert.equal(await page.evaluate("document.querySelector('.panel-songs-marks-final li').dataset.verdict"), 'wrong', 'the score counts the wrong hit the picture showed');
+  assert.match(await page.evaluate(H4), /^Play the drums in order/, 'and the strict step is not passed');
   assert.deepEqual(page.exceptions, []);
 });
 

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HTML_PATH } from './html-path.mjs';
 import { launchPage } from './browser.mjs';
+import { FAKE_MIDI_INIT, midiAddPort } from './fake-midi.mjs';
 
 const GM = { kick: 36, snare: 38, 'hihat-closed': 42, crash: 49 };
 // One entry per cue, the drums sorted as the views stamp them.
@@ -22,10 +23,18 @@ export const GUIDE = "document.querySelector('.panel-songs-beat-guide')";
 export const H4 = "(document.querySelector('.panel-songs-practice h4') || {}).textContent || ''";
 export const btn = (text) => `Array.from(document.querySelectorAll('.panel-songs-practice button')).find(b => b.textContent === ${JSON.stringify(text)})`;
 
-export async function openDrumSong(t, { prefs, viewport, mode, initScript, reducedMotion } = {}) {
-  const page = await launchPage(HTML_PATH, { ...(initScript ? { initScript } : {}), ...(reducedMotion ? { reducedMotion } : {}) });
+// `midi: true` connects a fake e-kit first, so the step's cue list is built for
+// MIDI (every pad named); without it the kit listens through the microphone.
+export async function openDrumSong(t, { prefs, viewport, mode, initScript, reducedMotion, midi } = {}) {
+  const init = (midi ? FAKE_MIDI_INIT : '') + (initScript || '');
+  const page = await launchPage(HTML_PATH, { ...(init ? { initScript: init } : {}), ...(reducedMotion ? { reducedMotion } : {}) });
   t.after(() => page.close());
   if (viewport) await page.setViewport(viewport);
+  if (midi) {
+    await midiAddPort(page, 'kit-1', 'Test Kit');
+    await page.evaluate("document.getElementById('ioBtn').click()");
+    await page.waitFor("/Test Kit found/.test(document.getElementById('ioText').textContent)");
+  }
   await page.evaluate(`window.__coach.setMod('drum-kit')${prefs ? `; Object.assign(window.__coach.db().prefs, ${JSON.stringify(prefs)})` : ''}`);
   const dir = mkdtempSync(join(tmpdir(), 'band-coach-pv-'));
   const file = join(dir, 'challenge.json');

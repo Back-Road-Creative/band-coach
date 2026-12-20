@@ -301,6 +301,15 @@
   .panel-songs-kit .play-next-tag rect { fill: var(--text); }
   .panel-songs-kit .play-next-tag text { fill: var(--ground); font-weight: 700; }
   .panel-songs-guard { color: var(--warn); font-weight: 600; }
+  /* Part C: Wait for me, and marks as you play (src/ui/songs/try-marks.js). */
+  .panel-songs-wait label { font-weight: 600; }
+  .panel-songs-mic-limit { color: var(--warn); }
+  .panel-songs-waiting { font-weight: 600; min-height: 1.3em; margin: 2px 0; }
+  .panel-songs-marks-box { display: flex; flex-direction: column; gap: 2px; }
+  .panel-songs-mark-last { display: flex; align-items: center; gap: 6px; min-height: 28px; margin: 0; font-weight: 600; font-size: 1.1em; }
+  .panel-songs-marks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
+  .panel-songs-marks li { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 4px; }
+  .panel-songs-marks li[data-verdict=""] { border-style: dashed; }
   .panel-songs-transport .panel-songs-count { margin: 0; align-self: center; }
   .panel-songs-play-on-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .panel-songs-instrument-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 10px; }

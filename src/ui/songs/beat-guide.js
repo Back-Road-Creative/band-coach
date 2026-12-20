@@ -15,7 +15,8 @@ const LOOKAHEAD_SEC = 0.12;
 // `cues` (optional): the step's cue list, so the strip can stamp which cue its
 // blocks at the "now" line belong to (data-cue, data-now, data-next) for the
 // Play view's guard (src/ui/songs/play-view.js).
-export function createBeatGuide({ countTimes, originSec, spec: given, now, latencyMs, click, clicksOn, cues }) {
+// `decorate(ctx, blocks, { laneH })` (optional): draws over the blocks each frame (the live marks, try-marks.js).
+export function createBeatGuide({ countTimes, originSec, spec: given, now, latencyMs, click, clicksOn, cues, decorate }) {
   // Sizes are for a 640-wide canvas; a phone shows it at about half that, so
   // the text and the rows are drawn big enough to survive it. Named drum rows
   // get a narrower canvas on a phone, so each row shows nearly full size.
@@ -94,6 +95,7 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
       if (due) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.setLineDash([]); ctx.strokeRect(b.x, y, w, h); }
       if (!due && b.note.sec === nextSec) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(b.x - 3, y - 2, w + 6, h + 4); ctx.setLineDash([]); }
     });
+    if (decorate) decorate(ctx, blocks, { laneH });
     ctx.restore();
     ctx.strokeStyle = '#f3c52f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(nowX, 0); ctx.lineTo(nowX, height); ctx.stroke();
     if (stamp) Object.assign(canvas.dataset, { cue: stamp.cue, now: stamp.now, next: stamp.next });

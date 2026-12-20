@@ -6,7 +6,7 @@
 // arrives (time alone only fills in a blank).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createLiveMarker, verdictOf } from '../../src/song/live-marks.js';
+import { createLiveMarker, verdictOf, verdictsFor } from '../../src/song/live-marks.js';
 import { judgeAttempt, passesRule } from '../../src/ui/songs/practice.js';
 import { VERDICT_IDS } from '../../src/core/verdicts.js';
 import { DRUM } from '../../src/core/drum-table.js';
@@ -49,7 +49,10 @@ function check(L, kind, seed, source, stats) {
   const at = `${L.at} ${kind}${source === 'mic' ? ' (mic)' : ''}`;
   const live = createLiveMarker({ cues: list.cues, notes: step.notes, judgeOptions, passRule: step.passRule });
   const judged = judgeAttempt(step.notes, evs, judgeOptions);
-  const final = judged.matches.slice().sort((a, b) => step.notes.indexOf(a.note) - step.notes.indexOf(b.note)).map(verdictOf);
+  // Changed when the marks went on screen: the final reading is verdictsFor, which adds
+  // Practice's "wrong note at the right time" (a missed pitched note with a left-over
+  // input inside its window is wrong) to verdictOf; the property tested is unchanged.
+  const final = verdictsFor(judged, step.notes, evs, judgeOptions);
   // sample just before and after every input, and around every cue's time
   const times = new Set([-1]);
   evs.forEach((ev) => { times.add(ev.atSec - 1e-6); times.add(ev.atSec); });
@@ -126,10 +129,15 @@ test('the documented re-pairing: a D played in the E\'s place shows early, then 
   const live = createLiveMarker({ cues, notes, judgeOptions: opts, passRule: { hitRate: 0.8, maxMeanErrorMs: 150, maxExtras: 0 } });
   [62, 62, 60, 62, 64, 64, 64].forEach((midi, i) => live.onInput({ midi, atSec: i, source: 'midi' }));
   const d = (now) => live.marksAt(now).cues[1].targets[0];
-  assert.deepEqual(d(1.5), { n: 1, verdict: 'early', settled: false }, 'after two Ds the judge pairs the first D with this note');
+  // Was 'early': the first D is a second early, outside Practice's 150 ms window, so through
+  // markFor (the Part E rule live marks now use) it reads "missed". The re-pairing it
+  // documents is unchanged; on screen an unsettled pitched mark is drawn neutral anyway.
+  assert.deepEqual(d(1.5), { n: 1, verdict: 'missed', settled: false }, 'after two Ds the judge pairs the first D with this note');
   assert.equal(d(4.5).verdict, 'on-time', 'the phrase shows the second D was this note');
   assert.equal(live.finalFromLive().verdicts[1], 'on-time');
-  assert.equal(live.marksAt(9).cues[0].targets[0].verdict, 'missed');
+  // Was 'missed': the D played at the E's moment is a wrong note at the right time, which
+  // Practice marks wrong (Part E open issue, resolved toward Practice when the marks went on screen).
+  assert.equal(live.marksAt(9).cues[0].targets[0].verdict, 'wrong');
 });
 
 test('verdictOf reads a judged note the way Practice reads a hit', () => {
@@ -137,7 +145,12 @@ test('verdictOf reads a judged note the way Practice reads a hit', () => {
   assert.equal(verdictOf({ ok: true, pieceOk: false, errorMs: 0 }), 'wrong');
   assert.equal(verdictOf({ ok: true, errorMs: null }), 'on-time');
   assert.equal(verdictOf({ ok: true, errorMs: -70 }), 'early');
-  assert.equal(verdictOf({ ok: true, errorMs: 400 }), 'late', 'a matched hit is never "missed" by timing');
+  // Was 'late' ("a matched hit is never missed by timing"). The plan's Part E asks live marks
+  // to read a hit through markFor so Songs and Practice agree by construction: past the
+  // 150 ms window Practice says the hit was not this note's, so the mark says missed.
+  assert.equal(verdictOf({ ok: true, errorMs: 400 }), 'missed', 'past the window, as Practice reads it (markFor)');
+  assert.equal(verdictOf({ ok: true, errorMs: 140 }), 'late');
+  assert.equal(verdictOf({ ok: false }, true), 'wrong', 'a missed note with a wrong one in its window');
   assert.equal(verdictOf({ ok: true, pieceOk: null, errorMs: 10 }), 'on-time', 'a drum the mic could not name is not held against you');
 });
 

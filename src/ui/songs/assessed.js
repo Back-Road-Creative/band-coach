@@ -106,7 +106,7 @@ const DIM_ORDER = ['pitch', 'onset', 'hold', 'tune'];
 // helpful than saying why.
 function reasonFor(dim, step, instrument) {
   if (dim === 'pitch') return 'a clapped rhythm has no pitches';
-  if (dim === 'onset') return 'an untimed step';
+  if (dim === 'onset') return step && step.waited ? 'Wait for me was on' : 'an untimed step';
   if (dim === 'hold') return instrument && instrument.family === 'keys' ? "a keyboard key can't be judged for length here" : 'not judged on this step';
   if (dim === 'drum') return "the microphone can't tell toms and cymbals apart";
   return instrument && (instrument.family === 'keys' || instrument.fretted) ? 'keyboards are always in tune' : 'not judged on this step';

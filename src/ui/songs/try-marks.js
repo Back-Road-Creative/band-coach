@@ -1,0 +1,121 @@
+// Marks as you play (plan Part C): each cue's verdict from the live marker
+// (src/song/live-marks.js, the final judge run on the inputs so far), drawn in
+// three places from the same marks: a row of one mark per cue under the strip,
+// a glyph on each block of the strip (beat-guide.js's `decorate` hook) and, on
+// the drum picture, a mark on the pad hit last. Colour and shape come from
+// src/core/verdicts.js, so colour is never the only signal. A pitched mark can
+// still change until the try ends: until it is settled it is drawn neutral, as
+// a plain ring ("Heard"), never in a verdict's colour.
+import { t } from '../../core/i18n.js';
+import { el } from '../dom.js';
+import { VERDICTS } from '../../core/verdicts.js';
+
+// One path per shape in a 10 x 10 box, stroked: the row (SVG) and the strip (canvas) draw the same ones.
+const SHAPE = {
+  check: 'M1.5 5.5L4 8L8.5 2', 'arrow-left': 'M8.5 5H1.5M4.5 2L1.5 5L4.5 8', 'arrow-right': 'M1.5 5H8.5M5.5 2L8.5 5L5.5 8',
+  cross: 'M2 2L8 8M8 2L2 8', diamond: 'M5 1L9 5L5 9L1 5Z', plus: 'M5 1.5V8.5M1.5 5H8.5', ring: 'M5 1.5A3.5 3.5 0 1 1 4.99 1.5',
+};
+const NEUTRAL = '#c4d0e6';
+const NS = 'http://www.w3.org/2000/svg';
+
+// What a mark looks like: { id (a verdict id or 'heard'), shape, ink, token, word } or null (nothing yet).
+function markStyle(verdict, settled, pitched) {
+  if (!verdict) return null;
+  if (pitched && !settled) return { id: 'heard', shape: 'ring', ink: NEUTRAL, token: null, word: t('marks.heard') };
+  const v = VERDICTS[verdict];
+  return { id: verdict, shape: v.shape, ink: v.ink, token: v.token, word: t(v.key) };
+}
+const cueMark = (c, pitched) => markStyle(c.verdict, c.targets.every((x) => x.settled), pitched);
+
+function glyph(style, size) {
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 10 10');
+  svg.setAttribute('width', size); svg.setAttribute('height', size);
+  svg.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(NS, 'path');
+  p.setAttribute('d', SHAPE[style.shape]);
+  p.setAttribute('fill', 'none');
+  p.setAttribute('stroke', style.token ? `var(${style.token})` : 'var(--muted)');
+  p.setAttribute('stroke-width', '1.8'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+  svg.appendChild(p);
+  return svg;
+}
+
+// The row: one mark per cue (chords excluded), and the newest mark in words.
+// Its state is on data-* for tests: each li's data-verdict ('' none yet,
+// 'heard' unsettled pitched) and data-settled.
+export function marksRow(cues, pitched) {
+  const shown = cues.filter((c) => c.kind !== 'chord');
+  const last = el('p', { class: 'panel-songs-mark-last', 'aria-live': 'polite' });
+  const list = el('ol', { class: 'panel-songs-marks', 'aria-label': t('marks.label') });
+  const items = shown.map((c) => { const li = el('li', { 'data-cue': String(c.i), 'data-verdict': '' }); list.appendChild(li); return li; });
+  const box = el('div', { class: 'panel-songs-marks-box' }, [last, list]);
+  let newest = -1;
+  return {
+    el: box,
+    update(marks) {
+      shown.forEach((c, k) => {
+        const m = marks.cues[c.i], style = cueMark(m, pitched), id = style ? style.id : '', settled = String(m.targets.every((x) => x.settled));
+        const li = items[k];
+        if (li.dataset.verdict === id && li.dataset.settled === settled) return;
+        li.dataset.verdict = id; li.dataset.settled = settled;
+        li.replaceChildren(...(style ? [glyph(style, 18)] : []));
+        li.setAttribute('aria-label', t('marks.note', { n: k + 1, verdict: style ? style.word : t('marks.pending') }));
+        if (style && k >= newest) newest = k;
+      });
+      const m = newest >= 0 && marks.cues[shown[newest].i], style = m && cueMark(m, pitched);
+      last.replaceChildren(...(style ? [glyph(style, 26), el('span', { text: style.word })] : []));
+      last.dataset.verdict = style ? style.id : '';
+    },
+    // The marks as the row shows them, for the final-equals-live check.
+    read: () => items.map((li) => li.dataset.verdict),
+  };
+}
+
+// The strip's hook (createBeatGuide's `decorate`): a glyph over every block whose
+// cue has a mark; on drums, each block takes its own drum's mark.
+export function stripMarks(getMarks, cues, pitched) {
+  const paths = {};
+  const path = (s) => paths[s] || (paths[s] = new Path2D(SHAPE[s]));
+  return (ctx, blocks, { laneH }) => {
+    const marks = getMarks();
+    if (!marks) return;
+    for (const b of blocks) {
+      const i = cues.findIndex((c) => c.startSec === b.note.sec);
+      const c = i >= 0 && marks.cues[i];
+      if (!c || cues[i].kind === 'chord') continue;
+      const k = b.note.piece ? cues[i].targets.findIndex((x) => x.piece === b.note.piece) : -1;
+      const tg = k >= 0 ? c.targets[k] : null;
+      const style = tg ? markStyle(tg.verdict, tg.settled, pitched) : cueMark(c, pitched);
+      if (!style) continue;
+      const size = Math.min(laneH - 4, 26), x = b.x + 2, y = b.row * laneH + (laneH - size) / 2;
+      ctx.save();
+      ctx.fillStyle = '#10141f'; ctx.fillRect(x - 1, y - 1, size + 2, size + 2);
+      ctx.translate(x, y); ctx.scale(size / 10, size / 10);
+      ctx.strokeStyle = style.ink; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.stroke(path(style.shape));
+      ctx.restore();
+    }
+  };
+}
+
+// The drum picture: the mark of the newest hit, on the pad that was hit (one at a time).
+export function padMark(svg, piece, verdict) {
+  const old = svg.querySelector('.play-mark');
+  if (old) old.remove();
+  const pad = piece && svg.querySelector(`.kit-pc[data-piece="${piece}"]`);
+  const style = markStyle(verdict, true, false);
+  if (!pad || !style) { delete svg.dataset.mark; return; }
+  const b = pad.getBBox(), size = 0.09;
+  const g = document.createElementNS(NS, 'g');
+  g.setAttribute('class', 'play-mark');
+  g.dataset.piece = piece; g.dataset.verdict = verdict;
+  g.setAttribute('transform', `translate(${b.x + b.width - size * 0.6} ${b.y - size * 0.4}) scale(${size / 10})`);
+  const disc = document.createElementNS(NS, 'circle');
+  disc.setAttribute('cx', '5'); disc.setAttribute('cy', '5'); disc.setAttribute('r', '6');
+  disc.setAttribute('fill', '#10141f');
+  g.appendChild(disc);
+  g.appendChild(glyph(style, 10).firstChild);
+  svg.appendChild(g);
+  svg.dataset.mark = piece + ' ' + verdict;
+}
