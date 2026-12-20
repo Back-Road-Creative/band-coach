@@ -8,11 +8,17 @@ import { launchPage } from '../helpers/browser.mjs';
 
 const htmlPath = HTML_PATH;
 
+// Changed 20 Dec 2026 (play-view plan Part B): on a keyboard the staff is the
+// Play view's "Sheet music" choice; the keyboard picture is the default. The
+// keyboard test picks Sheet music first; its assertions are unchanged. (The
+// clarinet has no picture, so its staff shows as before.)
+
 test('the step shows its notes on a staff', async (t) => {
   const page = await launchPage(htmlPath);
   t.after(() => page.close());
 
   await page.evaluate("window.__coach.setMod('kbd')");
+  await page.evaluate("window.__coach.db().prefs.playView = 'sheet'");
   await page.evaluate("window.__coach.openPanel('songs')");
   await page.waitFor("document.querySelectorAll('.panel-songs-row button').length > 0");
   await page.evaluate(

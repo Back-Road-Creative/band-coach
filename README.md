@@ -404,6 +404,7 @@ above are read from the string tables in `src/core/i18n.js` (`t(id, params)`) ra
 hardcoded. Settings > Language switches the app between English and Español (the choice is saved
 with your other preferences, travels in a backup, and is applied at startup before the first
 screen; `<html lang>` follows it). What is translated (each `group.*` below is a key prefix in the string tables): the app tagline and the start-up failure notice (`app.*`, `boot.*`); the nav bar and its landmark name (`nav.*`); the instrument sheet and its Tools/More headings (`picker.*`); the "Set up input" panel (`setup.*`), its "Set my keyboard's range" button and range line (`range.*`), the input hints (`io.*`), the keyboard help and keyboard-path hand-off (`kbd.*`) and the microphone messages such as blocked or not found (`mic.*`, `audio.*` for "Sound stopped", `tuner.*`); the practice stage, its tap pad and replay button (`stage.*`), the side panel with End session and the energy readout (`side.*`, `energy.*`, `break.*`), the level card (`level.*`), the practice option rows (session length, Show, Hands, Play in time; `opt.*`), the wrong-note hints (`wrongNote.*`, `hint.*`) and the written "how to play this" charts (`how.*`, `howInline.*`, `fingerings.*`); the "Today: ..." plan line (`plan.*`) and the coach lines around a level-up and a session start (`coach.*`: the level-up note, the warm-up and long-day notes, the 45-minute cap); the reset button, its confirmation and the sidebar backup and reset controls (`reset.*`, `rail.*`), the "Erase all my data" button and its question (`erase.*`), the backup/restore messages (`backup.*`), the save-failed notice (`storage.*`) and the update-check messages (`update.*`); every label on the Settings screen (`settings.*`), "Copy diagnostics" (`diag.*`), the general error notice (`error.*`); the whole Progress screen including its printable weekly report (`history.*`) and its small stats (`stats.*`); the keyboard path (`pathway.*`); the "not yet checked by a player" review labels (`review.*`); the marks on a played note, such as "Early" and "Late" (`verdict.*`), and the spoken text for what to play next (`cue.*`); the drum Play view's Picture / Sheet music / Both choice, its kit picture's words, its spoken line, its warning and its microphone line (`play.*`); the Songs "Wait for me" switch, its lines and Skip this one (`wait.*`) and the row of marks a try shows (`marks.*`); the Ear training screen's own labels, buttons and status lines (`ear.*`; the exercise prompts, level names and "why" text stay English); the Metronome tool (`metronome.*`); the Songs screen (`songs.*`: panel titles, buttons, modes, the hand and step wording, the import and pack messages, and the status messages under `songs.say.*`; the names of panels such as "Play Along" stay English, as on screen); and the Play Along screen (`playalong.*`: its buttons, labels, the tempo, key and tuning it found, the loop line and its messages, and "Use as a song's backing track"; its name on the tool button stays "Play Along"). That `songs.*` group is the app's own wording around songs, not the songs themselves: a song's title and notes stay as the file or the built-in list gave them, and lesson text not routed through `t()` stays English. Everything else not yet routed
+screen; `<html lang>` follows it). What is translated (each `group.*` below is a key prefix in the string tables): the app tagline and the start-up failure notice (`app.*`, `boot.*`); the nav bar and its landmark name (`nav.*`); the instrument sheet and its Tools/More headings (`picker.*`); the "Set up input" panel (`setup.*`), its "Set my keyboard's range" button and range line (`range.*`), the input hints (`io.*`), the keyboard help and keyboard-path hand-off (`kbd.*`) and the microphone messages such as blocked or not found (`mic.*`, `audio.*` for "Sound stopped", `tuner.*`); the practice stage, its tap pad and replay button (`stage.*`), the side panel with End session and the energy readout (`side.*`, `energy.*`, `break.*`), the level card (`level.*`), the practice option rows (session length, Show, Hands, Play in time; `opt.*`), the wrong-note hints (`wrongNote.*`, `hint.*`) and the written "how to play this" charts (`how.*`, `howInline.*`, `fingerings.*`); the "Today: ..." plan line (`plan.*`) and the coach lines around a level-up and a session start (`coach.*`: the level-up note, the warm-up and long-day notes, the 45-minute cap); the reset button, its confirmation and the sidebar backup and reset controls (`reset.*`, `rail.*`), the "Erase all my data" button and its question (`erase.*`), the backup/restore messages (`backup.*`), the save-failed notice (`storage.*`) and the update-check messages (`update.*`); every label on the Settings screen (`settings.*`), "Copy diagnostics" (`diag.*`), the general error notice (`error.*`); the whole Progress screen including its printable weekly report (`history.*`) and its small stats (`stats.*`); the keyboard path (`pathway.*`); the "not yet checked by a player" review labels (`review.*`); the marks on a played note, such as "Early" and "Late" (`verdict.*`), and the spoken text for what to play next (`cue.*`); the Play view's Picture / Sheet music / Both choice, its kit, fretboard and keyboard pictures' words, the hand letters, the microphone line, its spoken line and its warning (`play.*`); the Ear training screen's own labels, buttons and status lines (`ear.*`; the exercise prompts, level names and "why" text stay English); the Metronome tool (`metronome.*`); the Songs screen (`songs.*`: panel titles, buttons, modes, the hand and step wording, the import and pack messages, and the status messages under `songs.say.*`; the names of panels such as "Play Along" stay English, as on screen); and the Play Along screen (`playalong.*`: its buttons, labels, the tempo, key and tuning it found, the loop line and its messages, and "Use as a song's backing track"; its name on the tool button stays "Play Along"). That `songs.*` group is the app's own wording around songs, not the songs themselves: a song's title and notes stay as the file or the built-in list gave them, and lesson text not routed through `t()` stays English. Everything else not yet routed
 through `t()` -- most of the exercise prompts, the remaining coach lines, the "why" sentence after the plan line, the item names in Progress, the teacher summary text -- stays in English whichever language is picked. The Spanish table is a
 machine-translated first pass that has not yet been reviewed by a native speaker; a unit test
 fails if any English string lacks a Spanish one. `src/index.html`'s own
@@ -681,9 +682,12 @@ checked on each row. A one-hand lesson carries on from its own saved place, and 
 replaces that saved place rather than starting a second one. A melody-only song shows no Hands
 control.
 
-In Learn and Rehearse, a **"How to play this"** button under the current step expands the same
+In Learn and Rehearse, on an instrument the Play view does not draw (bowed strings, wind, brass,
+voice, harmonica, mallets), a **"How to play this"** button under the current step expands the same
 "How to play it" diagram and description shown elsewhere in the app, for the lesson's instrument
 and the step's first note, using the saved capo, tuning, left-handed setting and harmonica key.
+The drum kit, the guitar family and the keyboard have no such button: the Play view's picture
+(below) replaced it.
 It shows the "Not yet checked by a player" line for an instrument no musician has reviewed yet.
 The "How this one works" line under every instrument's name shows the same label for an instrument
 no musician has reviewed yet, read from the same record field.
@@ -1951,6 +1955,52 @@ stamps with the list. If they disagree, the targets come off, the sheet music sh
 nobody has played it on a real kit yet.
 Proof: `node --test tests/unit/cue-follow.test.mjs tests/unit/play-view-pref.test.mjs
 tests/characterization/songs-drum-play-view.test.mjs tests/characterization/songs-drum-play-layout.test.mjs`.
+
+### Play view: guitar family, keyboard and chord songs
+
+A Songs lesson on a guitar, bass, ukulele (any of them), mandolin or 5-string banjo shows a fretboard
+right under the step title, full width on a phone: string 1 on top as on a tab (string 6 on top for a
+left-handed player, as in Practice), each string named by its number and its open note in your saved
+tuning (drop D names string 6 D), the nut on the left, and only the frets the step needs. Under a capo
+the frets behind it are dimmed and the fret numbers count from it, as the tab does. What to play now is
+one filled dot per note at the string and fret the tab chose, with the fret number inside (never every
+place that gives the pitch); an open string is a ring left of the nut marked 0; in a chord, a string
+left out has an X at the nut. What comes next has a dashed ring and the word "next". A step that ranges
+wider than the screen moves its window of frets only when the next note would fall outside it. On a
+microphone one line says that it hears the note, not the string, so the same note on another string
+also counts.
+
+A keyboard lesson shows a strip of keys around the step's notes: the keys to play now are filled inside
+a solid outline (with R or L on them when the song has two hands), the next ones have a dashed outline
+and the word "next" above; the "Right hand: 3 2 1" finger line stays under it.
+
+The strip under the picture names every block: for the guitar family one row per string (string 1 on
+top, mirrored with the picture for a left-handed player) with the fret on each block, an open string's 0
+in a ring; for the keyboard each block's letter, spelled as the staff spells it, and its hand when the
+song has two. It is taller on a phone. **Show: Picture / Sheet music / Both** works as on the drums:
+Sheet music is the staff and, for the guitar family, the tab, now drawn sharp with 16-pixel fret numbers,
+the notes spread across the width by time, each string's letter at the left and an open string's 0 in a
+ring; while the music runs the tab boxes the notes being played (solid) and the next ones (dashed). A
+note the arranger found no comfortable place for is left out of the fretboard, the strip and the tab
+alike, and counted in the tab's spoken label.
+
+A chord song (strum-along) shows a chord box for each chord, in the order they come: strings low to
+high from the left (mirrored for a left-handed player), four frets, a dot per fretted string, O above a
+string played open, X above one not played, and the base fret beside a shape away from the nut. The box
+of the chord being strummed has a solid frame, the next one a dashed frame and the word "next"; they
+follow **Play it**, **Watch and listen** and a timed try. The shapes in words stay for screen readers. A
+keyboard's chord song keeps the words only (no box).
+
+All of these read the step's one cue list, so the picture, the tab, the strip and the chord boxes cannot
+name a different string, fret, key or chord from each other or from the judge; each stamps what it drew
+and the same guard as the drums takes the targets off if one ever disagrees. Check shows none of it. A
+rhythm step ("Clap the rhythm") shows no fretboard, keyboard, tab, finger line or "How to play this", and
+its strip has one plain row. This is checked in a test browser only; nobody has played it on a real
+guitar, bass, ukulele or keyboard yet. The fretboard's left-handed layout mirrors the strings top to
+bottom (as Practice and the Fingerings panel do), not the nut left to right.
+Proof: `node --test tests/unit/play-layout.test.mjs tests/unit/cue-list-play-view.test.mjs
+tests/unit/cue-follow.test.mjs tests/characterization/songs-strings-play-view.test.mjs
+tests/characterization/songs-strings-play-layout.test.mjs tests/characterization/songs-strings-play-agree.test.mjs`.
 
 ## Rhythm vocabulary
 

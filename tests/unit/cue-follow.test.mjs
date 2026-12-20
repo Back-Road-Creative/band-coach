@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCueList } from '../../src/song/cue-list.js';
-import { cueAt, cuePieces, orderHit, stampMatches, untimedCues } from '../../src/song/cue-follow.js';
+import { cueAt, cuePieces, cueNames, orderHit, stampMatches, untimedCues } from '../../src/song/cue-follow.js';
 import { guideSpec } from '../../src/core/beat-cues.js';
 
 const song = { ticksPerQuarter: 480, metre: { num: 4, den: 4 } };
@@ -100,4 +100,37 @@ test('guideSpec takes the step\'s own cue list, so the strip shows that list', (
   assert.deepEqual(spec.notes.map((x) => x.sec), [0, 0, 0.5, 1, 1, 3]);
   const broken = { ...l, cues: l.cues.slice(0, 1) };
   assert.equal(guideSpec({ notes, originTick: 0, song, tickSec, help: true, timed: true, kit: true, cueList: broken }).notes.length, 2, 'drawn from the list handed in, not rebuilt');
+});
+
+// Guitar family and keyboard (plan Part B): one naming of a cue's targets that
+// the fretboard, the keyboard, the chord boxes, the tab and the strip all stamp.
+const gtrNotes = [{ start: 0, dur: 480, midi: 64 }, { start: 0, dur: 480, midi: 59 }, { start: 480, dur: 480, midi: 62 }, { start: 960, dur: 480, midi: 30 }];
+const gtrArgs = () => ({
+  song, step: { notes: gtrNotes, originTick: 0, bpm: 60 }, fitNotes: gtrNotes,
+  instrument: { family: 'fretted', tuning: [40, 45, 50, 55, 59, 64] },
+  arrangement: { family: 'fretted', capo: 0, tuningMidi: [40, 45, 50, 55, 59, 64], placements: new Map([[0, { string: 5, fret: 0 }], [1, { string: 4, fret: 0 }], [2, { string: 3, fret: 7 }]]) },
+  tickSec, timed: true,
+});
+
+test('cueNames: a fretted cue is named by string and fret, sorted; a note with no place is left out, as the tab leaves it blank', () => {
+  const l = buildCueList({ ...gtrArgs() });
+  assert.deepEqual(cueNames(l.cues[0]), ['1:0', '2:0']);
+  assert.deepEqual(cueNames(l.cues[1]), ['3:7']);
+  assert.deepEqual(cueNames(l.cues[2]), [], 'below the lowest string: no place');
+  assert.equal(stampMatches(l, { now: 0, next: 1 }, { cue: '0', now: '1:0 2:0', next: '3:7' }), true);
+  assert.equal(stampMatches(l, { now: 0, next: 1 }, { cue: '0', now: '1:0 2:5', next: '3:7' }), false, 'one wrong fret');
+});
+
+test('cueNames: a key cue is named by its keys, a chord cue by its chord, a drum cue by its drums', () => {
+  const keys = buildCueList({ song, step: { notes: [{ start: 0, dur: 480, midi: 60 }, { start: 0, dur: 480, midi: 64 }], originTick: 0 }, instrument: { family: 'keys' } });
+  assert.deepEqual(cueNames(keys.cues[0]), ['60', '64']);
+  const chords = buildCueList({ song, step: { strum: true, notes: [{ start: 0, dur: 1920, symbol: 'G', pcs: [7, 11, 2], dir: 'down' }] }, instrument: { family: 'fretted', tuning: [40, 45, 50, 55, 59, 64] } });
+  assert.deepEqual(cueNames(chords.cues[0]), ['G']);
+  assert.deepEqual(cueNames(list().cues[0]), cuePieces(list().cues[0]));
+  assert.deepEqual(cueNames(null), []);
+});
+
+test('untimedCues: an untimed chord step times each chord by its own place', () => {
+  const chords = buildCueList({ song, step: { strum: true, kind: 'chord-shapes', notes: ['G', 'C', 'D'].map((symbol, i) => ({ start: i * 1920, dur: 1920, symbol, pcs: [], dir: 'down' })) }, instrument: { family: 'fretted', tuning: [40, 45, 50, 55, 59, 64] } });
+  assert.deepEqual(untimedCues(chords.cues, 1.2).map((c) => [c.startSec, c.durSec]), [[0, 1.2], [1.2, 1.2], [2.4, 1.2]]);
 });

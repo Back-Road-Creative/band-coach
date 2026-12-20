@@ -35,8 +35,8 @@ export function chordShapeText(symbol, instrument) {
   return { text: names, aria: symbol + ': the notes ' + names, words: 'the notes ' + names };
 }
 
-export function strumView(step, instrument) {
-  const cues = buildCueList({ step, instrument }).cues;
+export function strumView(step, instrument, cueList) {
+  const cues = (cueList || buildCueList({ step, instrument })).cues;
   const cells = cues.map((c) => ({ symbol: c.symbol, arrow: ARROWS[c.dir] || ARROWS.down, start: c.startTick }));
   const seen = [];
   cues.forEach((c) => { if (!seen.includes(c.symbol)) seen.push(c.symbol); });

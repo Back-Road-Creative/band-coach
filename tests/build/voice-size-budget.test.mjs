@@ -142,7 +142,20 @@ test('the voices budget fails loudly if its module is renamed away', async () =>
 // and Spanish strings) built to 1,601,152, +28,533, which is 28,288 over. The release file went
 // from 905,367 to 922,005 bytes (+16,638). 1.53MB leaves about 3.2KB past Part C; the Play view
 // for guitar and keys is measured separately and adds its own delta.
-const TOTAL_BUDGET_BYTES = Math.floor(1.53 * 1024 * 1024);
+// Raised again to 1.535MB (2026-12-20), measured the same way: feat/play-view (a7a2aa3, after
+// the drum Play view) built to 1,572,619 bytes, 245 under. Part B for the guitar family and
+// the keyboard -- the fretboard, keyboard and chord-box pictures, the named strip, the tab
+// redrawn as SVG with bar lines, the one cue list per step, their test hooks (debug build
+// only) and English and Spanish strings -- built to 1,605,476, +32,857, which is 32,612 over,
+// after removing the replaced code (the guitar and keyboard "How to play this" path and the
+// canvas tab drawing). The release file it ships as went from 905,367 to 925,879 bytes
+// (+20,512). 1.535MB leaves about 4KB: Part C's screen wiring (wait mode, live marks) needs its
+// own measured raise.
+// Combined (2026-12-20): with both Part C's screen wiring and Part B's guitar/keyboard view merged
+// on feat/play-view, the dev build is 1,633,426 bytes and the release file 942,093 (+36,726 over
+// 905,367 before both). The two raises above were each measured alone; together they need 1.56MB,
+// which leaves about 2.3KB.
+const TOTAL_BUDGET_BYTES = Math.floor(1.56 * 1024 * 1024);
 
 test('the built single-file app stays under its total size ceiling', async () => {
   const outDir = mkdtempSync(join(tmpdir(), 'band-coach-total-budget-'));
