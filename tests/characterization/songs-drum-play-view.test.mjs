@@ -8,6 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CUES, GM_NOTE, KIT, GUIDE, H4, btn, openDrumSong, SAMPLER, samplesAfter, toTurn, countedIn } from '../helpers/drum-play.mjs';
+import { midiNoteOn } from '../helpers/fake-midi.mjs';
 
 const names = (i) => (i === '' || i === undefined ? '' : (CUES[Number(i)] || []).join(' '));
 
@@ -145,5 +146,23 @@ test('the guard: a picture that disagrees with the cue list loses its targets, t
   await new Promise((r) => setTimeout(r, 1500));
   assert.equal(await page.evaluate("document.querySelectorAll('.panel-songs-practice .is-now, .panel-songs-practice .is-next').length"), 0, 'and it stays off');
   assert.ok(await page.evaluate("window.__warns.some((w) => w.startsWith('[band-coach] play view:'))"), 'recorded with a stable prefix');
+  assert.deepEqual(page.exceptions, []);
+});
+
+// Plan Part C tidy-up: the last try's marks row (one mark per cue of THAT step)
+// belongs to that step; after a pass the next step shows none. (The bar strip
+// stays on purpose: it names its bars, and songs-switch-stops-recording pins
+// that the step after shows the result just earned.)
+test('after a pass the next step shows no marks row from the try before', async (t) => {
+  const page = await openDrumSong(t, { mode: 'rehearse', midi: true });
+  await toTurn(page);
+  await page.evaluate(`${btn('Your turn')}.click()`);
+  await countedIn(page);
+  // From the fake e-kit's port, so the test browser's microphone beeps are not counted.
+  for (const pieces of CUES) for (const p of pieces) await midiNoteOn(page, 'kit-1', GM_NOTE[p]);
+  await page.waitFor(`!(${H4}).startsWith('Play the drums in order')`, 8000);
+  assert.match(await page.evaluate("document.querySelector('.panel-songs-verdict').textContent"), /^Nice/, 'passed, and the pass line stays');
+  assert.equal(await page.evaluate("!!document.querySelector('.panel-songs-marks-final')"), false, 'no marks row under the new step');
+  assert.ok(await page.evaluate("document.querySelectorAll('.panel-songs-bar').length > 0"), 'the bar strip, which names its bars, stays');
   assert.deepEqual(page.exceptions, []);
 });

@@ -3013,7 +3013,11 @@ function mountSongsPanel(hostEl, api) {
   }
 
   function finishStep(step, passed, opts) {
+    const was = practice.stepIndex;
     practice.stepIndex = nextStep(practice.plan, practice.results);
+    // The marks row (one mark per cue of THAT step) goes with its step. The bar strip and verdict line stay:
+    // they name their bars, and the step after shows the result just earned (songs-switch-stops-recording).
+    if (practice.stepIndex !== was) practice.lastMarks = null;
     practice.playedEvents = [];
     // Demo / transfer (src/core/teaching.js interludeAfter, driven by
     // nextPhase): an unjudged step between the one just done and the plan
