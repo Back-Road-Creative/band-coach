@@ -13,6 +13,17 @@ summary of that release's notes; the full list is on the release page.
 - New: marks as you play. Each note gets its mark (on time, early, late, missed, wrong, extra) as it
   happens, under the strip, on the strip and on the pad you hit; the result shows the same marks.
   Notes on a keyboard or guitar show a neutral ring until the try ends. Check shows none of it.
+- Fix: the result's "N of M notes" now counts the notes marked on time, early or late, so it always
+  matches the row of marks (a hit far off or on the wrong drum is no longer counted). Pass and fail
+  are unchanged.
+- Fix: with **Wait for me**, a wrong drum while a beat is held now shows on the strip and the row of
+  marks, not only on the pad; with a MIDI kit connected, a sound the microphone hears no longer
+  releases a held beat; a try failed only by extra hits while it waited says so in one line.
+- New: a key under the row of marks shows what each mark means (only the ones in use).
+- Fix: the last try's row of marks no longer stays under the next step after a pass.
+- Fix: with reduced motion the strip could show the previous drum for a whole beat (and the drum
+  view's safety check then took the picture away); the "next" tag no longer covers the hi-hat's
+  "open" or "pedal" word or a drum's name; "Hi-hat closed" on the strip is no longer squeezed.
 - Change: a try ends by itself one beat after the passage (1.5 seconds after the last note on a step
   with no clock). **Stop and check** stays.
 - Change: the marks read a hit the way Practice does: more than 150 ms off is "missed", and a wrong

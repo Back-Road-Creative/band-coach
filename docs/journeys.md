@@ -375,6 +375,13 @@ Real clicks through the built page, proof
   played, a wrong note does not start it, and each note plays one beat of the recording; keyboard
   marks are drawn as a neutral "Heard" ring until the end; held notes are marked on time and timing
   says "Not assessed (Wait for me was on)".
+- **J-W7** Wait mode on an e-kit: a wrong drum while a beat is held is marked wrong in the row (and on
+  the strip and pad); microphone hits while a MIDI kit is connected do not release the beat; a try whose
+  only fault is an extra drum hit while it waited fails with the line "The extra notes you played while
+  it waited are what failed this one. Play only what it is waiting for."
+- **J-W8** The marks row has a key (each mark in use with its word: "On time", "Wrong one", "Heard"
+  on a keyboard), and after a pass the next step shows no marks row from the try before
+  (`tests/characterization/songs-drum-play-view.test.mjs`).
 
 ## Known gaps
 
