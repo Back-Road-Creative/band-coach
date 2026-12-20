@@ -283,6 +283,7 @@
   .panel-songs-play-on-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .panel-songs-instrument-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 10px; }
   .panel-songs-instrument-card-current .panel-songs-instrument-btn { border-color: var(--good); }
+  .panel-songs-play-on-more { margin-top: 8px; }
   .panel-songs-instrument-name { font-weight: 600; }
   .panel-songs-badge { font-size: 0.85em; border-radius: 999px; padding: 1px 8px; }
   .panel-songs-badge[data-feasibility="as-written"] { background: var(--good); color: var(--good-ink); }

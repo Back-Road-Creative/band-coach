@@ -1,7 +1,7 @@
 import { PIECES } from '../instruments/drum-kit.js';
 import { drawKit } from './kit-draw.js';
 import { kitLayout, describeHit, kitGroup } from '../instruments/how/drum-kit.js';
-import { sanitizeKitPrefs, learnPad, hatPartner, deviceKey, LEARN_VERSION, KIT_ASPECT, PLACE_SCALE } from '../instruments/how/kit-presets.js';
+import { KIT_PRESETS, sanitizeKitPrefs, learnPad, hatPartner, deviceKey, LEARN_VERSION, KIT_ASPECT, PLACE_SCALE } from '../instruments/how/kit-presets.js';
 import { t } from '../core/i18n.js';
 
 // One hit teaches one pad: after a note is taken, further note-ons are ignored until the pad has been quiet this long (a bouncing pad or a double trigger sends several).
@@ -21,13 +21,14 @@ export function renderKitSetup(host, raw, onChange, learn) {
     const row = document.createElement('label'); row.htmlFor = id;
     row.append(input, document.createTextNode(' ' + text)); host.appendChild(row);
   };
-  const select = document.createElement('select');
-  for (const id of ['standard', 'compact']) {
-    const option = document.createElement('option'); option.value = id; option.textContent = t('kit.' + id); select.appendChild(option);
-  }
-  select.value = prefs.preset;
-  select.addEventListener('change', () => save({ preset: select.value }));
-  label('kitPreset', t('kit.layout'), select);
+  const choice = (id, text, values, word, value, change) => {
+    const select = document.createElement('select');
+    for (const v of values) { const option = document.createElement('option'); option.value = v; option.textContent = t(word + v); select.appendChild(option); }
+    select.value = value; select.addEventListener('change', () => change(select.value)); label(id, text, select);
+  };
+  // Acoustic or electronic picks the help words (pads and pedals on an electronic kit); acoustic is the default and is not stored.
+  choice('kitType', t('kit.type'), ['acoustic', 'electronic'], 'kit.type.', prefs.type || 'acoustic', type => save({ type }));
+  choice('kitPreset', t('kit.layout'), Object.keys(KIT_PRESETS), 'kit.', prefs.preset, preset => save({ preset }));
   const check = (id, text, checked, change) => {
     const input = document.createElement('input'); input.type = 'checkbox'; input.checked = checked;
     input.addEventListener('change', () => change(input.checked)); label(id, text, input);

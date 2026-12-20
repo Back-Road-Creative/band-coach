@@ -1,0 +1,73 @@
+// Play-view plan Part D in the browser: the set-up sheet's kit-type choice and layout list (one data
+// table), the help words a drum lesson shows for an electronic kit, and the shortened "Play it on…".
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { launchPage } from '../helpers/browser.mjs';
+import { HTML_PATH } from '../helpers/html-path.mjs';
+import { describeHit } from '../../src/instruments/how/drum-kit.js';
+import { KIT_PRESETS } from '../../src/instruments/how/kit-presets.js';
+import { PIECES } from '../../src/instruments/drum-kit.js';
+import { en } from '../../src/core/i18n.js';
+
+const options = (page, id) => page.evaluate(`Array.from(document.getElementById('${id}').options).map(o => [o.value, o.textContent])`);
+const pick = (page, id, value) => page.evaluate(`(() => { const s = document.getElementById('${id}'); s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`);
+
+test('set-up asks what kind of kit, lists every preset from the table, and keeps both through reload and backup', async t => {
+  const page = await launchPage(HTML_PATH);
+  t.after(() => page.close());
+  await page.evaluate("window.__coach.setMod('drum-kit'); document.getElementById('setupBtn').click()");
+  assert.deepEqual(await options(page, 'kitType'), [['acoustic', 'Acoustic kit'], ['electronic', 'Electronic kit']]);
+  assert.equal(await page.evaluate("document.getElementById('kitType').value"), 'acoustic', 'existing users keep the acoustic words');
+  assert.equal(await page.evaluate("Array.from(document.querySelector('label[for=kitType]').childNodes).filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()"), 'What kind of kit?');
+  assert.deepEqual(await options(page, 'kitPreset'), Object.keys(KIT_PRESETS).map(id => [id, en['kit.' + id]]));
+  await pick(page, 'kitType', 'electronic');
+  await pick(page, 'kitPreset', 'electronic-4-3');
+  const want = { preset: 'electronic-4-3', leftHanded: false, hiddenPieces: [], type: 'electronic' };
+  assert.deepEqual(await page.evaluate('window.__coach.db().prefs.kit'), want);
+  const backup = await page.evaluate('window.__coach.exportProgress()');
+  await pick(page, 'kitType', 'acoustic');
+  assert.equal(await page.evaluate("'type' in window.__coach.db().prefs.kit"), false);
+  assert.equal(await page.evaluate(`window.__coach.importProgress(${JSON.stringify(JSON.stringify(backup))}).then(r => r.ok)`), true);
+  assert.deepEqual(await page.evaluate('window.__coach.db().prefs.kit'), want);
+  await page.evaluate("window.dispatchEvent(new Event('pagehide'))");
+  await page.reload();
+  await page.waitFor('window.__coach && window.__coach.db()');
+  assert.deepEqual(await page.evaluate('window.__coach.db().prefs.kit'), want);
+  await page.evaluate("document.getElementById('setupBtn').click()");
+  assert.deepEqual(await page.evaluate("[document.getElementById('kitType').value, document.getElementById('kitPreset').value]"), ['electronic', 'electronic-4-3']);
+  assert.deepEqual(page.exceptions, []);
+});
+
+test('a drum lesson\'s "How to play this" uses electronic-kit words for an electronic kit', async t => {
+  const page = await launchPage(HTML_PATH);
+  t.after(() => page.close());
+  await page.evaluate("window.__coach.setMod('drum-kit'); window.__coach.db().prefs.kit = { preset: 'electronic-4-3', type: 'electronic', hiddenPieces: [] }");
+  await page.evaluate("window.__coach.openPanel('songs')");
+  await page.waitFor("document.querySelectorAll('.panel-songs-row button').length > 0");
+  await page.evaluate("document.querySelector('.panel-songs-row button').click()");
+  await page.waitFor("document.querySelector('.panel-songs-practice .how-inline-desc')");
+  const text = await page.evaluate("document.querySelector('.panel-songs-practice .how-inline-desc').textContent");
+  const electronic = PIECES.map(p => describeHit(p.id, { type: 'electronic' }));
+  assert.ok(electronic.includes(text), 'an electronic-kit sentence: ' + text);
+  assert.doesNotMatch(text, /pair of cymbals|bass drum|\brim|\bbell/i);
+  assert.deepEqual(page.exceptions, []);
+});
+
+test('a guitar lesson shows its own card and one button for the other instruments', async t => {
+  const page = await launchPage(HTML_PATH);
+  t.after(() => page.close());
+  await page.evaluate("window.__coach.setMod('gtr')");
+  await page.evaluate("window.__coach.openPanel('songs')");
+  await page.waitFor("document.querySelectorAll('.panel-songs-row button').length > 0");
+  await page.evaluate("Array.from(document.querySelectorAll('.panel-songs-row button')).find(b => b.textContent === 'Hot Cross Buns').click()");
+  await page.waitFor("document.querySelector('.panel-songs-play-on')");
+  const shown = () => page.evaluate("Array.from(document.querySelectorAll('.panel-songs-play-on .panel-songs-instrument-name')).filter(n => n.checkVisibility()).map(n => n.textContent)");
+  assert.deepEqual(await shown(), ['Guitar']);
+  const total = await page.evaluate("document.querySelectorAll('.panel-songs-play-on .panel-songs-instrument-card').length");
+  const more = "document.querySelector('.panel-songs-play-on-more')";
+  assert.equal(await page.evaluate(`${more}.textContent`), `Other instruments (${total - 1})`);
+  await page.evaluate(`${more}.click()`);
+  assert.equal((await shown()).length, total, 'one click shows every card');
+  assert.equal(await page.evaluate(`${more}.getAttribute('aria-expanded')`), 'true');
+  assert.deepEqual(page.exceptions, []);
+});

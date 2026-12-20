@@ -3,6 +3,7 @@
 import { INSTRUMENTS } from '../../instruments/index.js';
 import { feasibility } from '../../song/feasibility.js';
 import { el } from '../dom.js';
+import { t } from '../../core/i18n.js';
 
 const READY_INSTRUMENTS = INSTRUMENTS.filter((i) => i.status === 'ready');
 
@@ -14,10 +15,17 @@ const READY_INSTRUMENTS = INSTRUMENTS.filter((i) => i.status === 'ready');
 // renderPlayItOn(), without this panel's own practice-session state.
 // `onPick(instrument)` fires when a card is clicked; each caller passes its
 // own handler.
+// Only the instrument in use is shown; the rest wait behind one "Other
+// instruments (N)" button (play-view plan Part D), already open when the
+// instrument in use cannot play the part, since that lesson points here for
+// the way out. Hidden cards stay in the one list, in order.
+let playOnSeq = 0;
 export function renderPlayItOnCards(song, partId, currentInstrumentId, onPick) {
   const section = el('section', { class: 'panel-songs-play-on', 'aria-label': 'Play it on…' });
   section.appendChild(el('h5', { text: 'Play it on…' }));
-  const list = el('ul', { class: 'panel-songs-play-on-list' });
+  const listId = 'playOnList' + (++playOnSeq), list = el('ul', { class: 'panel-songs-play-on-list', id: listId });
+  const others = [];
+  let stuck = false;
   // A drum part lists only the instruments that can play some of it (the kit); a card per melodic
   // instrument with every note skipped says nothing.
   const part = (song.parts || []).find((p) => p.id === partId);
@@ -39,8 +47,20 @@ export function renderPlayItOnCards(song, partId, currentInstrumentId, onPick) {
     btn.appendChild(el('span', { class: 'panel-songs-badge', 'data-feasibility': f.level, text: f.label }));
     card.appendChild(btn);
     list.appendChild(card);
+    if (isCurrent) stuck = f.level === 'unplayable' || f.level === 'empty'; else others.push(card);
   });
   section.appendChild(list);
+  if (others.length === list.children.length || !others.length) return section; // no card in use, or nothing else to offer
+  let open = stuck;
+  const more = el('button', { type: 'button', class: 'panel-songs-play-on-more', 'aria-controls': listId, onclick: () => show(!open) });
+  const show = (value) => {
+    open = value;
+    others.forEach((card) => { card.hidden = !open; });
+    more.setAttribute('aria-expanded', String(open));
+    more.textContent = open ? t('songs.playOnHide') : t('songs.playOnMore', { count: others.length });
+  };
+  show(open);
+  section.appendChild(more);
   return section;
 }
 

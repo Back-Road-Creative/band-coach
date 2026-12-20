@@ -28,7 +28,7 @@
 // touch it), and it sits well clear of the crash so it cannot read as the crash's. The three move as one (kitGroup).
 import { PIECES } from '../drum-kit.js';
 import { t } from '../../core/i18n.js';
-import { applyKitPreset, sanitizeKitPrefs, KIT_ASPECT } from './kit-presets.js';
+import { applyKitPreset, sanitizeKitPrefs, kitDescKey, KIT_ASPECT } from './kit-presets.js';
 
 export { KIT_ASPECT };
 
@@ -88,7 +88,7 @@ export function kitLayout(prefs, requiredPieces = []) {
 export function describeHit(pieceId, prefs) {
   if (!PIECES.some(p => p.id === pieceId)) return null;
   const setup = sanitizeKitPrefs(prefs), sides = setup.leftHanded ? ['right', 'left'] : ['left', 'right'];
-  return t(pieceId === 'kick' && setup.preset === 'compact' ? 'kit.desc.kick-compact' : 'kit.desc.' + pieceId, { left: t('kit.side.' + sides[0]), right: t('kit.side.' + sides[1]) });
+  return t(kitDescKey(pieceId, setup), { left: t('kit.side.' + sides[0]), right: t('kit.side.' + sides[1]) });
 }
 
 // The kit's frame inside a pixel box { x, y, w, h }: as tall as the box lets

@@ -152,3 +152,58 @@ test('a drum part shows only the instruments that can play some of it', () => {
     delete globalThis.document;
   }
 });
+
+// Play-view plan Part D: a lesson shows only the instrument in use; the other cards sit behind one
+// "Other instruments (N)" button (one level, no nesting). The cards stay in the list, in order, so
+// every card is still one click away.
+const visible = (section) => all(section, (n) => n.tagName === 'li').filter((c) => !c.hidden);
+const moreBtn = (section) => all(section, (n) => n.tagName === 'button' && n.attrs.class === 'panel-songs-play-on-more')[0];
+
+test('with an instrument in use, only its card shows and one button reveals the rest', () => {
+  globalThis.document = { createElement: fakeNode };
+  try {
+    const current = READY[1].id, section = renderPlayItOnCards(song(), 'melody', current, () => {});
+    assert.deepEqual(visible(section).map((c) => all(c, (n) => n.attrs.class === 'panel-songs-instrument-name')[0].textContent), [READY[1].name]);
+    const more = moreBtn(section), list = all(section, (n) => n.tagName === 'ul')[0];
+    assert.equal(more.textContent, 'Other instruments (' + (READY.length - 1) + ')');
+    assert.equal(more.attrs['aria-expanded'], 'false');
+    assert.equal(more.attrs['aria-controls'], list.attrs.id);
+    more.listeners.click();
+    assert.equal(visible(section).length, READY.length, 'one click shows every card');
+    assert.equal(more.attrs['aria-expanded'], 'true');
+    assert.equal(more.textContent, 'Hide other instruments');
+    more.listeners.click();
+    assert.equal(visible(section).length, 1);
+    assert.equal(all(section, (n) => n.tagName === 'ul').length, 1, 'one list, no nested menu');
+  } finally {
+    delete globalThis.document;
+  }
+});
+
+test('with no instrument in use, or nothing else to offer, every card shows and there is no button', () => {
+  globalThis.document = { createElement: fakeNode };
+  try {
+    const none = renderPlayItOnCards(song(), 'melody', null, () => {});
+    assert.equal(visible(none).length, READY.length);
+    assert.equal(moreBtn(none), undefined);
+    const s = song();
+    s.parts = [{ id: 'drums', name: 'Drums', role: 'percussion', notes: [{ start: 0, dur: 120, midi: 36, piece: 'kick' }] }];
+    const kit = renderPlayItOnCards(s, 'drums', 'drum-kit', () => {});
+    assert.deepEqual(visible(kit).map((c) => all(c, (n) => n.attrs.class === 'panel-songs-instrument-name')[0].textContent), ['Drum kit']);
+    assert.equal(moreBtn(kit), undefined, 'a drum part offers the drum kit only, so nothing is hidden');
+  } finally {
+    delete globalThis.document;
+  }
+});
+
+test('when the instrument in use cannot play the part, the other cards are already shown (the way out the lesson promises)', () => {
+  globalThis.document = { createElement: fakeNode };
+  try {
+    assert.equal(feasibility(song(), 'melody', READY.find((i) => i.id === 'drum-kit')).level, 'unplayable', 'fixture');
+    const section = renderPlayItOnCards(song(), 'melody', 'drum-kit', () => {});
+    assert.equal(visible(section).length, READY.length);
+    assert.equal(moreBtn(section).attrs['aria-expanded'], 'true');
+  } finally {
+    delete globalThis.document;
+  }
+});

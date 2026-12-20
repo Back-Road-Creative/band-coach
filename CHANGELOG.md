@@ -5,6 +5,12 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- New: My drum kit asks what kind of kit (acoustic or electronic). An electronic kit gets help
+  words for pads and pedals, never a rim shot or bell; the acoustic words are unchanged.
+- New: kit layouts are one data table, with a new "4 drums, 3 cymbals (electronic)" layout for
+  small e-kits such as the Xkorce kit. Standard and Compact are unchanged.
+- Change: a Songs lesson's "Play it on…" shows only the instrument in use; the other instruments
+  are behind one "Other instruments" button.
 - New (Windows app): the shell can separate a song into drums, bass, vocals and other on the
   CPU, fully offline, and give back the song without the parts you mute. It runs Deezer's
   Spleeter 4-stem models (MIT) on onnxruntime-node in a utility process; the page reaches it

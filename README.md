@@ -1576,9 +1576,22 @@ height, and the canvas is taller for the kit than for other instruments. Every p
 included, is at least 24 CSS px across even on a 320x568 phone with a bar showing. Where each piece sits is one
 table in `src/instruments/how/drum-kit.js`.
 
-To match your kit, choose **Drum kit → Set up input → My drum kit**. Pick the
-standard layout or compact electronic kit, and turn on **Left-handed (mirror)**
-to swap sides. The compact preset has closer rack toms and a smaller kick tower.
+To match your kit, choose **Drum kit → Set up input → My drum kit**. First say
+**What kind of kit?**: **Acoustic kit** (the default) or **Electronic kit**. The
+choice only changes the words in How to play it and the Songs help: an electronic
+kit is described as pads with a kick pedal and a hi-hat pedal, and the words never
+ask for a rim shot or a cymbal bell. Then pick a **Layout**: **Standard kit**,
+**Compact electronic kit**, or **4 drums, 3 cymbals (electronic)**, and turn on
+**Left-handed (mirror)** to swap sides. The compact preset has closer rack toms
+and a smaller kick tower. The 4-drum, 3-cymbal preset is a small e-kit (for
+example the Xkorce kit): snare front left, high and mid tom side by side over a
+kick pad, floor tom on the right, hi-hat on the left with its pedal, crash up and
+left of the toms, ride on the right; same-size pads are drawn the same size. The
+layouts are one table (`KIT_PRESETS` in `src/instruments/how/kit-presets.js`):
+each row overrides the standard positions per piece, and a new layout is a new
+row plus its name (`kit.<id>`) in the locale tables, no code. The kit type is
+saved as `type: 'electronic'` in the kit preferences only when chosen (acoustic is
+not stored, so older profiles read back unchanged).
 Uncheck pieces to hide them from the idle drawing. A hidden piece reappears when
 a lesson or reference diagram uses it; hiding it does not remove notes from a
 beat or change scoring. The practice drawing, click targets, How to play it and
@@ -1773,7 +1786,11 @@ written", "Transposed to G", "3 notes skipped" -- never a guessed score.
 The songs panel (`src/ui/songs.js`) shows one "Play it on…" card per ready
 instrument (the card row is `renderPlayItOnCards` in `src/ui/songs/open-request.js`, shared with the review screen in `src/ui/songs/review.js`), badge included, on a lesson's first (listen) step, before the
 learner has attempted anything; picking a card starts that same song on the
-chosen instrument without leaving the panel.
+chosen instrument without leaving the panel. Only the card for the instrument in
+use shows; the rest are behind one **Other instruments (N)** button, which is
+already open when the instrument in use cannot play the part (that lesson points
+to these cards). With no instrument in use, every card shows. A drum part still
+lists the drum kit only.
 
 `src/song/eval/fidelity.js`'s `fidelityReport(sourceNotes, song, partId, instrument)`
 is a pure, non-user-facing measurement of the same divergence (worded for the learner only by

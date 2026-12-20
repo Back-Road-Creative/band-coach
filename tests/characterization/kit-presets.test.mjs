@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { launchPage } from '../helpers/browser.mjs';
 import { HTML_PATH } from '../helpers/html-path.mjs';
 import { kitRegions, pieceAt } from '../../src/instruments/how/drum-kit.js';
+import { KIT_PRESETS } from '../../src/instruments/how/kit-presets.js';
 
 test('kit setup updates the canvas and reference, survives reload, and stays instrument-specific', async t => {
   const page = await launchPage(HTML_PATH);
@@ -44,7 +45,7 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
     const page = await launchPage(HTML_PATH);
     t.after(() => page.close());
     await page.setViewport({ width, height, mobile: width < 500 });
-    for (const preset of ['standard', 'compact']) for (const leftHanded of [false, true]) {
+    for (const preset of Object.keys(KIT_PRESETS)) for (const leftHanded of [false, true]) { // every row of the table, so a new layout is checked too
       await page.evaluate(`window.__coach.setMod('drum-kit'); window.__coach.db().prefs.kit = ${JSON.stringify({ preset, leftHanded, hiddenPieces: [] })}`);
       for (const playing of [false, true]) {
         if (playing) {
