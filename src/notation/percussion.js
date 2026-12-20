@@ -5,26 +5,14 @@
 // measure.
 
 import { layoutMeasure } from './layout.js';
+import { DRUMS } from '../core/drum-table.js';
 
-// Standard 5-line drum-key staff placement. `position` is in staff.js's own
-// step units (staffPosition()'s return value: 0/2/4/6/8 = the five lines,
-// bottom to top; odd numbers are the spaces between/around them; negative or
-// >8 is below/above the staff). These numbers were derived once by computing
-// staffPosition({letter, octave}, 'treble') for the named landmark pitch next
-// to each slot below, then hard-coded here -- a drum piece isn't a real pitch,
-// so there's nothing to spell or key-signature at draw time.
-export const PERCUSSION_SLOTS = {
-  'hihat-pedal': { position: -1, notehead: 'oval', stem: 'down' }, // space below the staff (D4)
-  kick: { position: 1, notehead: 'oval', stem: 'down' }, // first space (F4)
-  'tom-floor': { position: 3, notehead: 'oval', stem: 'up' }, // second space (A4)
-  snare: { position: 5, notehead: 'oval', stem: 'up' }, // third space (C5)
-  'tom-mid': { position: 6, notehead: 'oval', stem: 'up' }, // fourth line (D5)
-  'tom-high': { position: 7, notehead: 'oval', stem: 'up' }, // fourth space (E5)
-  ride: { position: 8, notehead: 'x', stem: 'up' }, // fifth line (F5)
-  'hihat-closed': { position: 9, notehead: 'x', stem: 'up' }, // space above the staff (G5)
-  'hihat-open': { position: 9, notehead: 'x', stem: 'up', mark: 'open' }, // same slot as closed, plus an open marker
-  crash: { position: 10, notehead: 'x', stem: 'up' }, // first ledger line above the staff (A5)
-};
+// Standard 5-line drum-key staff placement, from the one drum table
+// (src/core/drum-table.js `notation`): `position` is in staff.js's own step
+// units (0/2/4/6/8 = the five lines, bottom to top; odd numbers are the spaces;
+// negative or >8 is below/above the staff), derived once from the treble
+// position of a landmark pitch next to each slot.
+export const PERCUSSION_SLOTS = Object.fromEntries(DRUMS.map((d) => [d.id, d.notation]));
 
 function slotOrThrow(pieceId) {
   const slot = PERCUSSION_SLOTS[pieceId];

@@ -7,55 +7,39 @@
 // strumView/strumCue/chordShapeText are pure (no DOM) so they are unit
 // tested; renderStrumView only turns a view into elements.
 
-import { chord, voicingsOnFretboard } from '../../core/theory/chords.js';
 import { chordFromSymbol } from '../../song/chord-chart.js';
+import { buildCueList, chordShape } from '../../song/cue-list.js';
+import { stringName } from '../../core/strings.js';
 
 export const DIRECTION_NOTE = "Strum direction isn't judged.";
 const ARROWS = { down: '↓', up: '↑' };
-const STRING_WORDS = ['low E', 'A', 'D', 'G', 'B', 'high E'];
 const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
-function shapeFor(symbol, tuning) {
-  const c = chordFromSymbol(symbol);
-  if (!c) return null;
-  const all = voicingsOnFretboard(chord(c.root, c.quality), tuning, { maxFret: 5, maxSpan: 4 });
-  if (!all.length) return null;
-  const rootPc = c.pcs[0];
-  // Prefer the shape with the chord's own root on its lowest sounding string.
-  // Among those, the strummable one: no muted string in the middle of the
-  // shape (a strum can't skip it), then lowest position, then most strings.
-  const gaps = (v) => { const on = v.frets.map((f) => f !== null); const lo = on.indexOf(true), hi = on.lastIndexOf(true); return on.slice(lo, hi + 1).filter((x) => !x).length; };
-  const highest = (v) => Math.max(...v.frets.filter((f) => f !== null));
-  const rooted = all.filter((v) => {
-    const low = v.frets.findIndex((f) => f !== null);
-    return low >= 0 && (tuning[low] + v.frets[low]) % 12 === rootPc;
-  }).sort((a, b) => gaps(a) - gaps(b) || highest(a) - highest(b) || b.stringCount - a.stringCount || a.span - b.span);
-  return rooted[0] || all[0];
-}
-
 // { text, aria } for one chord on one instrument.
+// The shape is the cue list's (src/song/cue-list.js chordShape), so the words
+// and the cue list cannot name different frets. Strings read by name, low to high.
 export function chordShapeText(symbol, instrument) {
   const c = chordFromSymbol(symbol);
   if (!c) return { text: '', aria: '', words: '' };
-  if (instrument && Array.isArray(instrument.tuning) && instrument.family === 'fretted') {
-    const v = shapeFor(symbol, instrument.tuning);
-    if (v) {
-      const words = instrument.tuning.length === 6 ? STRING_WORDS : instrument.tuning.map((_, i) => 'string ' + (i + 1));
-      const text = v.frets.map((f) => (f === null ? 'x' : String(f))).join(' ');
-      const aria = symbol + ': ' + v.frets.map((f, i) => words[i] + ' string ' + (f === null ? 'not played' : f === 0 ? 'open' : 'fret ' + f)).join(', ');
-      // Shown on screen: each string in words, low to high (bare fret numbers in a row are hard to read).
-      const said = v.frets.map((f, i) => words[i] + ' ' + (f === null ? 'not played' : f === 0 ? 'open' : 'fret ' + f)).join(' \u00b7 ');
-      return { text, aria, words: said };
-    }
+  const shape = chordShape(symbol, instrument);
+  if (shape[0].stringIndex !== undefined) {
+    const words = shape.map((s) => stringName(instrument.tuning, s.stringIndex));
+    const how = (s) => (s.muted ? 'not played' : s.open ? 'open' : 'fret ' + s.fret);
+    const text = shape.map((s) => (s.muted ? 'x' : String(s.fret))).join(' ');
+    const aria = symbol + ': ' + shape.map((s, i) => words[i] + ' string ' + how(s)).join(', ');
+    // Shown on screen: each string in words, low to high (bare fret numbers in a row are hard to read).
+    const said = shape.map((s, i) => words[i] + ' ' + how(s)).join(' \u00b7 ');
+    return { text, aria, words: said };
   }
   const names = c.pcs.map((pc) => NOTE_NAMES[pc]).join(' ');
   return { text: names, aria: symbol + ': the notes ' + names, words: 'the notes ' + names };
 }
 
 export function strumView(step, instrument) {
-  const cells = step.notes.map((n) => ({ symbol: n.symbol, arrow: ARROWS[n.dir] || ARROWS.down, start: n.start }));
+  const cues = buildCueList({ step, instrument }).cues;
+  const cells = cues.map((c) => ({ symbol: c.symbol, arrow: ARROWS[c.dir] || ARROWS.down, start: c.startTick }));
   const seen = [];
-  step.notes.forEach((n) => { if (!seen.includes(n.symbol)) seen.push(n.symbol); });
+  cues.forEach((c) => { if (!seen.includes(c.symbol)) seen.push(c.symbol); });
   const shapes = seen.map((symbol) => ({ symbol, ...chordShapeText(symbol, instrument) }));
   return { cells, shapes, directionNote: DIRECTION_NOTE, timed: step.bpm > 0 };
 }

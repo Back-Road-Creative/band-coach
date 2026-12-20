@@ -4,6 +4,9 @@
 // at any moment of a take. Drawing lives in src/app.js and
 // src/ui/songs/beat-guide.js. Nothing here changes how a hit is scored.
 
+import { buildCueList } from '../song/cue-list.js';
+import { DRUM_ROWS } from './drum-table.js';
+
 // A hit is marked after taking the output latency (and, in the trainer, its
 // learned offset) off the moment it landed, so a hit in time lands that much
 // AFTER the note's written time. Drawn on the raw clock, the cues would meet
@@ -83,42 +86,29 @@ export function runwayBlocks(notes, t, { windowSec, nowX, width }) {
   return out;
 }
 
-// Top to bottom the way a drum staff reads: cymbals, then drums, kick last.
-const DRUM_ROWS = ['crash', 'ride', 'hihat-open', 'hihat-closed', 'hihat-pedal', 'tom-high', 'tom-mid', 'snare', 'tom-floor', 'kick'];
-
-// What a Songs try's guide shows. `help` false (Check) or `timed` false (a
-// step with no tempo to follow) leaves only the count-in, since anything more
+// What a Songs try's guide shows: a view over the step's cue list
+// (src/song/cue-list.js), so it names the drums the kit staff and the judge
+// use. `help` false (Check) or `timed` false (a step with no tempo to follow)
+// leaves only the count-in (the cue list's `allowed`), since anything more
 // would be a clock or an answer. `tickSec(tick, originTick)` is the same timing
 // the judge uses, so the runway and the marking agree.
 export function guideSpec({ notes, originTick, song, tickSec, help, timed, kit, rhythmOnly }) {
   const perBar = song.metre.num;
-  if (!help || !timed || !notes.length) return { perBar, runway: false, phraseBeats: [], notes: [], rows: [] };
-  const beatTicks = song.ticksPerQuarter * (4 / song.metre.den);
-  const lastTick = Math.max(...notes.map((n) => n.start + n.dur));
-  const phraseBeats = [];
-  for (let tick = originTick; tick < lastTick; tick += beatTicks) phraseBeats.push(tickSec(tick, originTick));
+  const { cues, allowed, beats } = buildCueList({ song, step: { notes, originTick }, instrument: kit ? { kit: true } : null, mode: help ? 'learn' : 'check', timed, rhythmOnly, tickSec });
+  if (!allowed.runway || !cues.length) return { perBar, runway: false, phraseBeats: [], notes: [], rows: [] };
+  const shown = cues.flatMap((c) => c.targets.map((x) => ({ c, x }))).sort((a, b) => a.x.n - b.x.n);
   let rows, rowOf;
   if (kit) {
-    rows = DRUM_ROWS.filter((p) => notes.some((n) => n.piece === p));
-    rowOf = (n) => rows.indexOf(n.piece);
-  } else if (rhythmOnly) {
+    rows = DRUM_ROWS.filter((p) => shown.some(({ x }) => x.piece === p));
+    rowOf = (x) => rows.indexOf(x.piece);
+  } else if (!allowed.names) {
     rows = [null];
     rowOf = () => 0;
   } else {
-    // Higher pitch, higher row. No note names: this shows the shape of the
-    // tune, and the staff above it stays the one place a note is named.
-    const pitches = [...new Set(notes.map((n) => n.midi))].sort((a, b) => b - a);
+    // Higher pitch, higher row. No note names yet: the staff above it names them.
+    const pitches = [...new Set(shown.map(({ x }) => x.midi))].sort((a, b) => b - a);
     rows = pitches.map(() => null);
-    rowOf = (n) => pitches.indexOf(n.midi);
+    rowOf = (x) => pitches.indexOf(x.midi);
   }
-  return {
-    perBar,
-    runway: true,
-    phraseBeats,
-    rows,
-    notes: notes.map((n) => {
-      const sec = tickSec(n.start, originTick);
-      return { sec, dur: tickSec(n.start + n.dur, originTick) - sec, row: rowOf(n), piece: n.piece };
-    }),
-  };
+  return { perBar, runway: true, phraseBeats: beats, rows, notes: shown.map(({ c, x }) => ({ sec: c.startSec, dur: x.durSec, row: rowOf(x), piece: x.piece })) };
 }

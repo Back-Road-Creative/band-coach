@@ -14,6 +14,7 @@
 
 import { barsOf } from './model.js';
 import { createSongClock } from './clock.js';
+import { STRUM_MEAN_MS } from '../core/timing-windows.js';
 import { chordFromSymbol, voicingFor } from './chord-chart.js';
 
 const PHRASE_BARS = 4;
@@ -108,12 +109,12 @@ export function buildChordLessonPlan(song, instrument, opts = {}) {
     const barsRange = [b, lastBar];
     const common = { phraseIndex: pi, bars: barsRange, originTick: from, strum: true };
     steps.push({ ...common, kind: 'chord-shapes', bpm: 0, tempoScale: 0, notes: shapeEvents(song, from, to), passRule: { hitRate: 1, maxMeanErrorMs: null, maxExtras: null } });
-    steps.push({ ...common, kind: 'chord-change', bpm: bpmAt(from, CHANGE_TEMPO_SCALE), tempoScale: CHANGE_TEMPO_SCALE, notes: changeEvents(song, from, to, boundaries), passRule: { hitRate: hitRateFor(level, 0.85), maxMeanErrorMs: 150, maxExtras: null } });
+    steps.push({ ...common, kind: 'chord-change', bpm: bpmAt(from, CHANGE_TEMPO_SCALE), tempoScale: CHANGE_TEMPO_SCALE, notes: changeEvents(song, from, to, boundaries), passRule: { hitRate: hitRateFor(level, 0.85), maxMeanErrorMs: STRUM_MEAN_MS['chord-change'], maxExtras: null } });
     const pattern = patternEvents(song, from, to);
-    steps.push({ ...common, kind: 'phrase-slow', bpm: bpmAt(from, SLOW_TEMPO_SCALE), tempoScale: SLOW_TEMPO_SCALE, notes: pattern, passRule: { hitRate: hitRateFor(level, 0.8), maxMeanErrorMs: 150, maxExtras: null } });
-    LADDER_FRACTIONS.forEach((f) => steps.push({ ...common, kind: 'tempo-ladder', bpm: bpmAt(from, f), tempoScale: f, notes: pattern, passRule: { hitRate: hitRateFor(level, 0.85), maxMeanErrorMs: 120, maxExtras: null } }));
+    steps.push({ ...common, kind: 'phrase-slow', bpm: bpmAt(from, SLOW_TEMPO_SCALE), tempoScale: SLOW_TEMPO_SCALE, notes: pattern, passRule: { hitRate: hitRateFor(level, 0.8), maxMeanErrorMs: STRUM_MEAN_MS['phrase-slow'], maxExtras: null } });
+    LADDER_FRACTIONS.forEach((f) => steps.push({ ...common, kind: 'tempo-ladder', bpm: bpmAt(from, f), tempoScale: f, notes: pattern, passRule: { hitRate: hitRateFor(level, 0.85), maxMeanErrorMs: STRUM_MEAN_MS['tempo-ladder'], maxExtras: null } }));
   }
-  steps.push({ kind: 'whole', phraseIndex: null, bars: [0, bars - 1], originTick: 0, strum: true, bpm: bpmAt(0, 1), tempoScale: 1, notes: patternEvents(song, 0, boundaries[bars]), passRule: { hitRate: hitRateFor(level, 0.8), maxMeanErrorMs: 120, maxExtras: null } });
+  steps.push({ kind: 'whole', phraseIndex: null, bars: [0, bars - 1], originTick: 0, strum: true, bpm: bpmAt(0, 1), tempoScale: 1, notes: patternEvents(song, 0, boundaries[bars]), passRule: { hitRate: hitRateFor(level, 0.8), maxMeanErrorMs: STRUM_MEAN_MS.whole, maxExtras: null } });
   return {
     songId: song.id, partId: 'chords', instrumentId: instrument.id, level, chordLesson: true,
     fit: { notes: [], shiftSemitones: 0, changed: false, changes: [], unplayable: [] },

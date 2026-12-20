@@ -21,6 +21,7 @@ import { spellMidi } from '../../notation/spell.js';
 import { drawPrimitives } from '../../notation/draw-canvas.js';
 import { writtenMidi, writtenKeyName } from '../../song/arrange/transposing.js';
 import { layoutPercussionMeasure } from '../../notation/percussion.js';
+import { buildCueList } from '../../song/cue-list.js';
 
 const MAX_BARS = 16;
 const ROW_HEIGHT_SINGLE = 100;
@@ -173,9 +174,10 @@ function piecePrettyName(pieceId) {
 // label }. A percussion step's own drum-kit staff, one row per bar, drawn
 // via the shared percussion notation layer (src/notation/percussion.js) the
 // same way staffView() above uses the pitched one -- unlike staffView, there
-// is no clef/key/transposition to resolve (a drum piece is not a pitch), so
-// this reads only step.notes' own `.piece`. Capped at MAX_BARS bars for the
-// same reason staffView is.
+// is no clef/key/transposition to resolve (a drum piece is not a pitch). The
+// drums come from the step's cue list (src/song/cue-list.js), the same one the
+// beat guide and the judge read. Capped at MAX_BARS bars for the same reason
+// staffView is.
 export function kitView(song, step) {
   const tpq = song.ticksPerQuarter;
   const boundaries = barsOf(song);
@@ -188,14 +190,13 @@ export function kitView(song, step) {
   const rows = [];
   const barLabels = [];
 
+  const hits = buildCueList({ step, instrument: { kit: true } }).cues
+    .flatMap((c) => c.targets.filter((x) => x.piece).map((x) => ({ piece: x.piece, tick: c.startTick })));
   for (let bar = from; bar <= to; bar++) {
     const barStart = boundaries[bar];
     const barEnd = boundaries[bar + 1];
     const metre = metreAt(song, boundaries, bar);
-    const barHits = step.notes
-      .filter((n) => n.piece && n.start >= barStart && n.start < barEnd)
-      .sort((a, b) => a.start - b.start)
-      .map((n) => ({ piece: n.piece, start: (n.start - barStart) / tpq }));
+    const barHits = hits.filter((h) => h.tick >= barStart && h.tick < barEnd).map((h) => ({ piece: h.piece, start: (h.tick - barStart) / tpq }));
     const { primitives } = layoutPercussionMeasure({ hits: barHits, time: [metre.num, metre.den], width: CANVAS_WIDTH });
     rows.push({ primitives, y0: (bar - from) * rowHeight });
     barLabels.push(barHits.map((h) => piecePrettyName(h.piece)).join(' '));
@@ -237,18 +238,12 @@ export function renderStepView(container, view) {
   return wrap;
 }
 
-// P4-9 -- tab and fingering row: drawn from the arrangement's `placements`
-// (src/song/arrange/index.js), one per note, keyed by that note's position
-// in `fitNotes` (practice.plan.fit.notes, the WHOLE fitted part). A step's
-// own `notes` is a time slice of that same array built by lesson.js's
-// segment()/buildLessonPlan() with `.filter()` alone (never `.map()`), so a
-// step note is the SAME object reference as its element of `fitNotes` --
-// matching by identity here is exact and robust to two notes sharing both
-// start and pitch, which the plan's fallback (matching by start+midi) is
-// not.
-function placementFor(note, fitNotes, arrangement) {
-  const index = fitNotes.indexOf(note);
-  return index === -1 ? null : arrangement.placements.get(index);
+// P4-9 -- tab and fingering row: drawn from the step's cue list
+// (src/song/cue-list.js), which looks each note up in the arrangement's
+// placements by its place in `fitNotes` (practice.plan.fit.notes) -- the one
+// place a note's string, fret, hand or finger is worked out.
+function placedTargets(step, arrangement, instrument, fitNotes) {
+  return buildCueList({ step, instrument, arrangement, fitNotes }).cues.flatMap((c) => c.targets).sort((a, b) => a.n - b.n);
 }
 
 const TAB_STRING_GAP = 10;
@@ -265,10 +260,8 @@ const TAB_NOTES_PER_ROW = Math.floor((CANVAS_WIDTH - TAB_MARGIN_X - TAB_ROW_MARG
 // `line` primitive per string) plus one `fretNumber` primitive per placed
 // note -- NOT tab.js's layoutTab(), which picks its own frets from a raw
 // tuning and knows nothing of a saved capo or alternate tuning. Strings are
-// numbered 1 = highest (the standard tab-staff convention, and the same as the
-// fingerings panel's "string N" in src/ui/fingerings/how.js, the trainer and
-// the tuner; fretboard.js's own stringIndex counts 0 = lowest) -- P4-9's own
-// convention, chosen to match how a guitarist reads a tab on paper. A bar
+// numbered 1 = highest (src/core/strings.js displayNumber: the tab-staff
+// convention, as in the fingerings panel, the trainer and the tuner). A bar
 // with more than TAB_NOTES_PER_ROW notes wraps into extra rows (each its own
 // full set of string lines) rather than letting fret numbers run off the
 // fixed-width canvas (A6) -- renderStepView() already draws every row in
@@ -280,15 +273,13 @@ export function tabView(step, arrangement, instrument, fitNotes) {
   let blankCount = 0;
   let maxRow = 0;
   const byRow = [];
-  step.notes.forEach((note, i) => {
-    const placement = placementFor(note, fitNotes, arrangement);
-    if (!placement) { blankCount++; return; }
-    const displayString = stringCount - placement.string;
-    const row = Math.floor(i / TAB_NOTES_PER_ROW);
-    const col = i % TAB_NOTES_PER_ROW;
+  placedTargets(step, arrangement, instrument, fitNotes).forEach((target) => {
+    if (target.fret == null) { blankCount++; return; }
+    const row = Math.floor(target.n / TAB_NOTES_PER_ROW);
+    const col = target.n % TAB_NOTES_PER_ROW;
     maxRow = Math.max(maxRow, row);
-    (byRow[row] || (byRow[row] = [])).push({ type: 'fretNumber', x: TAB_MARGIN_X + col * TAB_NOTE_SPACING, string: displayString, fret: placement.fret });
-    labelParts.push('string ' + displayString + ' fret ' + placement.fret);
+    (byRow[row] || (byRow[row] = [])).push({ type: 'fretNumber', x: TAB_MARGIN_X + col * TAB_NOTE_SPACING, string: target.string, fret: target.fret });
+    labelParts.push('string ' + target.string + ' fret ' + target.fret);
   });
   const rows = [];
   for (let r = 0; r <= maxRow; r++) {
@@ -324,8 +315,7 @@ function bowedLine(step, arrangement, instrument, fitNotes) {
   const tuning = instrument.tuning;
   const segments = [];
   let blankCount = 0;
-  step.notes.forEach((note) => {
-    const placement = placementFor(note, fitNotes, arrangement);
+  placedTargets(step, arrangement, instrument, fitNotes).forEach(({ place: placement }) => {
     if (!placement) { blankCount++; return; }
     const last = segments[segments.length - 1];
     if (last && last.string === placement.string && last.position === placement.position) last.fingers.push(placement.finger);
@@ -341,14 +331,13 @@ function bowedLine(step, arrangement, instrument, fitNotes) {
 
 // Keyboard: right- and left-hand finger numbers, in playing order, one
 // clause per hand actually used in this step.
-function keysLine(step, arrangement, fitNotes) {
+function keysLine(step, arrangement, instrument, fitNotes) {
   const rh = [];
   const lh = [];
   let blankCount = 0;
-  step.notes.forEach((note) => {
-    const placement = placementFor(note, fitNotes, arrangement);
-    if (!placement) { blankCount++; return; }
-    (placement.hand === 'lh' ? lh : rh).push(placement.finger);
+  placedTargets(step, arrangement, instrument, fitNotes).forEach((target) => {
+    if (target.finger == null) { blankCount++; return; }
+    (target.hand === 'lh' ? lh : rh).push(target.finger);
   });
   const parts = [];
   if (rh.length) parts.push('Right hand: ' + rh.join(' '));
@@ -360,11 +349,10 @@ function keysLine(step, arrangement, fitNotes) {
 // Harmonica: "Blow 4, Draw 4, Blow 4 …" -- a bent note's own action is
 // already named 'bend' by arrangeHarmonica (src/song/arrange/harmonica.js),
 // so it reads e.g. "Bend 4" with no separate wording needed here.
-function harmonicaLine(step, arrangement, fitNotes) {
+function harmonicaLine(step, arrangement, instrument, fitNotes) {
   const parts = [];
   let blankCount = 0;
-  step.notes.forEach((note) => {
-    const placement = placementFor(note, fitNotes, arrangement);
+  placedTargets(step, arrangement, instrument, fitNotes).forEach(({ place: placement }) => {
     if (!placement) { blankCount++; return; }
     parts.push(placement.action.charAt(0).toUpperCase() + placement.action.slice(1) + ' ' + placement.hole);
   });
@@ -379,7 +367,7 @@ function harmonicaLine(step, arrangement, fitNotes) {
 // (their arrangementText() summary line, songs.js, already covers them).
 export function fingeringLine(step, arrangement, instrument, fitNotes) {
   if (arrangement.family === 'bowed') return bowedLine(step, arrangement, instrument, fitNotes);
-  if (arrangement.family === 'keys') return keysLine(step, arrangement, fitNotes);
-  if (arrangement.family === 'free-reed') return harmonicaLine(step, arrangement, fitNotes);
+  if (arrangement.family === 'keys') return keysLine(step, arrangement, instrument, fitNotes);
+  if (arrangement.family === 'free-reed') return harmonicaLine(step, arrangement, instrument, fitNotes);
   return null;
 }

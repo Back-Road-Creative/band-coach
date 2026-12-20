@@ -66,6 +66,8 @@ import { exportAbc } from '../song/export-abc.js';
 import { makeEvent, isIndependentOk } from '../core/learning-events.js';
 import { t } from '../core/i18n.js';
 import { guideSpec, clicksThrough } from '../core/beat-cues.js';
+// Whether the clock counts on this step, for the judge and for the beat guide alike.
+import { isTimedStep } from '../song/cue-list.js';
 import { createBeatGuide } from './songs/beat-guide.js';
 import { classifyAddFile, ADD_ACCEPT, ADD_HELP_LINE } from './songs/add-source.js';
 import { createRecordDoor, transcribeAudioFile, refuseNoNotes } from './songs/record-door.js';
@@ -255,9 +257,6 @@ function fidelityNoticeFor(song, api) {
   const report = fidelityReport(null, song, part.id, instrument);
   return fidelityNoticeText(report);
 }
-
-// Whether the clock counts on this step, for the judge and for the beat guide alike.
-const isTimedStep = (step) => step.kind !== 'pitches' && step.kind !== 'drum-order' && step.kind !== 'chord-shapes';
 
 function stepHint(step) {
   if (step.strum) return step.kind === 'chord-shapes' ? 'Strum each chord in order and let it ring. Speed does not matter yet.' : 'Strum along at ' + step.bpm + ' beats a minute.';

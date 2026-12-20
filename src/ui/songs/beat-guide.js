@@ -9,14 +9,9 @@
 // done), beat, index, runway (on, off), motion (slide, step), blocks, clicks.
 import { t } from '../../core/i18n.js';
 import { beatAt, cueClock, runwayBlocks } from '../../core/beat-cues.js';
+import { pieceLabel } from '../../song/cue-list.js';
 
 const WIDTH = 640, LOOKAHEAD_SEC = 0.12;
-const pieceNames = () => ({
-  kick: t('kit.piece.kick'), snare: t('kit.piece.snare'), 'hihat-closed': t('kit.piece.hihat-closed'),
-  'hihat-open': t('kit.piece.hihat-open'), 'hihat-pedal': t('kit.piece.hihat-pedal'), 'tom-high': t('kit.piece.tom-high'),
-  'tom-mid': t('kit.piece.tom-mid'), 'tom-floor': t('kit.piece.tom-floor'), crash: t('kit.piece.crash'), ride: t('kit.piece.ride'),
-});
-
 export function createBeatGuide({ countTimes, originSec, spec, now, latencyMs, click, clicksOn }) {
   // Sizes are for a 640-wide canvas; a phone shows it at about half that, so
   // the text and the rows are drawn big enough to survive it.
@@ -31,7 +26,7 @@ export function createBeatGuide({ countTimes, originSec, spec, now, latencyMs, c
   canvas.dataset.runway = spec.runway ? 'on' : 'off';
   canvas.dataset.motion = steps ? 'step' : 'slide';
   canvas.dataset.clicks = '0';
-  const ctx = canvas.getContext('2d'), names = pieceNames();
+  const ctx = canvas.getContext('2d');
   const playTimes = spec.phraseBeats.map((s) => originSec + s);
   const beatSec = spec.phraseBeats.length > 1 ? spec.phraseBeats[1] - spec.phraseBeats[0] : 0.75;
   let frameId = null, stopped = false, next = 0, sounded = 0;
@@ -58,7 +53,7 @@ export function createBeatGuide({ countTimes, originSec, spec, now, latencyMs, c
     const laneH = height / rows, blocks = runwayBlocks(spec.notes, at - originSec, { windowSec: 4 * beatSec, nowX, width: WIDTH });
     if (named) {
       ctx.fillStyle = '#c4d0e6'; ctx.font = '600 22px "Barlow Condensed", Arial, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      spec.rows.forEach((piece, i) => ctx.fillText(names[piece] || piece, lanesX - 6, laneH * (i + 0.5), lanesX - 80));
+      spec.rows.forEach((piece, i) => ctx.fillText(pieceLabel(piece), lanesX - 6, laneH * (i + 0.5), lanesX - 80));
     }
     ctx.save(); ctx.beginPath(); ctx.rect(lanesX, 0, WIDTH - lanesX, height); ctx.clip();
     blocks.forEach((b) => {
