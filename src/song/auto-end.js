@@ -1,4 +1,4 @@
-// When a try ends by itself (Part C; not on screen yet). Pure; song seconds.
+// When a try ends by itself (Part C; src/ui/songs/try-run.js). Pure; song seconds.
 // Timed step: one beat after the last cue ends (the length of the cue list's
 // last beat, so a tempo change is followed; TRY_END_GRACE_SEC with no beat to
 // measure). In wait mode the song clock holds, so this end moves with it.

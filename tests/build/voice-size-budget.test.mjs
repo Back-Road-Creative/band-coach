@@ -135,7 +135,14 @@ test('the voices budget fails loudly if its module is renamed away', async () =>
 // chart from the muted drums, English and Spanish strings -- built to 1,527,949,
 // +23,102, which is 7,514 over. The release file it ships as is 877,176 bytes
 // (comments stripped). 1.5MB leaves about 45KB past Gap 1.
-const TOTAL_BUDGET_BYTES = Math.floor(1.5 * 1024 * 1024);
+// Raised again to 1.53MB (2026-12-20), measured the same way: feat/play-view (a7a2aa3, after
+// the drum Play view) built to 1,572,619 bytes, 245 under. Part C on screen (Wait for me, marks as
+// you play, a try that ends by itself: src/ui/songs/try-run.js, try-marks.js, src/song/wait-gate.js,
+// and the wait-clock, live-marks and auto-end modules now bundled for the first time, with English
+// and Spanish strings) built to 1,600,833, +28,214, which is 27,969 over. The release file went
+// from 905,367 to 921,634 bytes (+16,267). 1.53MB leaves about 3.5KB past Part C; the Play view
+// for guitar and keys is measured separately and adds its own delta.
+const TOTAL_BUDGET_BYTES = Math.floor(1.53 * 1024 * 1024);
 
 test('the built single-file app stays under its total size ceiling', async () => {
   const outDir = mkdtempSync(join(tmpdir(), 'band-coach-total-budget-'));

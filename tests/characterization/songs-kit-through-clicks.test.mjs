@@ -116,6 +116,11 @@ test('a silent microphone counts no hits when nothing is played', async (t) => {
   const file = join(dir, 'silence.wav');
   writeFileSync(file, wav);
   const page = await open(t, { connect: false, fakeAudioFile: file });
-  await sleep(6000);
-  assert.equal(await page.evaluate("document.querySelector('.panel-songs-count').textContent"), 'Notes heard so far: 0');
+  // Changed with Part C: a try now ends by itself one beat after the passage, so the count line
+  // is gone before the old 6 s were up and reading it once at 6 s no longer works. The same promise
+  // is checked over the whole try instead: every reading of the count while it shows is 0.
+  const seen = await page.evaluate(`(async () => { const out = [], t0 = performance.now(); while (performance.now() - t0 < 6000) { const c = document.querySelector('.panel-songs-count'); out.push(c ? c.textContent : ''); await new Promise((r) => setTimeout(r, 100)); } return out; })()`);
+  const counts = seen.filter((x) => x.startsWith('Notes heard'));
+  assert.ok(counts.length >= 20, `the try ran for at least 2 s (${counts.length} readings)`);
+  assert.deepEqual([...new Set(counts)], ['Notes heard so far: 0']);
 });
