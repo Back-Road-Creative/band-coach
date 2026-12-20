@@ -105,7 +105,7 @@ export function sanitizeKitPrefs(raw) {
   };
 }
 
-// Layouts as data: one row per preset, in the order the set-up sheet lists them; its name is kit.<id> in the locale tables. `pieces` overrides the standard positions (how/drum-kit.js) per piece, in the same frame units; `desc` swaps a piece's help sentence on an acoustic kit (kit.desc.<value>). A new layout is a new row and its name, no code.
+// Layouts as data: one row per preset, in the order the set-up sheet lists them; its name is kit.<id> in the locale tables; `type` (optional) is the kind of kit the layout is. `pieces` overrides the standard positions (how/drum-kit.js) per piece, in the same frame units; `desc` swaps a piece's help sentence on an acoustic kit (kit.desc.<value>). A new layout is a new row and its name, no code.
 export const KIT_PRESETS = {
   standard: {},
   compact: { desc: { kick: 'kick-compact' }, pieces: {
@@ -113,8 +113,8 @@ export const KIT_PRESETS = {
     'tom-mid': { x: 0.81, r: 0.10 },
     kick: { y: 0.77, w: 0.18, h: 0.30 }
   } },
-  // A small e-kit with 4 drums (8" snare, three 6" toms) and 3 cymbals (10" hi-hat with pedal, crash, ride) and a kick pad: same-size pads are drawn the same size (the toms no smaller than the standard rack toms, so their names fit).
-  'electronic-4-3': { desc: { kick: 'kick-compact' }, pieces: {
+  // A small e-kit with 4 drums (8" snare, three 6" toms) and 3 cymbals (10" hi-hat with pedal, crash, ride) and a kick pad: same-size pads are drawn the same size (the toms no smaller than the standard rack toms, so their names fit). `type`: picking it sets the kit type.
+  'electronic-4-3': { type: 'electronic', desc: { kick: 'kick-compact' }, pieces: {
     'hihat-closed': { x: 0.15, y: 0.60, r: 0.14 },
     'hihat-open': { x: 0.15, y: 0.385 },
     'hihat-pedal': { x: 0.15, y: 0.86 },
@@ -127,6 +127,9 @@ export const KIT_PRESETS = {
     ride: { x: 1.23, y: 0.30, r: 0.14 }
   } }
 };
+
+// What picking a layout saves: the layout, and the kit type when its row has one (an acoustic row forces nothing).
+export const presetChoice = (preset) => ({ preset, ...(KIT_PRESETS[preset].type ? { type: KIT_PRESETS[preset].type } : {}) });
 
 // The locale key of a piece's help sentence: an electronic kit has its own words (pads and pedals); an acoustic kit keeps the settled ones, with the preset's swaps.
 export function kitDescKey(id, raw) {

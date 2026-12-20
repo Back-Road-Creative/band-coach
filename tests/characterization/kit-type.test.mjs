@@ -102,3 +102,26 @@ test('a drum lesson on the kit shows no "Play it on…" row', async t => {
   assert.equal(await page.evaluate("document.querySelectorAll('.panel-songs-play-on').length"), 0);
   assert.deepEqual(page.exceptions, []);
 });
+
+// Fix pass 2, item 14: one choice, not two. Picking "4 drums, 3 cymbals (electronic)" sets the kit type
+// to Electronic, on screen and in prefs; going back to an acoustic layout forces nothing; both kept
+// through a backup.
+test('picking the electronic layout sets the kit type; an acoustic layout leaves it; a backup keeps both', async t => {
+  const page = await launchPage(HTML_PATH);
+  t.after(() => page.close());
+  await page.evaluate("window.__coach.setMod('drum-kit'); document.getElementById('setupBtn').click()");
+  assert.equal(await page.evaluate("document.getElementById('kitType').value"), 'acoustic');
+  await pick(page, 'kitPreset', 'electronic-4-3');
+  assert.equal(await page.evaluate("document.getElementById('kitType').value"), 'electronic', 'the kit type follows on screen');
+  assert.deepEqual(await page.evaluate('window.__coach.db().prefs.kit'), { preset: 'electronic-4-3', leftHanded: false, hiddenPieces: [], type: 'electronic' });
+  await pick(page, 'kitPreset', 'standard');
+  assert.equal(await page.evaluate("document.getElementById('kitType').value"), 'electronic', 'an acoustic layout does not force acoustic');
+  const want = { preset: 'standard', leftHanded: false, hiddenPieces: [], type: 'electronic' };
+  assert.deepEqual(await page.evaluate('window.__coach.db().prefs.kit'), want);
+  const backup = await page.evaluate('window.__coach.exportProgress()');
+  await pick(page, 'kitType', 'acoustic');
+  await pick(page, 'kitPreset', 'compact');
+  assert.equal(await page.evaluate(`window.__coach.importProgress(${JSON.stringify(JSON.stringify(backup))}).then(r => r.ok)`), true);
+  assert.deepEqual(await page.evaluate('window.__coach.db().prefs.kit'), want, 'the backup brings both back');
+  assert.deepEqual(page.exceptions, []);
+});

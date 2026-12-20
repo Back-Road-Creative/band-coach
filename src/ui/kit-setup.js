@@ -1,7 +1,7 @@
 import { PIECES } from '../instruments/drum-kit.js';
 import { drawKit } from './kit-draw.js';
 import { kitLayout, describeHit, kitGroup } from '../instruments/how/drum-kit.js';
-import { KIT_PRESETS, sanitizeKitPrefs, learnPad, hatPartner, deviceKey, LEARN_VERSION, KIT_ASPECT, PLACE_SCALE } from '../instruments/how/kit-presets.js';
+import { KIT_PRESETS, presetChoice, sanitizeKitPrefs, learnPad, hatPartner, deviceKey, LEARN_VERSION, KIT_ASPECT, PLACE_SCALE } from '../instruments/how/kit-presets.js';
 import { t } from '../core/i18n.js';
 
 // One hit teaches one pad: after a note is taken, further note-ons are ignored until the pad has been quiet this long (a bouncing pad or a double trigger sends several).
@@ -25,10 +25,12 @@ export function renderKitSetup(host, raw, onChange, learn) {
     const select = document.createElement('select');
     for (const v of values) { const option = document.createElement('option'); option.value = v; option.textContent = t(word + v); select.appendChild(option); }
     select.value = value; select.addEventListener('change', () => change(select.value)); label(id, text, select);
+    return select;
   };
   // Acoustic or electronic picks the help words (pads and pedals on an electronic kit); acoustic is the default and is not stored.
-  choice('kitType', t('kit.type'), ['acoustic', 'electronic'], 'kit.type.', prefs.type || 'acoustic', type => save({ type }));
-  choice('kitPreset', t('kit.layout'), Object.keys(KIT_PRESETS), 'kit.', prefs.preset, preset => save({ preset }));
+  const typeSelect = choice('kitType', t('kit.type'), ['acoustic', 'electronic'], 'kit.type.', prefs.type || 'acoustic', type => save({ type }));
+  // A layout that is one kind of kit (the electronic one) sets the kit type too.
+  choice('kitPreset', t('kit.layout'), Object.keys(KIT_PRESETS), 'kit.', prefs.preset, preset => { save(presetChoice(preset)); typeSelect.value = prefs.type || 'acoustic'; });
   const check = (id, text, checked, change) => {
     const input = document.createElement('input'); input.type = 'checkbox'; input.checked = checked;
     input.addEventListener('change', () => change(input.checked)); label(id, text, input);
