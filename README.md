@@ -1265,9 +1265,10 @@ read back, `src/ui/fingerings/setup.js`'s `readFingeringSetup` re-checks each fi
 that instrument allows today and replaces any field that fails with its default (capo 0,
 standard tuning, right-handed): a capo outside 0-11, a tuning the instrument does not offer, or a
 corrupt entry. The same saved setup is what Songs arranges a song for and what a drill's "How to
-play this" peek draws (`instrumentSetup()` in the same file). Mirroring the trainer's own
+play this" peek draws (`instrumentSetup()` in the same file). The trainer's own
 fretboard canvas (the practice view drawn in `src/app.js`, separate from this reference panel)
-and capo-aware trainer tasks are still out of scope.
+follows the same capo, tuning and left-handed choice: its string items count frets from the capo
+and name the tuned strings (see "One cue list behind every Songs view").
 
 ## Show me: asking for help
 
@@ -1864,6 +1865,23 @@ on a ukulele, bass, mandolin or banjo now names each string by its note (as the 
 instead of a number counted from the lowest string, which disagreed with the tab.
 Proof: `node --test tests/unit/cue-list-*.test.mjs` (tables, imports, agreement and round trip over every
 starter song, groove, chord chart and imported drum file, settings, modes, timing).
+
+Practice (the trainer in `src/app.js`) has no cue list, because it builds its own exercises, but it reads
+the same tables, and the import rule covers it too (only drum-table reads for names and keys, and input
+or repeat rules from `src/instruments/drum-kit.js`, each with a written reason; no string arithmetic of
+its own). A string item ("string 6, fret 1") becomes a note through the same `src/core/strings.js`
+function the cue list uses, on the saved tuning and capo, and the fretboard draws its rows with the same
+left-handed rule as How to play it. Under a capo the fret counts from the capo, as on the tab: string 6
+fret 1 with a capo on 2 is G2, string 1 open is the string at the capo, and the trainer board numbers
+its frets from the capo (before, it asked for the note from the nut, which a capo'd string cannot play,
+and lit every place with that letter). An alternate tuning names and checks the tuned string (drop D:
+string 6 open is D2). The drum bar judge is `src/core/kit-judge.js`; the dot under each judged drum
+note and every mark take the one rule `markFor` in `timing-windows.js` (on time under 60 ms, as in
+Songs; the dot used to turn yellow past 50 ms), and the "early" and "late" words under a judged
+rhythm bar come from the locale tables (`verdict.earlyMark`, `verdict.lateMark`). Practice's kit
+drawing and the set-up sheet's are checked piece by piece for every layout, hand and hidden piece.
+Proof: `node --test tests/unit/practice-songs-agreement.test.mjs tests/unit/kit-draw-agreement.test.mjs`
+and `tests/characterization/{kit-practice-agrees,practice-canvas-words,trainer-fretboard-setup}.test.mjs`.
 
 ## Rhythm vocabulary
 

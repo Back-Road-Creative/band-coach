@@ -18,3 +18,21 @@ export function stringName(tuning, stringIndex) {
   if (same.length < 2) return own;
   return (tuning[stringIndex] === Math.min(...same) ? 'low ' : 'high ') + own;
 }
+
+// Rows drawn top to bottom: string 1 (the highest) on top, as on a tab and in
+// the How panel's diagram; a left-handed player sees them mirrored.
+export const rowFromTop = (stringIndex, count, leftHanded) => count - 1 - drawIndex(stringIndex, count, leftHanded);
+
+// The ONE place a string and a fret become a note: the cue list's placements
+// and Practice's string items both call it. `fret` counts from the capo (the
+// tab's rule: a capo is the new nut), so `open` is the string at the capo.
+export const fretTarget = (tuning, stringIndex, fret, capo = 0) =>
+  ({ midi: tuning[stringIndex] + capo + fret, string: displayNumber(stringIndex, tuning.length), stringIndex, fret, open: fret === 0 });
+
+// A Practice string item id ("s6f3": string 6, fret 3) on this tuning and capo,
+// or null for anything else.
+export function stringItemTarget(id, tuning, capo = 0) {
+  const m = /^s(\d+)f(\d+)$/.exec(id || '');
+  if (!m || +m[1] < 1 || +m[1] > tuning.length) return null;
+  return fretTarget(tuning, stringIndexOf(+m[1], tuning.length), +m[2], capo);
+}

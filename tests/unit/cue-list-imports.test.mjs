@@ -30,7 +30,27 @@ const ALLOW = {
   'src/ui/songs/practice.js': {
     'src/core/drum-table.js': { names: ['DRUMS'], why: 'the judge\'s own lenient rule for drums a microphone cannot name; the cue list\'s accepts are tested equal to it' },
   },
+  // Practice (the trainer) builds its own exercises, not songs, so it has no
+  // cue list; it reads the same tables the cue list reads (Part E).
+  'src/app.js': {
+    'src/instruments/drum-kit.js': {
+      names: ['pieceForMidi', 'padBleeds', 'kitRepeatStep', 'kitRepeatFor', 'KIT_MAX_TRIES'],
+      why: 'input and repeat rules only: which drum a PLAYED note came from, whether a hit is a neighbouring pad\'s bleed, and the repeat-a-failed-bar rule; none picks a drum to play',
+    },
+    'src/core/drum-table.js': {
+      names: ['DRUM', 'DRUMS', 'MIC_KINDS'],
+      why: 'the trainer\'s own bars name, key and judge their drums from the one drum table the cue list reads (names, computer keys, what a microphone can name)',
+    },
+  },
 };
+
+// Practice may not work out a string or a fret itself: string numbers, the
+// left-handed row and a string item's note come from src/core/strings.js.
+const OWN_STRING_MATHS = [
+  [/tuning\[\s*\w+\s*-\s*\w+\s*\]/, 'indexes a tuning by its own string arithmetic'],
+  [/\bns\s*\+\s*1\s*-\s*s\b/, 'mirrors the strings by its own arithmetic'],
+];
+const ownStringMaths = (file, src) => OWN_STRING_MATHS.filter(([re]) => re.test(src.replace(/\/\/.*$/gm, ''))).map(([, what]) => `${file} ${what}`);
 
 function guardedImports(file, src) {
   const hits = [];
@@ -69,6 +89,13 @@ test('the scan sees imports and placements (a scan that finds nothing proves not
 test('no Songs view works out its own target: only the cue list may', () => {
   const hits = songsFiles().flatMap((f) => guardedImports(f, readFileSync(join(root, f), 'utf8')));
   assert.deepEqual(hits, []);
+});
+
+test('Practice (src/app.js) works out no target of its own: only the listed table reads, and no string arithmetic', () => {
+  assert.deepEqual(ownStringMaths('x.js', 'const m = M.tuning[ns - s] + f;'), ['x.js indexes a tuning by its own string arithmetic'], 'the string check sees the old arithmetic');
+  assert.deepEqual(guardedImports('src/app.js', "import { positionsFor } from './instruments/how/fretboard.js';"), ['src/app.js imports positionsFor from src/instruments/how/fretboard.js'], 'the scan resolves app.js paths');
+  const src = readFileSync(join(root, 'src/app.js'), 'utf8');
+  assert.deepEqual([...guardedImports('src/app.js', src), ...ownStringMaths('src/app.js', src)], []);
 });
 
 test('every exception still matches a real import (a stale exception must go)', () => {
