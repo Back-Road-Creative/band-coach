@@ -166,3 +166,23 @@ test('after a pass the next step shows no marks row from the try before', async 
   assert.ok(await page.evaluate("document.querySelectorAll('.panel-songs-bar').length > 0"), 'the bar strip, which names its bars, stays');
   assert.deepEqual(page.exceptions, []);
 });
+
+// Plan Part C tidy-up: the marks have a visible key, one entry per mark shape in
+// the row, each with its word, and only the ones in use.
+test('the marks row has a key: each mark shown, with its word, and only those in use', async (t) => {
+  const page = await openDrumSong(t, { mode: 'rehearse', midi: true });
+  await toTurn(page);
+  await page.evaluate(`${btn('Your turn')}.click()`);
+  await countedIn(page);
+  const key = () => page.evaluate("Array.from(document.querySelectorAll('.panel-songs-marks-box:not(.panel-songs-marks-final) .panel-songs-marks-key [data-key]')).map((e) => [e.dataset.key, e.textContent, !!e.querySelector('svg path')])");
+  assert.deepEqual(await key(), [], 'nothing marked yet: no key');
+  await midiNoteOn(page, 'kit-1', GM_NOTE.snare);
+  await midiNoteOn(page, 'kit-1', GM_NOTE.kick);
+  await page.waitFor("document.querySelectorAll('.panel-songs-marks li')[0].dataset.verdict === 'wrong'", 3000);
+  assert.deepEqual(await key(), [['wrong', 'Wrong one', true]]);
+  await midiNoteOn(page, 'kit-1', GM_NOTE['hihat-closed']);
+  await page.waitFor("document.querySelectorAll('.panel-songs-marks li')[1].dataset.verdict === 'on-time'", 3000);
+  assert.deepEqual(await key(), [['on-time', 'On time', true], ['wrong', 'Wrong one', true]], 'in a fixed order');
+  assert.equal(await page.evaluate("document.querySelector('.panel-songs-marks-key').getAttribute('aria-hidden')"), 'true', 'each mark already says its word to a screen reader');
+  assert.deepEqual(page.exceptions, []);
+});

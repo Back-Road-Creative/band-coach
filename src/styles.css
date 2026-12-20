@@ -312,6 +312,8 @@
   .panel-songs-marks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
   .panel-songs-marks li { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 4px; }
   .panel-songs-marks li[data-verdict=""] { border-style: dashed; }
+  .panel-songs-marks-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 0; }
+  .panel-songs-marks-key span { display: inline-flex; align-items: center; gap: 4px; }
   .panel-songs-transport .panel-songs-count { margin: 0; align-self: center; }
   .panel-songs-play-on-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .panel-songs-instrument-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 10px; }
