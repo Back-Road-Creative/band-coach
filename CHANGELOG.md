@@ -5,6 +5,20 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- New: **Wait for me** in Songs (Learn and Rehearse, timed steps). The music, the picture, the strip,
+  the clicks, the other hand and the backing recording stop at each note until you play it. A wrong
+  note does not move it on; **Skip this one**, the space bar or a foot switch always does. A drum
+  the microphone cannot name (toms, crash, ride) is never waited for, and one line says so. Held
+  notes are marked on what you played and the order, not timing. Saved with your settings.
+- New: marks as you play. Each note gets its mark (on time, early, late, missed, wrong, extra) as it
+  happens, under the strip, on the strip and on the pad you hit; the result shows the same marks.
+  Notes on a keyboard or guitar show a neutral ring until the try ends. Check shows none of it.
+- Change: a try ends by itself one beat after the passage (1.5 seconds after the last note on a step
+  with no clock). **Stop and check** stays.
+- Change: the marks read a hit the way Practice does: more than 150 ms off is "missed", and a wrong
+  note at the right moment is "wrong". Pass and fail are unchanged.
+- Change: on the drums-in-order step a wrong hit now moves the picture on and is marked wrong, as the
+  score already counted it.
 - New: drum lessons in Songs show your kit as a picture under the step title. The drums to hit
   now are filled inside a solid ring, the next ones have a dashed ring and the word "next"; they
   follow **Play it**, **Watch and listen** and a timed try, and the strip under it runs during
