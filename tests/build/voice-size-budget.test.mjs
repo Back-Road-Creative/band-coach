@@ -139,8 +139,8 @@ test('the voices budget fails loudly if its module is renamed away', async () =>
 // the drum Play view) built to 1,572,619 bytes, 245 under. Part C on screen (Wait for me, marks as
 // you play, a try that ends by itself: src/ui/songs/try-run.js, try-marks.js, src/song/wait-gate.js,
 // and the wait-clock, live-marks and auto-end modules now bundled for the first time, with English
-// and Spanish strings) built to 1,600,833, +28,214, which is 27,969 over. The release file went
-// from 905,367 to 921,634 bytes (+16,267). 1.53MB leaves about 3.5KB past Part C; the Play view
+// and Spanish strings) built to 1,601,152, +28,533, which is 28,288 over. The release file went
+// from 905,367 to 922,005 bytes (+16,638). 1.53MB leaves about 3.2KB past Part C; the Play view
 // for guitar and keys is measured separately and adds its own delta.
 const TOTAL_BUDGET_BYTES = Math.floor(1.53 * 1024 * 1024);
 
