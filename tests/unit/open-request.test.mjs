@@ -114,7 +114,10 @@ test('only the current instrument carries the current-card class', () => {
     const cards = all(renderPlayItOnCards(song(), 'melody', current, () => {}), (n) => n.tagName === 'li');
     const marked = cards.filter((c) => /panel-songs-instrument-card-current/.test(c.attrs.class));
     assert.equal(marked.length, 1);
-    assert.equal(cards.indexOf(marked[0]), 1);
+    // Changed 20 Dec 2026 (fix pass 2, item 9): the card in use now comes first, so the cards that open
+    // below it never push it (and its button) down. The check that the class is on the right card is
+    // kept, by name instead of by position.
+    assert.equal(all(marked[0], (n) => n.attrs.class === 'panel-songs-instrument-name')[0].textContent, READY[1].name);
     const none = all(renderPlayItOnCards(song(), 'melody', null, () => {}), (n) => n.tagName === 'li');
     assert.equal(none.filter((c) => /current/.test(c.attrs.class)).length, 0);
   } finally {
@@ -235,6 +238,7 @@ test('"Other instruments" sits in the card in use, so it does not move when the 
     const current = READY[1].id, section = renderPlayItOnCards(song(), 'melody', current, () => {});
     const card = all(section, (n) => n.tagName === 'li').find((c) => /current/.test(c.attrs.class));
     const more = moreBtn(section);
+    assert.equal(all(section, (n) => n.tagName === 'li')[0], card, 'the card in use comes first, so no card opens above it');
     assert.ok(all(card, (n) => n === more).length === 1, 'the button is inside the card in use');
     more.listeners.click();
     assert.equal(more.textContent, 'Hide other instruments');

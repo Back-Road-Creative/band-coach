@@ -1,5 +1,6 @@
 // Fix pass 2, item 15: words that were English-only in Spanish. The "Play it on…" heading
-// (src/ui/songs/open-request.js), the drum kit's help (src/instruments/mods.js), Practice's canvas
+// (src/ui/songs/open-request.js), the drum kit's help (src/instruments/mods.js) and the "How this one
+// works:" before it, Practice's canvas
 // word "flam", and the coach lines a judged drum or rhythm bar ends with ("N missed", "wanted X,
 // heard Y", "Clean bar. Average N ms early/late.") now come from the locale tables. English is
 // unchanged; Spanish has its own words; the English literals are gone from the code.
@@ -16,6 +17,7 @@ const params = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join
 const ENGLISH = {
   'songs.playOn': 'Play it on…',
   'kit.flam': 'flam',
+  'settings.thisOne': 'How this one works: ',
   'bar.missed': '{n} missed',
   'bar.wanted': 'wanted {want}, heard {heard}',
   'bar.wrongDrum': '{n} on the wrong drum ({list})',
@@ -56,5 +58,5 @@ test('the English literals are gone from the code', () => {
   assert.ok(!src('ui/songs/open-request.js').includes("'Play it on…'"), 'open-request.js heading');
   assert.ok(!src('instruments/mods.js').includes('Drum kit: plug in'), 'mods.js help');
   const app = src('app.js');
-  for (const lit of ["fillText('flam'", "' missed'", "'wanted '", "', heard '", "'Clean bar. Average '", "' on the wrong drum ('"]) assert.ok(!app.includes(lit), 'still a literal in app.js: ' + lit);
+  for (const lit of ["'How this one works: '", "fillText('flam'", "' missed'", "'wanted '", "', heard '", "'Clean bar. Average '", "' on the wrong drum ('"]) assert.ok(!app.includes(lit), 'still a literal in app.js: ' + lit);
 });

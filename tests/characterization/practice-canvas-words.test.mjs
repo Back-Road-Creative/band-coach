@@ -43,3 +43,23 @@ test('Spanish: the same mark is written in Spanish, never the English word', asy
   assert.ok(words.includes(es['verdict.earlyMark']), 'the Spanish word is written: ' + JSON.stringify(words.slice(0, 30)));
   assert.ok(!words.includes('early') && !words.includes('late'));
 });
+
+// Fix pass 2, item 16: on a 390 px phone the "early"/"late" word under a judged note was about 7 CSS
+// px. It is at least 12.
+test('phone: the early and late words are at least 12 CSS px', async () => {
+  const spy = `
+    window.__fonts = [];
+    const orig2 = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (s, ...r) { if (s === 'early' || s === 'late') window.__fonts.push(parseFloat(this.font.match(/([0-9.]+)px/)[1]) / (this.canvas.width / this.canvas.getBoundingClientRect().width)); return orig2.call(this, s, ...r); };
+  `;
+  const page = await launchPage(HTML_PATH, { initScript: spy });
+  try {
+    await page.setViewport({ width: 390, height: 844, mobile: true, deviceScaleFactor: 2 });
+    await page.evaluate("window.__coach.setMod('rhy'); document.getElementById('playBtn').click()");
+    await page.waitFor('window.__coach.bar() && window.__coach.bar().judged', 30000);
+    await page.evaluate("(() => { const b = window.__coach.bar(), H = [-0.09, 0.08, 0, null]; b.onsets.forEach((o, i) => { o.hit = H[i % 4]; }); window.__fonts = []; })()");
+    await page.waitFor('window.__fonts.length >= 2', 5000);
+    const px = await page.evaluate('Math.min(...window.__fonts)');
+    assert.ok(px >= 12, 'the word is ' + px + ' CSS px');
+  } finally { await page.close(); }
+});

@@ -72,3 +72,24 @@ test('no ring runs through the hi-hat\'s "open" or "pedal" word', () => {
   assert.ok(crossing >= 4, `${crossing} crossings found (the closed hi-hat's NEXT ring on every preset and hand)`);
   assert.deepEqual(bad, []);
 });
+
+// Found in fix pass 2's Spanish screenshots: the drum picture's "next" tag kept its English width, so
+// "después" ran out of the tag (white letters on the light page). The tag fits its word in every
+// language; English is unchanged.
+test('the "next" tag is as wide as its word, in English and in Spanish', async () => {
+  const { setLocale, t } = await import('../../src/core/i18n.js');
+  const width = () => {
+    const pieces = ['hihat-closed', 'kick', 'snare'];
+    const { svg } = kitPicture(kitLayout({ preset: 'standard', leftHanded: false, hiddenPieces: [] }, pieces), pieces);
+    const tag = svg.children.find((c) => c.tag === 'g' && c.attrs.class === 'play-next-tag');
+    return { rect: +tag.children[0].attrs.width, text: tag.children[1].text.length * +tag.children[1].attrs['font-size'] * 0.55 };
+  };
+  const en = width();
+  assert.equal(en.rect, 0.12, 'English keeps its tag');
+  setLocale('es');
+  try {
+    assert.equal(t('play.nextTag'), 'después');
+    const es = width();
+    assert.ok(es.rect >= es.text, `the tag (${es.rect}) holds "después" (${es.text.toFixed(3)})`);
+  } finally { setLocale('en'); }
+});

@@ -18,8 +18,8 @@ const READY_INSTRUMENTS = INSTRUMENTS.filter((i) => i.status === 'ready');
 // Only the instrument in use is shown; the rest wait behind one "Other
 // instruments (N)" button (play-view plan Part D), already open when the
 // instrument in use cannot play the part, since that lesson points here for
-// the way out. Hidden cards stay in the one list, in order; the button sits in
-// the card in use, so it stays where it was pressed. `hideAlone` (a lesson):
+// the way out. The card in use comes first and holds the button, so the cards
+// that open below never move it; the rest follow in order, in the one list. `hideAlone` (a lesson):
 // no row when its only card is the instrument in use (a drum part on the kit).
 let playOnSeq = 0;
 export function renderPlayItOnCards(song, partId, currentInstrumentId, onPick, { hideAlone } = {}) {
@@ -48,9 +48,9 @@ export function renderPlayItOnCards(song, partId, currentInstrumentId, onPick, {
     btn.appendChild(el('span', { class: 'panel-songs-instrument-name', text: instrument.name }));
     btn.appendChild(el('span', { class: 'panel-songs-badge', 'data-feasibility': f.level, text: f.label }));
     card.appendChild(btn);
-    list.appendChild(card);
     if (isCurrent) { mine = card; stuck = f.level === 'unplayable' || f.level === 'empty'; } else others.push(card);
   });
+  [].concat(mine || [], others).forEach((card) => list.appendChild(card));
   section.appendChild(list);
   if (!others.length && mine && !stuck && hideAlone) return null;
   if (!mine || !others.length) return section; // no card in use, or nothing else to offer

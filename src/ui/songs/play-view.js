@@ -23,7 +23,7 @@ import { fretWindow, chordBox, keyRange } from './play-layout.js';
 const NS = 'http://www.w3.org/2000/svg';
 const mk = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
 // A mark is at least this far from the piece's centre (frame units): 44 px across on a phone.
-const MIN_HALF = 0.1, TW = 0.12, TH = 0.06, PAD = 0.05;
+const MIN_HALF = 0.1, TH = 0.06, PAD = 0.05;
 
 export function playChoice(view, pick) {
   const words = { picture: t('play.picture'), sheet: t('play.sheet'), both: t('play.both') };
@@ -38,6 +38,8 @@ let kitSeq = 0;
 export function kitPicture(layout, inStep) {
   const svg = mk('svg', { viewBox: `${-PAD} ${-PAD} ${KIT_ASPECT + 2 * PAD} ${1 + 2 * PAD}`, class: 'panel-songs-kit', role: 'img', 'aria-label': t('play.kit') });
   const parts = drawKit(svg, layout, { shape: {}, icon: {}, text: {} }), marks = {};
+  // The "next" tag: 0.12 wide, or wider for a longer word ("después").
+  const TW = Math.max(0.12, t('play.nextTag').length * 0.026);
   const half = (q) => (q.r !== undefined ? [q.r, q.r] : [q.w / 2, q.h / 2]);
   // The tag goes above, below, right or left of the ring: the first spot in the frame that covers nothing the step plays.
   function tagSpot(p, hw, hh) {
