@@ -11,12 +11,20 @@ import assert from 'node:assert/strict';
 import { buildCueList } from '../../src/song/cue-list.js';
 import { guideSpec } from '../../src/core/beat-cues.js';
 
-// The least of a DOM createBeatGuide needs: a canvas whose 2D context draws nothing.
-const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'measureText' ? (s) => ({ width: String(s).length * 10 }) : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
-globalThis.window = { matchMedia: (q) => ({ matches: /reduce/.test(q) }) };
-globalThis.document = { documentElement: {}, createElement: () => ({ dataset: {}, setAttribute() {}, getContext: () => ctx }) };
+// The least of a DOM createBeatGuide needs: a canvas whose 2D context draws
+// nothing but notes each text it is asked to draw. A letter is 0.45 of the font
+// size wide (Arial at 600 weight is about that; Barlow Condensed is narrower).
+const texts = [];
+const px = (font) => Number(/(\d+(?:\.\d+)?)px/.exec(font)[1]);
+const ctx = new Proxy({ font: '10px a' }, { get: (o, k) => (k in o ? o[k] : k === 'measureText' ? (s) => ({ width: String(s).length * px(o.font) * 0.45 }) : k === 'fillText' ? (s, x, y, max) => texts.push({ s: String(s), x, max, font: o.font }) : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+let phone = false;
+globalThis.window = { matchMedia: (q) => ({ matches: /reduce/.test(q) || (phone && /max-width/.test(q)) }) };
+globalThis.document = { documentElement: {}, createElement: () => ({ dataset: {}, isConnected: true, setAttribute() {}, scrollIntoView() {}, getContext: () => ctx }) };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+globalThis.requestAnimationFrame = () => 1;
 const { createBeatGuide } = await import('../../src/ui/songs/beat-guide.js');
+const { setLocale } = await import('../../src/core/i18n.js');
+const { DRUM_ROWS } = await import('../../src/core/drum-table.js');
 
 // The drum Play view tests' bar: eight eighth-note cues at 60 a minute, kick and hi-hat together first.
 const CUES = [['hihat-closed', 'kick'], ['hihat-closed'], ['hihat-closed', 'snare'], ['hihat-closed'], ['hihat-closed', 'kick'], ['kick'], ['hihat-closed', 'snare'], ['crash']];
@@ -39,4 +47,24 @@ test('reduced motion: at the middle of every cue the strip shows that cue, whate
     });
   }
   assert.deepEqual(wrong.slice(0, 5), [], `${wrong.length} of ${400 * list.cues.length} cue middles showed another cue`);
+});
+
+test('the strip\'s drum names are drawn at their own width, never squeezed: every drum, English and Spanish, phone and desktop', () => {
+  const all = DRUM_ROWS.map((piece, i) => ({ start: i * 240, dur: 240, piece }));
+  const l = buildCueList({ song, step: { notes: all, originTick: 0, bpm: 60 }, instrument: { kit: true }, tickSec, timed: true, input: 'midi' });
+  const spec = guideSpec({ notes: all, originTick: 0, song, tickSec, help: true, timed: true, kit: true, cueList: l });
+  const squeezed = [];
+  for (const locale of ['en', 'es']) for (const p of [false, true]) {
+    setLocale(locale); phone = p; texts.length = 0;
+    const g = createBeatGuide({ countTimes: [0], originSec: 1, spec, now: () => 2, latencyMs: 0, click() {}, clicksOn: false, cues: l.cues });
+    // One frame: attach() asks for it, and the stub hands it straight back.
+    globalThis.requestAnimationFrame = (f) => { globalThis.requestAnimationFrame = () => 1; f(); return 1; };
+    g.attach({ appendChild() {} });
+    const names = texts.filter((x) => x.max !== undefined);
+    assert.equal(names.length, DRUM_ROWS.length, 'every row named');
+    for (const x of names) { const w = x.s.length * px(x.font) * 0.45; if (w > x.max + 0.5) squeezed.push(`${locale}${p ? ' phone' : ''}: "${x.s}" is ${w.toFixed(0)} px into ${x.max} px`); }
+    for (const x of names) assert.ok(px(x.font) >= 16, `"${x.s}" stays readable (${x.font})`);
+  }
+  setLocale('en');
+  assert.deepEqual(squeezed, []);
 });

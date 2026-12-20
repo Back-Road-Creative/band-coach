@@ -7,7 +7,8 @@
 // list at each cue: a mismatch takes the targets off screen (songs.js).
 import { t } from '../../core/i18n.js';
 import { el } from '../dom.js';
-import { drawKit } from '../kit-draw.js';
+import { drawKit, labelAt } from '../kit-draw.js';
+import { kitWord } from '../../instruments/how/drum-kit.js';
 import { KIT_ASPECT } from '../../instruments/how/kit-presets.js';
 import { cueClock } from '../../core/beat-cues.js';
 import { cueAt, cuePieces, stampMatches } from '../../song/cue-follow.js';
@@ -24,7 +25,8 @@ export function playChoice(view, pick) {
   return box;
 }
 
-// `inStep`: the pieces this step plays; a "next" tag may cover any other piece, never one of these.
+// `inStep`: the pieces this step plays; a "next" tag may cover any other piece, never one of these,
+// and never their names or the hi-hat's "open" and "pedal" words.
 export function kitPicture(layout, inStep) {
   const svg = mk('svg', { viewBox: `${-PAD} ${-PAD} ${KIT_ASPECT + 2 * PAD} ${1 + 2 * PAD}`, class: 'panel-songs-kit', role: 'img', 'aria-label': t('play.kit') });
   const parts = drawKit(svg, layout, { shape: {}, icon: {}, text: {} }), marks = {};
@@ -34,7 +36,12 @@ export function kitPicture(layout, inStep) {
     let best = null, least = Infinity;
     for (const [x, y] of [[p.x, p.y - hh - TH / 2], [p.x, p.y + hh + TH / 2], [p.x + hw + TW / 2, p.y], [p.x - hw - TW / 2, p.y]]) {
       let cost = x - TW / 2 < -PAD || x + TW / 2 > KIT_ASPECT + PAD || y - TH / 2 < -PAD || y + TH / 2 > 1 + PAD ? 100 : 0;
-      for (const q of layout) { const [qw, qh] = half(q); if (q.id !== p.id && Math.abs(q.x - x) < qw + TW / 2 && Math.abs(q.y - y) < qh + TH / 2) cost += inStep.includes(q.id) ? 10 : 1; }
+      for (const q of layout) {
+        const [qw, qh] = half(q), l = labelAt(q), lw = kitWord(q.id).length * l.size * 0.3;
+        if (q.id !== p.id && Math.abs(q.x - x) < qw + TW / 2 && Math.abs(q.y - y) < qh + TH / 2) cost += inStep.includes(q.id) ? 10 : 1;
+        // Never over a step piece's name, nor the hi-hat's "open" or "pedal" word.
+        if ((inStep.includes(q.id) || /hihat-[op]/.test(q.id)) && Math.abs(q.x - x) < lw + TW / 2 && Math.abs(l.y - l.size * 0.3 - y) < l.size * 0.6 + TH / 2) cost += 100;
+      }
       if (cost < least) { least = cost; best = [x, y]; }
     }
     return best;

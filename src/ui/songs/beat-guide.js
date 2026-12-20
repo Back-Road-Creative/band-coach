@@ -23,7 +23,7 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
   let spec = given;
   const rows = spec.rows.length;
   const named = rows > 0 && spec.rows[0] !== null, narrow = named && !!(window.matchMedia && window.matchMedia('(max-width: 560px)').matches);
-  const WIDTH = narrow ? 400 : 640, height = Math.max(120, rows * (narrow ? 34 : 30)), lanesX = named ? 180 : 80, nowX = lanesX + (narrow ? 24 : 40);
+  const WIDTH = narrow ? 400 : 640, height = Math.max(120, rows * (narrow ? 34 : 30));
   const canvas = document.createElement('canvas');
   canvas.className = 'panel-songs-beat-guide';
   canvas.width = WIDTH; canvas.height = height;
@@ -34,6 +34,13 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
   canvas.dataset.motion = steps ? 'step' : 'slide';
   canvas.dataset.clicks = '0';
   const ctx = canvas.getContext('2d');
+  // The drum names' column fits its longest name (up to a little over half the
+  // strip); past that the names get smaller, never squeezed sideways.
+  const font = (n) => `600 ${n}px "Barlow Condensed", Arial, sans-serif`;
+  ctx.font = font(22);
+  const widest = named ? Math.max(...spec.rows.map((p) => ctx.measureText(pieceLabel(p)).width)) : 0;
+  const lanesX = named ? Math.round(Math.min(WIDTH * 0.55, Math.max(180, widest + 86))) : 80, nowX = lanesX + (narrow ? 24 : 40);
+  const labelPx = Math.min(22, Math.floor((22 * (lanesX - 86)) / (widest || 1)));
   const playTimes = spec.phraseBeats.map((s) => originSec + s);
   const beatSec = spec.phraseBeats.length > 1 ? spec.phraseBeats[1] - spec.phraseBeats[0] : 0.75;
   const nowInk = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2f93ee';
@@ -86,7 +93,7 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
   function drawRunway(at) {
     const laneH = height / rows, blocks = blocksAt(at), stamp = cues ? stampAt(at) : null;
     if (named) {
-      ctx.fillStyle = '#c4d0e6'; ctx.font = '600 22px "Barlow Condensed", Arial, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#c4d0e6'; ctx.font = font(labelPx); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
       spec.rows.forEach((piece, i) => ctx.fillText(pieceLabel(piece), lanesX - 6, laneH * (i + 0.5), lanesX - 80));
     }
     const coming = blocks.filter((b) => b.x > nowX), nextSec = coming.length ? Math.min(...coming.map((b) => b.note.sec)) : null;
