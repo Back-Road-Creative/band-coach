@@ -36,7 +36,7 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
   const ctx = canvas.getContext('2d');
   const playTimes = spec.phraseBeats.map((s) => originSec + s);
   const beatSec = spec.phraseBeats.length > 1 ? spec.phraseBeats[1] - spec.phraseBeats[0] : 0.75;
-  const starts = spec.notes.map((n) => originSec + n.sec), nowInk = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2f93ee';
+  const nowInk = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2f93ee';
   let frameId = null, stopped = false, next = 0, sounded = 0;
 
   // Clicks are booked a little ahead on the real audio clock, like the trainer's.
@@ -58,16 +58,19 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
   }
 
   const beatOf = (at) => { const counting = at < originSec, times = counting ? countTimes : playTimes; return { counting, times, beat: beatAt(at, times, counting ? countTimes.length : spec.perBar) }; };
-  // Where the runway is drawn for clock time `at`: reduced motion steps it to
-  // the latest beat or note start, so a note sits on the line for its whole turn.
+  // Where the runway is drawn for clock time `at`, in phrase seconds: reduced
+  // motion steps it to the latest beat or note start, so a note sits on the line
+  // for its whole turn. Stepped onto the note's own seconds, never origin + start
+  // - origin, which floating point can leave a hair short (the strip then showed
+  // the cue before for a whole turn, and the guard fired).
   function shownAt(at) {
-    const { times, beat } = beatOf(at);
-    if (!steps || !beat) return at;
-    let s = times[beat.index];
-    for (const x of starts) if (x <= at && x > s) s = x;
+    const { counting, times, beat } = beatOf(at), rel = at - originSec;
+    if (!steps || !beat) return rel;
+    let s = counting ? times[beat.index] - originSec : spec.phraseBeats[beat.index];
+    for (const n of spec.notes) if (n.sec <= rel && n.sec > s) s = n.sec;
     return s;
   }
-  const blocksAt = (at) => runwayBlocks(spec.notes, shownAt(at) - originSec, { windowSec: 4 * beatSec, nowX, width: WIDTH });
+  const blocksAt = (at) => runwayBlocks(spec.notes, shownAt(at), { windowSec: 4 * beatSec, nowX, width: WIDTH });
   // What the strip shows at `at`: the latest cue on the line, and the first one coming.
   function stampAt(at) {
     if (!cues || !spec.runway) return null;
