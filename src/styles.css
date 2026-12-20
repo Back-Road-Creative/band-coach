@@ -289,7 +289,6 @@
   .panel-songs-kit .kit-pc { fill: var(--panel-2); stroke: var(--line); }
   .panel-songs-kit .kit-pc.fing-cymbal { fill: none; }
   .panel-songs-kit .kit-lab { fill: var(--text); font-weight: 700; }
-  .panel-songs-kit .kit-lab[font-size="0.04"] { font-size: 0.044px; }
   .panel-songs-kit .kit-ic { fill: none; stroke: var(--muted); stroke-width: 0.005; stroke-linejoin: round; }
   .panel-songs-kit .kit-pc.is-now { fill: var(--accent); stroke: var(--accent); }
   .panel-songs-kit .kit-lab.is-now { fill: #06101d; }

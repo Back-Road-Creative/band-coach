@@ -38,6 +38,8 @@ let kitSeq = 0;
 export function kitPicture(layout, inStep) {
   const svg = mk('svg', { viewBox: `${-PAD} ${-PAD} ${KIT_ASPECT + 2 * PAD} ${1 + 2 * PAD}`, class: 'panel-songs-kit', role: 'img', 'aria-label': t('play.kit') });
   const parts = drawKit(svg, layout, { shape: {}, icon: {}, text: {} }), marks = {};
+  // The play view's names are drawn a touch larger than the set-up sheet's (kit units, not CSS px).
+  for (const p of layout) if (parts.text[p.id] && !(p.shape === 'tab' || p.id === 'hihat-pedal')) parts.text[p.id].setAttribute('font-size', '0.044');
   // The "next" tag: 0.12 wide, or wider for a longer word ("después").
   const TW = Math.max(0.12, t('play.nextTag').length * 0.026);
   const half = (q) => (q.r !== undefined ? [q.r, q.r] : [q.w / 2, q.h / 2]);
