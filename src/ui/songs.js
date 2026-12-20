@@ -2015,8 +2015,8 @@ function mountSongsPanel(hostEl, api) {
       renderPracticeEnd();
       return;
     }
-    // A Play view step takes the screen: a new step brings the lesson panel to the top.
-    if (hasPlayView(shown) && practice.scrolledFor !== shown) { practice.scrolledFor = shown; requestAnimationFrame(() => practiceSection.scrollIntoView({ block: 'start' })); }
+    // A drum step takes the screen: a new step brings the lesson panel to the top.
+    if (practice.instrument.kit && practice.scrolledFor !== shown) { practice.scrolledFor = shown; requestAnimationFrame(() => practiceSection.scrollIntoView({ block: 'start' })); }
     if (practice.interlude) {
       renderInterlude(practice.interlude);
       return;

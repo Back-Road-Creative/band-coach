@@ -232,9 +232,10 @@ export function fretPicture(list, { leftHanded = false, span = 8 } = {}) {
         for (let i = 0; i < count; i++) if (!placed(now).some((x) => x.stringIndex === i)) text(marks, OX, rowY(i) + 6, '×', { class: 'play-muted', 'text-anchor': 'middle', 'font-size': 20, 'data-string': displayNumber(i, count) });
       }
       for (const x of placed(next)) {
-        const cx = at(x), cy = rowY(x.stringIndex), g = mk('g', { class: 'play-dot is-next', 'data-name': x.string + ':' + x.fret });
-        g.appendChild(mk('circle', { class: 'play-dot-next', cx, cy, r: NEXT_R }));
-        if (!nows.some(([a, b]) => a === cx && b === cy)) text(g, cx, cy + 5, String(x.fret), { class: 'play-dot-next-num', 'text-anchor': 'middle', 'font-size': 14 });
+        const cx = at(x), cy = rowY(x.stringIndex), g = mk('g', { class: 'play-dot is-next', 'data-name': x.string + ':' + x.fret }), again = nows.some(([a, b]) => a === cx && b === cy);
+        // The same note again: a bare dashed ring round the NOW dot, which stays in full view.
+        g.appendChild(mk('circle', { class: 'play-dot-next' + (again ? ' is-again' : ''), cx, cy, r: NEXT_R }));
+        if (!again) text(g, cx, cy + 5, String(x.fret), { class: 'play-dot-next-num', 'text-anchor': 'middle', 'font-size': 14 });
         const [tx, ty] = tagAt(cx, cy, NEXT_R, nows, W, H);
         g.appendChild(nextTag(tx, ty));
         marks.appendChild(g);

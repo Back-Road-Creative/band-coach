@@ -318,6 +318,7 @@
   .panel-songs-fret .play-dot-now { fill: var(--accent); stroke: #ffffff; stroke-width: 3; }
   .panel-songs-fret .play-dot.is-now text { fill: #06101d; }
   .panel-songs-fret .play-dot-next { fill: #10141f; fill-opacity: 0.75; stroke: #e9edf6; stroke-width: 2; stroke-dasharray: 5 3.5; }
+  .panel-songs-fret .play-dot-next.is-again { fill: none; }
   .panel-songs-fret .play-dot-next-num, .panel-songs-fret .play-muted { fill: #e9edf6; }
   .panel-songs-play .play-next-tag { display: none; }
   .panel-songs-play .play-next-tag.on { display: inline; }
@@ -333,8 +334,7 @@
   .panel-songs-keys .play-key-next { fill: none; stroke: #e05a00; stroke-width: 3; stroke-dasharray: 6 4; }
   .panel-songs-keys .play-hand { fill: #06101d; }
   .panel-songs-chord-boxes { display: flex; flex-wrap: wrap; gap: 6px; }
-  .panel-songs-chord-box { width: 104px; height: auto; }
-  @media (min-width: 600px) { .panel-songs-chord-box { width: 136px; } }
+  .panel-songs-chord-box { width: clamp(104px, 26vw, 136px); height: auto; } /* no @media: the desktop layout's media list stays as it was */
   .panel-songs-chord-box .chord-frame { fill: var(--ground); stroke: var(--line); stroke-width: 1; }
   .panel-songs-chord-box.is-now .chord-frame { stroke: var(--text); stroke-width: 4; }
   .panel-songs-chord-box.is-next:not(.is-now) .chord-frame { stroke: var(--text); stroke-width: 2; stroke-dasharray: 6 4; }
