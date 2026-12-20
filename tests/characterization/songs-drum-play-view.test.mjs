@@ -59,6 +59,16 @@ test('Watch and listen: NOW follows the app\'s own playback, cue by cue, and the
   assert.deepEqual(page.exceptions, []);
 });
 
+test('reduced motion: the strip steps from beat to beat and still agrees with the picture at every cue', async (t) => {
+  const page = await openDrumSong(t, { reducedMotion: true });
+  await page.evaluate(`${btn('Play it')}.click()`);
+  await page.evaluate(SAMPLER);
+  const samples = await samplesAfter(page, 5500); // four beats at 60 a minute, after the start
+  assertFollowed(samples);
+  assert.equal(await page.evaluate("!!document.querySelector('.panel-songs-guard')"), false, 'the guard never fired');
+  assert.deepEqual(page.exceptions, []);
+});
+
 test('the in-order step: NOW starts on the first beat and moves only when every drum of it is hit right', async (t) => {
   const page = await openDrumSong(t, { mode: 'rehearse' });
   await toTurn(page);
