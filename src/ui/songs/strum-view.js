@@ -1,10 +1,10 @@
 // What a strum-along step shows (src/song/chord-lesson.js steps, strum: true):
 // each strum in order with its chord name and a down arrow, the hand shape
 // for every chord in the step (low string to high on a guitar-family
-// instrument, the chord's notes on a keyboard), and, while a try runs, the
-// next chord named one beat before it comes.
+// instrument, the chord's notes on a keyboard). What comes next is the chord
+// box's tag and the screen-reader line, both from the cue list (play-view.js).
 //
-// strumView/strumCue/chordShapeText are pure (no DOM) so they are unit
+// strumView/chordShapeText are pure (no DOM) so they are unit
 // tested; renderStrumView only turns a view into elements.
 
 import { chordFromSymbol } from '../../song/chord-chart.js';
@@ -15,46 +15,31 @@ export const DIRECTION_NOTE = "Strum direction isn't judged.";
 const ARROWS = { down: '↓', up: '↑' };
 const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
-// { text, aria } for one chord on one instrument.
-// The shape is the cue list's (src/song/cue-list.js chordShape), so the words
-// and the cue list cannot name different frets. Strings read by name, low to high.
-export function chordShapeText(symbol, instrument) {
+// { text, words } for one chord: the cue list's shape (src/song/cue-list.js chordShape) on
+// `board`, the list's { tuning, capo } (default: the instrument's strings), strings low to high.
+export function chordShapeText(symbol, instrument, board) {
   const c = chordFromSymbol(symbol);
-  if (!c) return { text: '', aria: '', words: '' };
-  const shape = chordShape(symbol, instrument);
+  if (!c) return { text: '', words: '' };
+  const shape = chordShape(symbol, instrument, board);
   if (shape[0].stringIndex !== undefined) {
-    const words = shape.map((s) => stringName(instrument.tuning, s.stringIndex));
+    const b = board || { tuning: instrument.tuning }, words = shape.map((s) => stringName(b.tuning, s.stringIndex, b.capo));
     const how = (s) => (s.muted ? 'not played' : s.open ? 'open' : 'fret ' + s.fret);
     const text = shape.map((s) => (s.muted ? 'x' : String(s.fret))).join(' ');
-    const aria = symbol + ': ' + shape.map((s, i) => words[i] + ' string ' + how(s)).join(', ');
     // Shown on screen: each string in words, low to high (bare fret numbers in a row are hard to read).
     const said = shape.map((s, i) => words[i] + ' ' + how(s)).join(' \u00b7 ');
-    return { text, aria, words: said };
+    return { text, words: said };
   }
   const names = c.pcs.map((pc) => NOTE_NAMES[pc]).join(' ');
-  return { text: names, aria: symbol + ': the notes ' + names, words: 'the notes ' + names };
+  return { text: names, words: 'the notes ' + names };
 }
 
 export function strumView(step, instrument, cueList) {
-  const cues = (cueList || buildCueList({ step, instrument })).cues;
+  const list = cueList || buildCueList({ step, instrument }), cues = list.cues;
   const cells = cues.map((c) => ({ symbol: c.symbol, arrow: ARROWS[c.dir] || ARROWS.down, start: c.startTick }));
   const seen = [];
   cues.forEach((c) => { if (!seen.includes(c.symbol)) seen.push(c.symbol); });
-  const shapes = seen.map((symbol) => ({ symbol, ...chordShapeText(symbol, instrument) }));
-  return { cells, shapes, directionNote: DIRECTION_NOTE, timed: step.bpm > 0 };
-}
-
-// Which strum is sounding at tSec (seconds from the phrase's zero), and the
-// next chord's name only during the last beat before it changes.
-export function strumCue(events, tSec, onsetAt) {
-  let nowIndex = -1;
-  events.forEach((e, i) => { if (onsetAt(e.start) <= tSec) nowIndex = i; });
-  if (nowIndex < 0) return { nowIndex: -1, next: events.length ? events[0].symbol : null };
-  const cur = events[nowIndex], after = events[nowIndex + 1];
-  if (!after || after.symbol === cur.symbol) return { nowIndex, next: null };
-  const beatSec = onsetAt(after.start) - onsetAt(cur.start);
-  const untilChange = onsetAt(after.start) - tSec;
-  return { nowIndex, next: untilChange <= beatSec + 1e-9 ? after.symbol : null };
+  const shapes = seen.map((symbol) => ({ symbol, ...chordShapeText(symbol, instrument, list.fretboard) }));
+  return { cells, shapes, directionNote: DIRECTION_NOTE };
 }
 
 export function renderStrumView(container, view) {
@@ -72,10 +57,6 @@ export function renderStrumView(container, view) {
     row.appendChild(li);
   });
   wrap.appendChild(row);
-  const next = document.createElement('p');
-  next.className = 'panel-songs-strum-next';
-  next.setAttribute('aria-live', 'polite');
-  wrap.appendChild(next);
   const shapes = document.createElement('ul');
   shapes.className = 'panel-songs-strum-shapes';
   view.shapes.forEach((s) => {
@@ -94,12 +75,11 @@ export function renderStrumView(container, view) {
   container.appendChild(wrap);
   return {
     el: wrap,
-    // Live cue while a try runs: highlight the strum now, name the chord coming next.
-    cue({ nowIndex, next: nextSymbol }) {
+    // The strum NOW (a cue index from the follower, the chord box's clock), or null.
+    cue(i) {
       row.querySelectorAll('.is-now').forEach((li) => li.classList.remove('is-now'));
-      const cur = row.querySelector('[data-index="' + nowIndex + '"]');
+      const cur = row.querySelector('[data-index="' + i + '"]');
       if (cur) cur.classList.add('is-now');
-      next.textContent = nextSymbol ? 'Next: ' + nextSymbol : '';
     },
   };
 }

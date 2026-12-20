@@ -23,7 +23,7 @@ import { writtenMidi, writtenKeyName } from '../../song/arrange/transposing.js';
 import { layoutPercussionMeasure } from '../../notation/percussion.js';
 import { buildCueList } from '../../song/cue-list.js';
 import { tabLayout } from './play-layout.js';
-import { nameFor } from '../../core/note-names.js';
+import { stringNote } from '../../core/strings.js';
 
 const MAX_BARS = 16;
 const ROW_HEIGHT_SINGLE = 100;
@@ -264,7 +264,7 @@ const TAB_MIN_GAP = 24; // closest two notes may sit: room for two two-digit num
 // primitive ({ x }) at each bar line.
 export function tabView(step, arrangement, instrument, fitNotes, cueList, bars) {
   const list = cueList || buildCueList({ step, instrument, arrangement, fitNotes });
-  const tuning = list.fretboard ? list.fretboard.tuning : instrument.tuning, stringCount = tuning.length;
+  const tuning = list.fretboard ? list.fretboard.tuning : instrument.tuning, stringCount = tuning.length, capo = arrangement.capo || 0;
   const rowHeight = TAB_TOP * 2 + (stringCount - 1) * TAB_STRING_GAP;
   const cues = list.cues.filter((c) => c.targets.some((x) => x.fret != null));
   const spots = tabLayout(cues.map((c) => c.startTick), { left: TAB_MARGIN_X, right: CANVAS_WIDTH - TAB_ROW_MARGIN_X - (bars ? TAB_MIN_GAP / 2 : 0), minGap: TAB_MIN_GAP, bars });
@@ -282,11 +282,10 @@ export function tabView(step, arrangement, instrument, fitNotes, cueList, bars) 
   const rows = [];
   for (let r = 0; r < Math.max(1, byRow.length); r++) {
     const primitives = [];
-    for (let s = 1; s <= stringCount; s++) primitives.push({ type: 'line', x: 14, y: TAB_TOP + (s - 1) * TAB_STRING_GAP, length: CANVAS_WIDTH - 14, name: nameFor(tuning[stringCount - s]) });
+    for (let s = 1; s <= stringCount; s++) primitives.push({ type: 'line', x: 14, y: TAB_TOP + (s - 1) * TAB_STRING_GAP, length: CANVAS_WIDTH - 14, name: stringNote(tuning, stringCount - s, capo) });
     for (const p of byRow[r] || []) primitives.push(p);
     rows.push({ primitives, y0: r * rowHeight });
   }
-  const capo = arrangement.capo || 0;
   let label = 'Tab' + (capo ? ', capo ' + capo : '') + ': ' + placed.map((target) => 'string ' + target.string + ' fret ' + target.fret).join(', ');
   if (blankCount) label += ' (' + blankCount + ' note' + (blankCount === 1 ? '' : 's') + ' with no comfortable fingering)';
   return { kind: 'tab', rows, height: rows.length * rowHeight, label, capo, blankCount };

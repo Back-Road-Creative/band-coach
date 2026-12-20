@@ -50,3 +50,23 @@ export function cuesToCheck(cues, done, at) {
   for (let i = done + 1; i < cues.length && cues[i].startSec <= at; i++) out.push(i);
   return out;
 }
+
+// Untimed in-order pitched step: NOW is the first cue the judge's forward search has not
+// found in `played` (a wrong note is skipped, as the judge skips it). `same`: its pitch test.
+export function orderCue(cues, played, same) {
+  let from = 0, i = 0;
+  for (; i < cues.length; i++) {
+    let to = from;
+    for (const x of cues[i].targets) {
+      let k = from;
+      while (k < played.length && !same(played[k].midi, x.midi)) k++;
+      if (k === played.length) return i;
+      to = Math.max(to, k + 1);
+    }
+    from = to;
+  }
+  return i;
+}
+
+// The keys of earlier cues still sounding when cue `i` starts (a held left-hand note).
+export const heldAt = (cues, i) => (i == null || cues[i].startSec == null ? [] : cues.slice(0, i).flatMap((c) => c.targets.filter((x) => x.durSec != null && c.startSec + x.durSec > cues[i].startSec + 1e-6)));

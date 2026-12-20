@@ -269,7 +269,7 @@
   /* Typed chord chart: its own block in Add a song, label above each box. */
   .panel-songs-chart { display: grid; gap: 0.35rem; justify-items: start; margin: 1rem 0 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--muted); }
   .panel-songs-chart textarea { width: min(100%, 30rem); }
-  .panel-songs-strum-note, .panel-songs-strum-next { color: var(--muted); }
+  .panel-songs-strum-note { color: var(--muted); }
   #songsChordChart { display: block; width: 100%; max-width: 30em; }
   .panel-songs-practice button { align-self: flex-start; }
   .panel-songs-transport { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -325,6 +325,8 @@
   .panel-songs-fret .fret-label { fill: #c4d0e6; }
   .panel-songs-fret .fret-capo-dim { fill: #05070c99; }
   .panel-songs-fret .fret-capo { fill: #f3c52f; }
+  .panel-songs-fret .fret-short { stroke-dasharray: 2 5; stroke-width: 1; opacity: 0.6; }
+  .panel-songs-fret .fret-peg { fill: #c9ced9; }
   .panel-songs-fret .play-dot-now { fill: var(--accent); stroke: #ffffff; stroke-width: 3; }
   .panel-songs-fret .play-dot.is-now text { fill: #06101d; }
   .panel-songs-fret .play-dot-next { fill: #10141f; fill-opacity: 0.75; stroke: #e9edf6; stroke-width: 2; stroke-dasharray: 5 3.5; }
@@ -341,6 +343,10 @@
   .panel-songs-keys .key-w.is-now, .panel-songs-keys .key-b.is-now { fill: var(--accent); }
   .panel-songs-keys .key-label { fill: #3a4363; }
   .panel-songs-keys .play-key-now { fill: none; stroke: #06101d; stroke-width: 3; }
+  .panel-songs-keys .key-w.is-held, .panel-songs-keys .key-b.is-held { fill: var(--accent); fill-opacity: 0.45; }
+  .panel-songs-keys .play-key-held { fill: none; stroke: #06101d; stroke-width: 1.5; }
+  .panel-songs-keys .play-hold-tag rect { fill: var(--ground); stroke: var(--text); }
+  .panel-songs-keys .play-hold-tag text { fill: var(--text); font-weight: 700; }
   .panel-songs-keys .play-key-next { fill: none; stroke: #e05a00; stroke-width: 3; stroke-dasharray: 6 4; }
   .panel-songs-keys .play-hand { fill: #06101d; }
   .panel-songs-chord-boxes { display: flex; flex-wrap: wrap; gap: 6px; }

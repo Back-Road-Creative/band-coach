@@ -5,6 +5,22 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- Fix: under a capo, the Songs fretboard now names each string by the note it sounds with the capo on,
+  as Practice does; the strip, the tab and the chord words follow the same rule.
+- Fix: chord boxes and chord shapes follow your capo and alternate tuning (before, a capo left the box
+  showing open-position shapes that gave the wrong chord). The words and the boxes always match.
+- Fix: ukulele chord shapes are the standard ones (C 0003, G 0232, F 2010, Am 2000), not shapes built
+  around the high G string; banjo shapes keep the short 5th string open.
+- Fix: a strum try no longer shows a second "Next: X" line beside the chord box; the strum row now lights
+  on the same clock as the boxes.
+- New: during a try the fretboard and the keyboard mark the note played last (neutral "Heard" until the
+  try ends, as the row of marks does).
+- Fix: on an untimed "Play the notes" step the fretboard or keyboard moves on with each right note.
+- New: on the keyboard a note still held from an earlier one stays lit, paler, with the word "hold".
+- Fix: the NEXT ring no longer overlaps the NOW dot on a crowded fretboard; at most eight frets show at
+  a time.
+- Fix: the banjo's short 5th string is drawn from the 5th fret and is only played open (notes that were
+  placed on frets it does not have now go to another string).
 - New: **Wait for me** in Songs (Learn and Rehearse, timed steps). The music, the picture, the strip,
   the clicks, the other hand and the backing recording stop at each note until you play it. A wrong
   note does not move it on; **Skip this one**, the space bar or a foot switch always does. A drum

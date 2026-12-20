@@ -131,3 +131,22 @@ export function padMark(svg, piece, verdict) {
   svg.appendChild(g);
   svg.dataset.mark = piece + ' ' + verdict;
 }
+
+// The guitar and keyboard pictures: the newest note's mark, `size` across at (x, y),
+// neutral "Heard" until settled; `name` is what it marks ("string:fret" or a key).
+export function spotMark(svg, name, x, y, size, verdict, settled) {
+  const style = name ? markStyle(verdict, settled, true) : null, id = style ? name + ' ' + style.id : undefined;
+  if (svg.dataset.mark === id) return;
+  const old = svg.querySelector('.play-mark');
+  if (old) old.remove();
+  if (!style) { delete svg.dataset.mark; return; }
+  const g = document.createElementNS(NS, 'g'), disc = document.createElementNS(NS, 'circle');
+  g.setAttribute('class', 'play-mark');
+  Object.assign(g.dataset, { name, verdict: style.id });
+  g.setAttribute('transform', `translate(${x - size / 2} ${y - size / 2}) scale(${size / 10})`);
+  disc.setAttribute('cx', '5'); disc.setAttribute('cy', '5'); disc.setAttribute('r', '6.5');
+  disc.setAttribute('fill', '#10141f');
+  g.append(disc, glyph(style, 10).firstChild);
+  svg.appendChild(g);
+  svg.dataset.mark = id;
+}

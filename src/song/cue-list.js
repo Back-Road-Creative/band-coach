@@ -32,33 +32,38 @@ export const isTimedStep = (step) => step.kind !== 'pitches' && step.kind !== 'd
 // What a microphone reports for a drum hit: a classifier kind, or null (a hit it could not name).
 const MIC_REPORTS = ['kick', 'snare', 'hihat', null];
 
-// The shape for a chord on a fretted instrument: the chord's root on its lowest
-// sounding string; then the strummable one (no muted string inside the shape),
-// lowest position, most strings. Frets per string, low to high, null = muted.
-function shapeFor(symbol, tuning) {
+// The shape for a chord on `board` ({ tuning, capo }: frets count from the capo). Strings
+// ascending (guitar): the root lowest, then no muted string above the lowest played, lowest
+// position, most strings. Re-entrant (ukulele, banjo): every string played if it can be, then
+// lowest position (ukulele C 0003, G 0232). A short string (banjo's 5th): open or not played.
+function shapeFor(symbol, { tuning, capo = 0 }, short) {
   const c = chordFromSymbol(symbol);
   if (!c) return null;
-  const all = voicingsOnFretboard(chord(c.root, c.quality), tuning, { maxFret: 5, maxSpan: 4 });
+  const at = tuning.map((m) => m + capo);
+  const all = voicingsOnFretboard(chord(c.root, c.quality), at, { maxFret: 5, maxSpan: 4 }).filter((v) => !short || !v.frets[short.stringIndex]);
   if (!all.length) return null;
-  const rootPc = c.pcs[0];
-  const gaps = (v) => { const on = v.frets.map((f) => f !== null); const lo = on.indexOf(true), hi = on.lastIndexOf(true); return on.slice(lo, hi + 1).filter((x) => !x).length; };
+  const gaps = (v) => v.frets.slice(v.frets.findIndex((f) => f !== null)).filter((f) => f === null).length;
   const highest = (v) => Math.max(...v.frets.filter((f) => f !== null));
+  const order = (a, b) => gaps(a) - gaps(b) || highest(a) - highest(b) || b.stringCount - a.stringCount || a.span - b.span;
+  if (at.some((m, i) => i && m < at[i - 1])) return all.sort((a, b) => gaps(a) - gaps(b) || b.stringCount - a.stringCount || order(a, b))[0];
   const rooted = all.filter((v) => {
     const low = v.frets.findIndex((f) => f !== null);
-    return low >= 0 && (tuning[low] + v.frets[low]) % 12 === rootPc;
-  }).sort((a, b) => gaps(a) - gaps(b) || highest(a) - highest(b) || b.stringCount - a.stringCount || a.span - b.span);
+    return low >= 0 && (at[low] + v.frets[low]) % 12 === c.pcs[0];
+  }).sort(order);
   return rooted[0] || all[0];
 }
 
 // A chord's targets: one per string (fret, open or muted) on a fretted
-// instrument with a shape, else one per note of the chord ({ pc }). null for an unknown symbol.
-export function chordShape(symbol, instrument) {
+// instrument with a shape, else one per note of the chord ({ pc }). null for an
+// unknown symbol. `board`: the saved tuning and capo (default: the instrument's).
+export function chordShape(symbol, instrument, board) {
   const c = chordFromSymbol(symbol);
   if (!c) return null;
   const tuning = instrument && instrument.family === 'fretted' && Array.isArray(instrument.tuning) ? instrument.tuning : null;
-  const v = tuning && shapeFor(symbol, tuning);
+  const b = board || { tuning };
+  const v = tuning && shapeFor(symbol, b, instrument.shortString);
   if (!v) return c.pcs.map((pc) => ({ pc }));
-  return v.frets.map((fret, i) => ({ string: displayNumber(i, tuning.length), stringIndex: i, fret, open: fret === 0, muted: fret === null }));
+  return v.frets.map((fret, i) => ({ string: displayNumber(i, b.tuning.length), stringIndex: i, fret, open: fret === 0, muted: fret === null }));
 }
 
 export const pieceLabel = (piece) => (piece ? t(DRUM[piece].key) : t('cue.now'));
@@ -114,7 +119,7 @@ export function buildCueList({ song, step, instrument, arrangement, fitNotes, mo
     if (kind === 'drum') return drumAccepts(tg.piece, input, sharedHat);
     if (kind === 'fret' && input === 'mic') {
       // The mic hears a pitch, not a string: any place that gives it is right.
-      return positionsFor(tg.midi, tuning, { capo, maxFret: 24 }).map((p) => fretTarget(tuning, p.stringIndex, p.fret, capo));
+      return positionsFor(tg.midi, tuning, { capo, maxFret: 24, short: instrument.shortString }).map((p) => fretTarget(tuning, p.stringIndex, p.fret, capo));
     }
     return [{ midi: tg.midi }];
   }
@@ -135,7 +140,7 @@ export function buildCueList({ song, step, instrument, arrangement, fitNotes, mo
     const durSec = clock ? Math.max(...group.map((n) => sec(notes[n].start + notes[n].dur))) - startSec : null;
     const base = { i, startTick: tick, startSec, durSec, kind, next: i + 1 < ticks.length ? i + 1 : null };
     if (kind === 'chord' && !plain) {
-      const note = notes[group[0]], shape = chordShape(note.symbol, instrument) || [];
+      const note = notes[group[0]], shape = chordShape(note.symbol, instrument, { tuning, capo }) || [];
       const words = shape.map((s) => (s.pc !== undefined ? name(s.pc, false) : stringLabel(s))).join(', ');
       return { ...base, n: group[0], symbol: note.symbol, dir: note.dir, targets: shape, accepts: [{ symbol: note.symbol, pcs: note.pcs }], checkable: true, label: note.symbol + ': ' + words };
     }
@@ -151,5 +156,7 @@ export function buildCueList({ song, step, instrument, arrangement, fitNotes, mo
     const lastTick = Math.max(...notes.map((x) => x.start + x.dur));
     for (let tick = origin; tick < lastTick; tick += beatTicks) beats.push(sec(tick));
   }
-  return { cues, allowed, beats, latencyMs, ...(kind === 'fret' ? { fretboard: { tuning, capo } } : {}) };
+  const fretted = kind === 'fret' || (kind === 'chord' && cues.some((c) => c.targets.some((x) => x.stringIndex !== undefined)));
+  const short = instrument && instrument.shortString;
+  return { cues, allowed, beats, latencyMs, ...(fretted ? { fretboard: { tuning, capo, ...(short ? { short } : {}) } } : {}) };
 }

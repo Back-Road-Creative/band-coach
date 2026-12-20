@@ -68,7 +68,8 @@ import { t } from '../core/i18n.js';
 import { guideSpec, clicksThrough } from '../core/beat-cues.js';
 // Whether the clock counts on this step, for the judge and for the beat guide alike.
 import { isTimedStep, buildCueList } from '../song/cue-list.js';
-import { cuePieces, cueNames, untimedCues } from '../song/cue-follow.js';
+import { cuePieces, cueNames, untimedCues, orderCue } from '../song/cue-follow.js';
+import { judgePitch } from '../core/judge.js';
 // Part C: wait mode, live marks and the end on its own, on the step's one cue list.
 import { createTryRun, heldExtrasOnly, extrasOnly } from './songs/try-run.js';
 import { marksRow, stripMarks, padMark } from './songs/try-marks.js';
@@ -110,7 +111,7 @@ import { name as noteName } from '../core/note-names.js';
 import { buildChordLessonPlan, isChordSong, canStrum } from '../song/chord-lesson.js';
 import { judgeStrumAttempt, strumCorrection } from '../song/strum.js';
 import { parseChordChart, chartToSong } from '../song/chord-chart.js';
-import { strumView, strumCue, renderStrumView } from './songs/strum-view.js';
+import { strumView, renderStrumView } from './songs/strum-view.js';
 import { chroma as chordChroma } from '../audio/chords.js';
 // --- end Strum-along ---
 
@@ -2110,7 +2111,7 @@ function mountSongsPanel(hostEl, api) {
   const leftHanded = () => !!instrumentSetup(practice.instrument, { fingeringsStore: api.store('fingerings').get(), prefs: api.db().prefs }).leftHanded;
   // At rest the first beat is NEXT; on the in-order step NOW is the beat to hit.
   function restState(list, step) {
-    if (step.kind === 'drum-order') { const i = practice.order ? practice.order.i : 0; return { now: i < list.cues.length ? i : null, next: i < list.cues.length ? list.cues[i].next : null }; }
+    if (step.kind === 'drum-order' || (practice.order && step.kind === 'pitches')) { const i = practice.order ? practice.order.i : 0; return { now: i < list.cues.length ? i : null, next: i < list.cues.length ? list.cues[i].next : null }; }
     return { now: null, next: list.cues.length ? 0 : null };
   }
   const hasPlayView = (step) => !!(practice.instrument.kit || step.strum || PICTURED.includes(practice.arrangement.family));
@@ -2184,6 +2185,7 @@ function mountSongsPanel(hostEl, api) {
   // back each view's stamp and the strip's (built off screen on the same spec),
   // beside the list's own names: an agreement check at every cue without playing.
   if (__DEBUG_HOOK__) window.__songsCueList = () => practice && practice.cueList && JSON.parse(JSON.stringify(practice.cueList));
+  if (__DEBUG_HOOK__) window.__songsMicNote = (midi, atSec) => practice && practice.recording && !practice.countingIn && heard({ midi, atSec, source: 'mic' });
   if (__DEBUG_HOOK__) window.__songsShowCue = (i) => { const list = practice.cueList; practice.pics.forEach((p) => p.show({ now: i, next: list.cues[i].next }, list)); };
   if (__DEBUG_HOOK__) window.__songsPlayStamps = ({ step: k } = {}) => {
     if (!practice) return null;
@@ -2214,7 +2216,7 @@ function mountSongsPanel(hostEl, api) {
     practice.follow = followCues({
       list, originSec, now, latencyMs: list.latencyMs,
       picture: () => practice.pics, guide: () => practice.beatGuide,
-      onCue: (state) => sayCue(practice.cueLineEl, state, list, true),
+      onCue: (state) => { sayCue(practice.cueLineEl, state, list, true); if (practice.strumViewEl) practice.strumViewEl.cue(state.now); },
       onMismatch: (info) => {
         console.warn('[band-coach] play view: ' + JSON.stringify(info));
         practice.follow = null;
@@ -2256,7 +2258,8 @@ function mountSongsPanel(hostEl, api) {
     if (!o || !list) return;
     const evs = practice.playedEvents, used = (evs.some((e) => e.source === 'midi') ? evs.filter((e) => e.source !== 'mic') : evs).length;
     let i = 0, need = 0;
-    while (i < list.cues.length && need + list.cues[i].targets.length <= used) need += list.cues[i++].targets.length;
+    if (!practice.instrument.kit) i = orderCue(list.cues, evs, (heardMidi, targetMidi) => judgePitch({ heardMidi, targetMidi, policy: practice.instrument.octavePolicy }).ok);
+    else while (i < list.cues.length && need + list.cues[i].targets.length <= used) need += list.cues[i++].targets.length;
     o.i = i;
     const state = restState(list, { kind: 'drum-order' });
     practice.pics.forEach((p) => p.show(state, list));
@@ -2569,7 +2572,6 @@ function mountSongsPanel(hostEl, api) {
     let onset;
     const timer = setInterval(() => {
       const nowSec = api.now() - practice.recordStartSec;
-      if (practice.strumViewEl && step.bpm > 0) practice.strumViewEl.cue(strumCue(step.notes, nowSec, (tick) => phraseSec(tick, step.originTick, effectiveBpm(step), practice.song.ticksPerQuarter, practice.clock)));
       if (midiKeys) { take(nowSec, keysChroma(nowSec), false); return; }
       const analysers = api.analysers();
       const audio = api.audio();
@@ -2694,6 +2696,10 @@ function mountSongsPanel(hostEl, api) {
       const v = !ev ? null : m ? verdictOf(m) : ev.source === 'mic' ? null : practice.instrument.kit || run.step.kind === 'rhythm' ? 'extra' : 'wrong';
       practice.marksView.update(marks, v && { verdict: v, settled: !m });
       if (practice.kitPic && practice.kitPic.svg.dataset.mark !== (ev ? ev.piece + ' ' + v : undefined)) padMark(practice.kitPic.svg, ev && ev.piece, v);
+      // The guitar or keyboard picture: the same mark on the note played last (at the place the judge paired it
+      // with); a microphone blip with no mark leaves the last one.
+      const pic = practice.pics.find((p) => p.mark);
+      if (pic && (v || !ev)) pic.mark(ev, m && run.list.cues.flatMap((c) => c.targets).find((x) => run.notes[x.n] === m.note), v, !m);
     }
     if (practice.waitEl) {
       const text = st.holding && list.cues[st.cue] ? t('wait.waiting', { what: list.cues[st.cue].label }) : '';
@@ -2780,8 +2786,8 @@ function mountSongsPanel(hostEl, api) {
     stopFollow();
     if (practice.beatGuide) practice.beatGuide.stop();
     const list = stepCueList(step), cueList = step.strum ? undefined : list;
-    const run = practice.run = createTryRun({ list, notes: handSplit(step).step.notes, judgeOptions: judgeOptionsFor(step), passRule: step.passRule, wait: waitOnFor(step), startSec: practice.recordStartSec, latencyMs: practiceLatencyMs(), now: api.now, midiKit: () => kit && api.midiConnected() });
-    Object.assign(run, { list, step });
+    const notes = handSplit(step).step.notes, run = practice.run = createTryRun({ list, notes, judgeOptions: judgeOptionsFor(step), passRule: step.passRule, wait: waitOnFor(step), startSec: practice.recordStartSec, latencyMs: practiceLatencyMs(), now: api.now, midiKit: () => kit && api.midiConnected() });
+    Object.assign(run, { list, step, notes });
     practice.lastFed = null;
     practice.marksView = marksOnFor(step) && !step.strum ? marksRow(list.cues, !kit && !onsetsOnly) : null;
     // Wait mode: the backing plays in runs between held cues, each once its cue is played.
@@ -2792,7 +2798,7 @@ function mountSongsPanel(hostEl, api) {
     // The beat guide (src/ui/songs/beat-guide.js). Clicks carry on through the
     // try only where nothing can hear them as notes: a mic or a kit's listener
     // would. Check (the no-help contract below) gets only the count-in.
-    practice.order = kit && step.kind === 'drum-order' ? { i: 0 } : null;
+    practice.order = (kit ? step.kind === 'drum-order' : step.kind === 'pitches' && hasPlayView(step)) ? { i: 0 } : null;
     practice.beatGuide = createBeatGuide({
       cues: cueList && cueList.cues,
       decorate: practice.marksView ? stripMarks(() => practice.run && practice.run.marks(), list.cues, !kit && !onsetsOnly) : undefined,

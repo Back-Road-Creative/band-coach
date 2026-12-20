@@ -1991,19 +1991,30 @@ tests/characterization/songs-drum-play-view.test.mjs tests/characterization/song
 
 A Songs lesson on a guitar, bass, ukulele (any of them), mandolin or 5-string banjo shows a fretboard
 right under the step title, full width on a phone: string 1 on top as on a tab (string 6 on top for a
-left-handed player, as in Practice), each string named by its number and its open note in your saved
-tuning (drop D names string 6 D), the nut on the left, and only the frets the step needs. Under a capo
-the frets behind it are dimmed and the fret numbers count from it, as the tab does. What to play now is
+left-handed player, as in Practice), each string named by its number and the note it sounds in your
+saved tuning with the capo on (drop D names string 6 D; with capo 2 it reads E, as Practice, the strip,
+the tab and the chord words also name it), the nut on the left, and only the frets the step needs (at
+most eight at a time). Under a capo the frets behind it are dimmed and the fret numbers count from it,
+as the tab does. On a 5-string banjo the short 5th string starts at the 5th fret (a dotted line runs to
+it) and is only ever played open; the board always reaches that fret. What to play now is
 one filled dot per note at the string and fret the tab chose, with the fret number inside (never every
 place that gives the pitch); an open string is a ring left of the nut marked 0; in a chord, a string
-left out has an X at the nut. What comes next has a dashed ring and the word "next". A step that ranges
-wider than the screen moves its window of frets only when the next note would fall outside it. On a
+left out has an X at the nut. What comes next has a dashed ring and the word "next"; one fret from the
+note being played the ring shrinks so the two never overlap. A step that ranges wider than the screen
+starts on the frets its first notes need and moves its window only when the next note would fall
+outside it. During a try the note played last gets its mark on its dot (a neutral "Heard" ring until
+the try ends, as in the row of marks; a wrong note is marked on the dot being asked for). On an untimed
+"Play the notes, any speed" step the dot moves on each right note during a try (a wrong note leaves it
+waiting, as the judge reads it). On a
 microphone one line says that it hears the note, not the string, so the same note on another string
 also counts.
 
 A keyboard lesson shows a strip of keys around the step's notes: the keys to play now are filled inside
 a solid outline (with R or L on them when the song has two hands), the next ones have a dashed outline
-and the word "next" above; the "Right hand: 3 2 1" finger line stays under it.
+and the word "next" above; the "Right hand: 3 2 1" finger line stays under it. A key still held from an
+earlier note (a left-hand note under a moving right hand) stays lit, paler, with the word "hold" above.
+During a try the key played last carries its mark, and the untimed in-order step moves on each right note,
+as on the fretboard.
 
 The strip under the picture names every block: for the guitar family one row per string (string 1 on
 top, mirrored with the picture for a left-handed player) with the fret on each block, an open string's 0
@@ -2020,7 +2031,13 @@ high from the left (mirrored for a left-handed player), four frets, a dot per fr
 string played open, X above one not played, and the base fret beside a shape away from the nut. The box
 of the chord being strummed has a solid frame, the next one a dashed frame and the word "next"; they
 follow **Play it**, **Watch and listen** and a timed try. The shapes in words stay for screen readers. A
-keyboard's chord song keeps the words only (no box).
+keyboard's chord song keeps the words only (no box). The shapes follow your capo and tuning: with capo 2
+a sounding A is fingered as a G shape (frets counted from the capo), and drop D gives drop-D shapes;
+every shape uses only notes of the chord, the root lowest on a guitar, no muted string above the lowest
+one played, within five frets. A ukulele (and a banjo) gets the standard shapes with every string played
+where it can be (C 0003, G 0232, F 2010, Am 2000). During a try the strum row lights the strum on the
+same clock as the boxes; what comes next is the box's "next" tag and the screen reader's line, not a
+separate "Next:" row.
 
 All of these read the step's one cue list, so the picture, the tab, the strip and the chord boxes cannot
 name a different string, fret, key or chord from each other or from the judge; each stamps what it drew
@@ -2031,7 +2048,8 @@ guitar, bass, ukulele or keyboard yet. The fretboard's left-handed layout mirror
 bottom (as Practice and the Fingerings panel do), not the nut left to right.
 Proof: `node --test tests/unit/play-layout.test.mjs tests/unit/cue-list-play-view.test.mjs
 tests/unit/cue-follow.test.mjs tests/characterization/songs-strings-play-view.test.mjs
-tests/characterization/songs-strings-play-layout.test.mjs tests/characterization/songs-strings-play-agree.test.mjs`.
+tests/characterization/songs-strings-play-layout.test.mjs tests/characterization/songs-strings-play-agree.test.mjs
+tests/unit/play-view-fix2.test.mjs tests/characterization/songs-play-fix2.test.mjs`.
 
 ## Rhythm vocabulary
 

@@ -1,9 +1,12 @@
 // What a strum-along step shows (src/ui/songs/strum-view.js): the chords on
-// the beat with strum arrows, each chord's shape, and the next chord a beat
-// before it comes.
+// the beat with strum arrows and each chord's shape.
+// Removed in fix pass 2 (recorded reason): the strumCue test. Its "Next: X" row
+// repeated the chord box's next tag on a clock of its own; the row is gone, and
+// the strum row now follows the cue list's clock (tested on screen in
+// tests/characterization/songs-play-fix2.test.mjs, item 4).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { strumView, strumCue, chordShapeText, DIRECTION_NOTE } from '../../src/ui/songs/strum-view.js';
+import { strumView, chordShapeText, DIRECTION_NOTE } from '../../src/ui/songs/strum-view.js';
 import { buildChordLessonPlan } from '../../src/song/chord-lesson.js';
 import { parseChordChart, chartToSong } from '../../src/song/chord-chart.js';
 import { byId } from '../../src/instruments/index.js';
@@ -15,7 +18,9 @@ test('guitar shapes read low string to high, root in the bass', () => {
   assert.equal(chordShapeText('C', byId.gtr).text, 'x 3 2 0 1 0');
   assert.equal(chordShapeText('D', byId.gtr).text, 'x x 0 2 3 2');
   assert.equal(chordShapeText('G', byId.gtr).text, '3 2 0 0 0 3');
-  assert.match(chordShapeText('C', byId.gtr).aria, /low E string not played/);
+  // Changed in fix pass 2 (recorded reason): the unused `aria` text was removed (nothing read it;
+  // the words below are what a screen reader reads). Same fact, from the words.
+  assert.match(chordShapeText('C', byId.gtr).words, /^low E not played/);
 });
 
 test('a keyboard shows the chord\'s notes instead of a fret shape', () => {
@@ -29,16 +34,6 @@ test('the view lists every strum with its chord and arrow, one shape per chord, 
   assert.deepEqual(v.shapes.map((s) => s.symbol), ['G', 'C', 'D']);
   assert.equal(v.directionNote, DIRECTION_NOTE);
   assert.equal(DIRECTION_NOTE, "Strum direction isn't judged.");
-});
-
-test('the next chord is named one beat before it comes, never earlier', () => {
-  const step = plan.steps[2]; // pattern at 55%: 4 strums a bar
-  const onsetAt = (tick) => tick / 480 * 0.6; // 100 bpm at 55%
-  assert.deepEqual(strumCue(step.notes, 0.1, onsetAt), { nowIndex: 0, next: null });
-  // bar 1's last beat starts at tick 1440: C comes next
-  assert.deepEqual(strumCue(step.notes, onsetAt(1440) + 0.05, onsetAt), { nowIndex: 3, next: 'C' });
-  assert.deepEqual(strumCue(step.notes, onsetAt(960) + 0.05, onsetAt), { nowIndex: 2, next: null });
-  assert.deepEqual(strumCue(step.notes, -0.5, onsetAt), { nowIndex: -1, next: 'G' });
 });
 
 // Beginners read the shape in words, string by string, low to high (fret numbers in a row were
