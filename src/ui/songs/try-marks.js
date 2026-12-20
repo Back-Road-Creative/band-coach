@@ -109,7 +109,9 @@ export function stripMarks(getMarks, cues, pitched) {
 }
 
 // The drum picture: the mark of the newest hit, on the pad that was hit (one at a time).
+// A hit with no mark (a microphone sound the judge forgives) leaves the last mark where it is.
 export function padMark(svg, piece, verdict) {
+  if (!verdict) return;
   const old = svg.querySelector('.play-mark');
   if (old) old.remove();
   const pad = piece && svg.querySelector(`.kit-pc[data-piece="${piece}"]`);

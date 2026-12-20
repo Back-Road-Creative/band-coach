@@ -231,3 +231,28 @@ test('without wait mode, a try failed only by an extra hit says so, and no right
   assert.deepEqual(lines.filter(([, state]) => state === 'miss'), [['extras', 'miss', 'Extra hits: Miss (1 more than this step allows)']], JSON.stringify(lines));
   assert.deepEqual(page.exceptions, []);
 });
+
+// Fix pass 2, item 11: on a microphone (an acoustic kit) a sound the judge pairs with nothing is
+// forgiven and has no mark; it must not take the last real hit's mark off its pad.
+test('a microphone hit with no mark leaves the pad mark of the last hit', async (t) => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const wav = join(mkdtempSync(join(tmpdir(), 'band-coach-quiet-')), 'quiet.wav'), n = 48000 * 20, buf = Buffer.alloc(44 + n * 2);
+  buf.write('RIFF', 0, 'ascii'); buf.writeUInt32LE(36 + n * 2, 4); buf.write('WAVEfmt ', 8, 'ascii'); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(48000, 24); buf.writeUInt32LE(96000, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write('data', 36, 'ascii'); buf.writeUInt32LE(n * 2, 40);
+  writeFileSync(wav, buf); // silence: the fake microphone's own beeps would be heard as hits
+  const page = await openDrumSong(t, { prefs: { waitForMe: true }, fakeAudioFile: wav });
+  await toTimedStep(page);
+  await page.evaluate(`${btn('Your turn')}.click()`);
+  await countedIn(page);
+  await heldOn(page, 0);
+  await page.evaluate("window.__coach.testDrumHit([{ kind: 'kick', atMs: 0 }])");
+  await page.waitFor(`/^kick /.test(${KIT}.dataset.mark || '')`, 4000);
+  const mark = await page.evaluate(`${KIT}.dataset.mark`);
+  await page.evaluate("window.__coach.testDrumHit([{ kind: 'kick', atMs: 0 }])"); // the kick again: this cue has had its kick
+  await sleep(1500);
+  assert.equal(await page.evaluate(`${KIT}.dataset.mark`), mark, 'the kick keeps its mark');
+  assert.equal(await page.evaluate(`${KIT}.querySelectorAll('.play-mark').length`), 1);
+  assert.deepEqual(page.exceptions, []);
+});
