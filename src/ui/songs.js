@@ -70,7 +70,7 @@ import { guideSpec, clicksThrough } from '../core/beat-cues.js';
 import { isTimedStep, buildCueList } from '../song/cue-list.js';
 import { cuePieces, cueNames, untimedCues } from '../song/cue-follow.js';
 // Part C: wait mode, live marks and the end on its own, on the step's one cue list.
-import { createTryRun, heldExtrasOnly } from './songs/try-run.js';
+import { createTryRun, heldExtrasOnly, extrasOnly } from './songs/try-run.js';
 import { marksRow, stripMarks, padMark } from './songs/try-marks.js';
 import { resumeRuns, waitAllowed } from '../song/wait-gate.js';
 import { judgeTry, verdictOf, cueMarks } from '../song/live-marks.js';
@@ -2965,8 +2965,8 @@ function mountSongsPanel(hostEl, api) {
     if (result) {
       practice.lastHeat = barHeat(practice.song, result.matches);
       practice.lastHeatBars = repairStep.bars;
-      const { dims, unassessed } = dimsFromStep(repairStep, result, { assess: capabilityFor(practice.instrument).assess });
-      practice.lastAssessed = assessmentLines(dims, unassessed, { step: repairStep, instrument: practice.instrument });
+      const { dims, unassessed, extras } = dimsFromStep(repairStep, result, { assess: capabilityFor(practice.instrument).assess });
+      practice.lastAssessed = assessmentLines(dims, unassessed, { step: repairStep, instrument: practice.instrument, extras });
       // A repair try is never independent evidence -- it is the isolated
       // redo of the one worst note AFTER the step already failed twice --
       // so it always logs assistance 'guided' (src/core/learning-events.js
@@ -3011,7 +3011,7 @@ function mountSongsPanel(hostEl, api) {
     // available to report.
     // A waiting try held every checked cue for you: timing is not assessed, and it is logged as guided practice.
     const shownStep = practice.tryWaited ? { ...judgedStep, waited: true, passRule: { ...judgedStep.passRule, maxMeanErrorMs: null } } : judgedStep;
-    const { dims, unassessed } = dimsFromStep(shownStep, result, { assess: capabilityFor(practice.instrument).assess });
+    const { dims, unassessed, extras } = dimsFromStep(shownStep, result, { assess: capabilityFor(practice.instrument).assess });
     const input = judgedInputOf(result);
     // Check names its own route for every event, never leaving it off:
     // the real route above, or 'unknown' when the route was left off (the
@@ -3045,15 +3045,15 @@ function mountSongsPanel(hostEl, api) {
     // -- instead of the generic retry prompt, so the learner knows the
     // ONE thing to work on next.
     const strumFix = !passed && result && step.strum ? strumCorrection(result) : null;
-    // Wait for me: a fail that came only from extra hits while it waited says so (the pass rule stands).
-    const correction = !passed && result ? (step.strum ? (strumFix && t(strumFix.key, strumFix.params)) : practice.tryWaited && heldExtrasOnly(result, step.passRule) ? t('wait.heldExtras') : firstCorrection(result, step.passRule)) : null;
+    // A fail that came only from extra hits says so (the pass rule stands): while it waited, or on drums.
+    const correction = !passed && result ? (step.strum ? (strumFix && t(strumFix.key, strumFix.params)) : practice.tryWaited && heldExtrasOnly(result, step.passRule) ? t('wait.heldExtras') : practice.instrument.kit && extrasOnly(result, step.passRule) ? t('songs.extraHits') : firstCorrection(result, step.passRule)) : null;
     sayVerdict(passed
       ? (result ? t(step.strum ? 'songs.say.verdictNiceChords' : 'songs.say.verdictNiceNotes', { hit: result.marked ?? result.hitCount, judged: result.judgedCount }) : t('songs.say.verdictNice'))
       : correction || t('songs.say.verdictRetry'), passed ? 'ok' : 'no');
     if (result) {
       practice.lastHeat = barHeat(practice.song, result.matches);
       practice.lastHeatBars = step.bars;
-      practice.lastAssessed = assessmentLines(dims, unassessed, { step: shownStep, instrument: practice.instrument });
+      practice.lastAssessed = assessmentLines(dims, unassessed, { step: shownStep, instrument: practice.instrument, extras });
     }
     // A check-phase step's SECOND consecutive miss on the SAME thing
     // (failedDimension, inside repairFor) becomes a short repair on just

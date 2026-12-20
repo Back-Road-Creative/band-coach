@@ -205,3 +205,29 @@ test('a step failed only by extra hits made while it waited says so in one line'
   assert.equal(await page.evaluate("document.querySelector('.panel-songs-verdict').textContent"), 'The extra notes you played while it waited are what failed this one. Play only what it is waiting for.');
   assert.deepEqual(page.exceptions, []);
 });
+
+// Fix pass 2, item 10: Wait for me off, every beat right and on time, one extra hit: the step still
+// fails (the pass rule allows none), and the result says the extra hits failed it -- never "Which
+// drum: Miss" or "Timing: Miss" beside a row of on-time marks.
+test('without wait mode, a try failed only by an extra hit says so, and no right dim reads Miss', async (t) => {
+  const page = await openDrumSong(t, { midi: true });
+  await toTimedStep(page);
+  const title = await page.evaluate(H4);
+  await page.evaluate(`${btn('Your turn')}.click()`);
+  await countedIn(page);
+  await page.evaluate(`(async () => {
+    const start = window.__coach.songsRecordStart(), plan = ${JSON.stringify(CUES.map((ps) => ps.map((p) => GM_NOTE[p])))};
+    for (let i = 0; i < plan.length; i++) {
+      while (window.__coach.audioNow() < start + i * 0.5) await new Promise((r) => setTimeout(r, 3));
+      for (const n of plan[i]) window.__coach.songsNoteAt(n, i * 0.5, true, 'midi');
+      if (i === 2) window.__coach.songsNoteAt(48, 1.25, true, 'midi'); // the high tom, between beats
+    }
+  })()`);
+  await page.waitFor("document.querySelector('.panel-songs-marks-final')", 8000);
+  assert.equal(await page.evaluate(H4), title, 'not passed: the pass rule allows no extra');
+  assert.deepEqual((await page.evaluate(finalMarks)).filter((v) => v !== 'on-time'), [], 'every beat on time');
+  assert.equal(await page.evaluate("document.querySelector('.panel-songs-verdict').textContent"), 'The extra hits you played are what failed this one. Play only the written hits.');
+  const lines = await page.evaluate("Array.from(document.querySelectorAll('.panel-songs-assessed li')).map((li) => [li.dataset.dim, li.dataset.state, li.textContent])");
+  assert.deepEqual(lines.filter(([, state]) => state === 'miss'), [['extras', 'miss', 'Extra hits: Miss (1 more than this step allows)']], JSON.stringify(lines));
+  assert.deepEqual(page.exceptions, []);
+});

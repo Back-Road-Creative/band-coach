@@ -69,12 +69,15 @@ export function dimsFromStep(step, result, opts) {
 // assessed dim), so no dim is invented that the capability can't prove. Runs
 // AFTER gateByCapability so the capability gate never gets a chance to
 // move this particular miss back into unassessed.
+// `extras` (returned only then): the dims as they were before the fold and how many hits too many,
+// so the lines on screen name the extras rather than a miss on a dim that was right.
 function applyExtrasMiss(dims, unassessed, rule, result) {
   if (rule.maxExtras == null || !result || !result.extras || result.extras.count <= rule.maxExtras) return { dims, unassessed };
+  const extras = { dims: { ...dims }, unassessed: unassessed.slice(), over: result.extras.count - rule.maxExtras };
   const markMiss = (dim) => { dims[dim] = 'miss'; const i = unassessed.indexOf(dim); if (i >= 0) unassessed.splice(i, 1); };
   const target = ['pitch', 'onset', 'drum', 'hold', 'tune'].find((dim) => dims[dim] !== undefined);
   if (target) markMiss(target);
-  return { dims, unassessed };
+  return { dims, unassessed, extras };
 }
 
 // A dim the passRule above just graded (it is a key in `dims`) but this
@@ -125,14 +128,21 @@ function reasonFor(dim, step, instrument) {
 // `unassessed`) gets one shared, honest reason instead of four different
 // structural reasons that would otherwise misdescribe a step that WAS
 // timed/sustaining but simply heard nothing.
-export function assessmentLines(dims, unassessed, { step, instrument } = {}) {
+//
+// `extras` (dimsFromStep's, when the try had too many extra notes): the lines show
+// the dims as they were before the extras were folded into one, and a last line
+// names the extras.
+export function assessmentLines(dims, unassessed, { step, instrument, extras } = {}) {
+  if (extras) ({ dims, unassessed } = extras);
   const isPercussion = dims.drum !== undefined || unassessed.includes('drum');
   const order = isPercussion ? DIM_ORDER.concat('drum') : DIM_ORDER;
   const nothingHeard = Object.keys(dims).length === 0 && DIM_ORDER.every((d) => unassessed.includes(d));
-  return order.map((dim) => {
+  const lines = order.map((dim) => {
     const label = DIM_LABEL[dim];
     if (dims[dim]) return { dim, state: dims[dim], text: label + ': ' + (dims[dim] === 'ok' ? 'Right' : 'Miss') };
     const reason = nothingHeard ? 'nothing was heard this try' : reasonFor(dim, step, instrument);
     return { dim, state: 'not-assessed', text: label + ': Not assessed (' + reason + ')' };
   });
+  if (extras) lines.push({ dim: 'extras', state: 'miss', text: (isPercussion ? 'Extra hits' : 'Extra notes') + ': Miss (' + extras.over + ' more than this step allows)' });
+  return lines;
 }

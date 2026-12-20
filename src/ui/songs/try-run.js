@@ -80,3 +80,6 @@ export function heldExtrasOnly(result, passRule) {
   const list = result.extras.list, kept = list.filter((e) => !e.held);
   return kept.length < list.length && !passesRule(result, passRule) && passesRule({ ...result, extras: { count: kept.length, list: kept } }, passRule);
 }
+
+// Did the try fail only on its extra hits (held or not)? Says so plainly; the pass rule stands.
+export const extrasOnly = (result, passRule) => !passesRule(result, passRule) && passesRule({ ...result, extras: { count: 0, list: [] } }, passRule);

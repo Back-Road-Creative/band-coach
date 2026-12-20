@@ -3,7 +3,7 @@
 // a cue is held. Times are the audio clock; the try starts at 0 with no latency.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTryRun, heldExtrasOnly } from '../../src/ui/songs/try-run.js';
+import { createTryRun, heldExtrasOnly, extrasOnly } from '../../src/ui/songs/try-run.js';
 import { judgeAttempt, passesRule } from '../../src/ui/songs/practice.js';
 import { buildCueList } from '../../src/song/cue-list.js';
 import { byId } from '../../src/instruments/index.js';
@@ -72,4 +72,19 @@ test('a step failed only by extra hits made while a cue was held is told so; oth
   c.hit(0.0, 'snare'); c.hit(0.5, 'tom-high'); c.at(1.2); c.hit(1.5, 'kick');
   assert.equal(passesRule(judge(c), PASS), false);
   assert.equal(heldExtrasOnly(judge(c), PASS), false, 'an extra between beats, with nothing held, is an ordinary extra');
+});
+
+// Fix pass 2, item 10: with Wait for me off, a try that failed only on extra hits is told so in the
+// same plain way (the pass rule is unchanged).
+test('extrasOnly: a fail that only the extra hits caused, held or not; never a fail with another cause, never a pass', () => {
+  const judge = (r) => judgeAttempt(r.notes, r.run.judged(r.events), r.judgeOptions);
+  const c = rig(['snare', 'kick']);
+  c.hit(0.0, 'snare'); c.hit(0.5, 'tom-high'); c.at(1.2); c.hit(1.5, 'kick');
+  assert.equal(extrasOnly(judge(c), PASS), true, 'an ordinary extra between beats');
+  const b = rig(['snare', 'kick']);
+  b.at(0.2); b.hit(0.4, 'tom-high'); b.hit(0.8, 'snare'); b.run.skip(); b.at(3);
+  assert.equal(extrasOnly(judge(b), PASS), false, 'a missed beat failed it too');
+  const d = rig(['snare', 'kick']);
+  d.hit(0.0, 'snare'); d.at(1.2); d.hit(1.5, 'kick');
+  assert.equal(extrasOnly(judge(d), PASS), false, 'a pass is not an extras fail');
 });
