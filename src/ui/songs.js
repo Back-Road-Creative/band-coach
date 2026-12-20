@@ -242,8 +242,9 @@ const STRUM_STEP_WORDS = {
   whole: 'Strum the whole song',
 };
 
-function stepTitle(step) {
+function stepTitle(step, kit) {
   if (step.strum) return STRUM_STEP_WORDS[step.kind] || step.kind;
+  if (kit && step.kind === 'rhythm') return t('play.drumRhythm'); // judged on the drums too, not a clap
   return STEP_WORDS[step.kind] || step.kind;
 }
 
@@ -1531,7 +1532,7 @@ function mountSongsPanel(hostEl, api) {
     if (plan.fit.changes.length) {
       practiceSection.appendChild(el('p', { text: 'This song was ' + plan.fit.changes.join('; ') + ' to fit your instrument.' }));
     }
-    const titleRow = el('h4', { text: stepTitle(step) + ' (bars ' + (step.bars[0] + 1) + '-' + (step.bars[1] + 1) + ')' });
+    const titleRow = el('h4', { text: stepTitle(step, practice.instrument.kit) + ' (bars ' + (step.bars[0] + 1) + '-' + (step.bars[1] + 1) + ')' });
     if (typeof step.difficulty === 'number') {
       titleRow.appendChild(el('span', {
         class: 'panel-songs-diff-badge',
@@ -2011,6 +2012,8 @@ function mountSongsPanel(hostEl, api) {
       renderPracticeEnd();
       return;
     }
+    // A drum step takes the screen: a new step brings the lesson panel to the top.
+    if (practice.instrument.kit && practice.scrolledFor !== shown) { practice.scrolledFor = shown; requestAnimationFrame(() => practiceSection.scrollIntoView({ block: 'start' })); }
     if (practice.interlude) {
       renderInterlude(practice.interlude);
       return;
@@ -2068,7 +2071,7 @@ function mountSongsPanel(hostEl, api) {
   // ("Fix one thing: …"), what to do ("Just these notes…"), and the same
   // play/record controls every other passRule'd step gets.
   function attachBeatGuide() {
-    if (practice.beatGuide) practice.beatGuide.attach(practice.playWrap || practiceSection);
+    if (practice.beatGuide) practice.beatGuide.attach(practice.playWrap || practiceSection, !!practice.playWrap);
   }
 
   // ---- Drum Play view (plan Part B): ONE cue list per step, built here and
@@ -2100,7 +2103,8 @@ function mountSongsPanel(hostEl, api) {
     }));
     const state = (run && run.state) || restState(list, step);
     if (view !== 'sheet') {
-      practice.kitPic = kitPicture(kitLayout(api.db().prefs.kit, [...new Set(list.cues.flatMap(cuePieces))]));
+      const pieces = [...new Set(list.cues.flatMap(cuePieces))];
+      practice.kitPic = kitPicture(kitLayout(api.db().prefs.kit, pieces), pieces);
       wrap.appendChild(practice.kitPic.svg);
       practice.kitPic.show(state, list);
     }
@@ -2148,7 +2152,7 @@ function mountSongsPanel(hostEl, api) {
     if (!list.cues.length || practice.guardFailed === step) return;
     if (list.cues[0].startSec === null) { follow(step, { ...list, cues: untimedCues(list.cues, 0.55) }, at0); return; }
     if (list.allowed.runway) {
-      practice.beatGuide = createBeatGuide({ countTimes: [], originSec: at0, spec: guideSpec({ song: practice.song, cueList: list }), now: api.now, latencyMs: list.latencyMs, click: api.click, clicksOn: false, cues: list.cues });
+      practice.beatGuide = createBeatGuide({ countTimes: [], originSec: at0, spec: guideSpec({ song: practice.song, cueList: list, kit: true }), now: api.now, latencyMs: list.latencyMs, click: api.click, clicksOn: false, cues: list.cues });
       attachBeatGuide();
     }
     follow(step, list, at0);

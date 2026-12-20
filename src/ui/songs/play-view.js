@@ -15,7 +15,7 @@ import { cueAt, cuePieces, stampMatches } from '../../song/cue-follow.js';
 const NS = 'http://www.w3.org/2000/svg';
 const mk = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
 // A mark is at least this far from the piece's centre (frame units): 44 px across on a phone.
-const MIN_HALF = 0.09;
+const MIN_HALF = 0.1, TW = 0.12, TH = 0.06, PAD = 0.05;
 
 export function playChoice(view, pick) {
   const words = { picture: t('play.picture'), sheet: t('play.sheet'), both: t('play.both') };
@@ -24,22 +24,35 @@ export function playChoice(view, pick) {
   return box;
 }
 
-export function kitPicture(layout) {
-  const svg = mk('svg', { viewBox: `0 0 ${KIT_ASPECT} 1`, class: 'panel-songs-kit', role: 'img', 'aria-label': t('play.kit') });
+// `inStep`: the pieces this step plays; a "next" tag may cover any other piece, never one of these.
+export function kitPicture(layout, inStep) {
+  const svg = mk('svg', { viewBox: `${-PAD} ${-PAD} ${KIT_ASPECT + 2 * PAD} ${1 + 2 * PAD}`, class: 'panel-songs-kit', role: 'img', 'aria-label': t('play.kit') });
   const parts = drawKit(svg, layout, { shape: {}, icon: {}, text: {} }), marks = {};
+  const half = (q) => (q.r !== undefined ? [q.r, q.r] : [q.w / 2, q.h / 2]);
+  // The tag goes above, below, right or left of the ring: the first spot in the frame that covers nothing the step plays.
+  function tagSpot(p, hw, hh) {
+    let best = null, least = Infinity;
+    for (const [x, y] of [[p.x, p.y - hh - TH / 2], [p.x, p.y + hh + TH / 2], [p.x + hw + TW / 2, p.y], [p.x - hw - TW / 2, p.y]]) {
+      let cost = x - TW / 2 < -PAD || x + TW / 2 > KIT_ASPECT + PAD || y - TH / 2 < -PAD || y + TH / 2 > 1 + PAD ? 100 : 0;
+      for (const q of layout) { const [qw, qh] = half(q); if (q.id !== p.id && Math.abs(q.x - x) < qw + TW / 2 && Math.abs(q.y - y) < qh + TH / 2) cost += inStep.includes(q.id) ? 10 : 1; }
+      if (cost < least) { least = cost; best = [x, y]; }
+    }
+    return best;
+  }
   for (const p of layout) {
-    const round = p.r !== undefined;
-    const ring = (kind, pad) => {
-      const hw = Math.max(MIN_HALF, (round ? p.r : p.w / 2) + pad), hh = Math.max(MIN_HALF, (round ? p.r : p.h / 2) + pad);
+    const round = p.r !== undefined, [pw, ph] = half(p);
+    const ring = (cls, pad) => {
+      const hw = Math.max(MIN_HALF, pw + pad), hh = Math.max(MIN_HALF, ph + pad);
       const e = mk(round ? 'circle' : 'rect', round ? { cx: p.x, cy: p.y, r: hw } : { x: p.x - hw, y: p.y - hh, width: 2 * hw, height: 2 * hh, rx: 0.02 });
-      e.setAttribute('class', 'play-ring play-ring-' + kind);
+      e.setAttribute('class', 'play-ring ' + cls);
       e.dataset.piece = p.id;
-      return { e, hh };
+      return [e, hw, hh];
     };
-    const now = ring('now', 0.012), next = ring('next', 0.04);
-    const top = p.y - next.hh, tag = mk('text', { class: 'play-next-tag', 'text-anchor': 'middle', x: p.x, y: top > 0.07 ? top - 0.012 : p.y + next.hh + 0.05, 'font-size': 0.05, 'data-for': p.id });
-    tag.textContent = t('play.nextTag');
-    marks[p.id] = [now.e, next.e, tag];
+    const now = ring('play-ring-now', 0.012), next = ring('play-ring-next', 0.035), [x, y] = tagSpot(p, next[1], next[2]);
+    const tag = mk('g', { class: 'play-next-tag', 'data-for': p.id }), label = mk('text', { x, y: y + 0.016, 'text-anchor': 'middle', 'font-size': 0.045 });
+    label.textContent = t('play.nextTag');
+    tag.append(mk('rect', { x: x - TW / 2, y: y - TH / 2, width: TW, height: TH, rx: 0.015 }), label);
+    marks[p.id] = [now[0], next[0], tag];
   }
   for (const id in marks) marks[id].forEach((e) => svg.appendChild(e));
   return {

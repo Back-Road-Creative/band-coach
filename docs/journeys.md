@@ -326,6 +326,30 @@ Cancel), proof `node --test tests/characterization/songs-mute-part.test.mjs test
 The checks before separating and the run itself are unit tests with a fake bridge:
 `node --test tests/unit/mute-part.test.mjs`.
 
+## Drum Play view (plan Part B, drums)
+
+Real clicks through the built page with a one-bar drum chart (kick and hi-hat together on the first
+beat, `tests/helpers/drum-play.mjs`), proof
+`node --test tests/characterization/songs-drum-play-view.test.mjs tests/characterization/songs-drum-play-layout.test.mjs`:
+
+- **J-P1** Opening a drum song shows the kit picture under the step title, first beat marked next,
+  no sheet music and no "How to play this".
+- **J-P2** **Watch and listen**: the lesson panel comes to the top of the screen; the lit drums move
+  through every beat in order, the next beat is ringed, kick and hi-hat light together, and the strip
+  names the same drums at every beat.
+- **J-P3** The in-order step: the first beat is lit; a wrong drum, or half of the beat, does not move
+  it; the whole beat does.
+- **J-P4** A timed try (Rehearse, after the in-order step): the same as J-P2 on the judge's clock.
+- **J-P5** Check: no picture, nothing lit, no strip, during the try too.
+- **J-P6** A picture forced to disagree with the cue list (test hook): its targets come off, the
+  sheet music and "This screen could not be drawn reliably." show, and the warning is logged.
+- **J-P7** Left-handed, hidden pieces and the electronic 4-drum 3-cymbal layout: the picture is that
+  kit, with the same drums lit.
+- **J-P8** Phone (390 px): the picture is at least 300 px wide, every pad and every lit mark at least
+  44 px; NOW and NEXT differ by ring shape, thickness and the word "next".
+- **J-P9** **Picture / Sheet music / Both** switch in one tap, are saved, survive a backup restore and
+  a reload; axe (WCAG 2.1 AA) passes at rest and while playing; the choice works from the keyboard.
+
 ## Known gaps
 
 - **F1 — closed.** Progress now also renders a "Tries with help / Passed on your own / Retained

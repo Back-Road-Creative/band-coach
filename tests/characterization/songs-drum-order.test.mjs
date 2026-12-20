@@ -1,6 +1,6 @@
 // The drum "right drums, right order, no clock" step, through the built page:
-// a rock groove played out of time passes it and moves on to "Clap the
-// rhythm"; the wrong order stays put with a plain-word message; and a lesson
+// a rock groove played out of time passes it and moves on to the timed
+// rhythm step; the wrong order stays put with a plain-word message; and a lesson
 // saved before the step existed resumes on the same musical step.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -90,7 +90,9 @@ test('a drum lesson saved before the step existed resumes on the same musical st
   await page.evaluate(`Array.from(document.querySelectorAll('.panel-songs-row > button')).find(b => b.textContent === ${JSON.stringify(song.title)}).click()`);
   await page.waitFor("document.querySelector('.panel-songs-practice h4')");
   const title = await page.evaluate(TITLE);
-  assert.ok(title.startsWith('Clap the rhythm'), 'landed on rhythm, not Listen or the new step: ' + title);
+  // Changed 20 Dec 2026 (play-view plan Part B): on a drum kit this step is judged on which drum too, so it
+  // is titled "Play the beat in time", not "Clap the rhythm".
+  assert.ok(title.startsWith('Play the beat in time'), 'landed on rhythm, not Listen or the new step: ' + title);
   assert.equal(await page.evaluate("document.getElementById('panelSay').textContent"), 'Picking up where you left off.');
   assert.deepEqual(page.exceptions, []);
 });

@@ -51,6 +51,8 @@ test('Watch and listen: NOW follows the app\'s own playback, cue by cue, and the
   const page = await openDrumSong(t);
   await page.evaluate(`${btn('Next')}.click()`);
   await page.waitFor(`(${H4}).startsWith('Watch and listen')`);
+  const top = await page.evaluate("document.querySelector('.panel-songs-practice').getBoundingClientRect().top");
+  assert.ok(Math.abs(top) < 2, `a new drum step brings the lesson panel to the top of the screen (top at ${top})`);
   await page.evaluate(SAMPLER);
   const samples = await samplesAfter(page, 9500); // 4 beats at 55% of 60 a minute, after the start
   assertFollowed(samples);

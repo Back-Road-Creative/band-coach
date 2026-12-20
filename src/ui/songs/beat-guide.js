@@ -35,7 +35,7 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
   const ctx = canvas.getContext('2d');
   const playTimes = spec.phraseBeats.map((s) => originSec + s);
   const beatSec = spec.phraseBeats.length > 1 ? spec.phraseBeats[1] - spec.phraseBeats[0] : 0.75;
-  const starts = spec.notes.map((n) => originSec + n.sec);
+  const starts = spec.notes.map((n) => originSec + n.sec), nowInk = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#2f93ee';
   let frameId = null, stopped = false, next = 0, sounded = 0;
 
   // Clicks are booked a little ahead on the real audio clock, like the trainer's.
@@ -89,7 +89,7 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
     ctx.save(); ctx.beginPath(); ctx.rect(lanesX, 0, WIDTH - lanesX, height); ctx.clip();
     blocks.forEach((b) => {
       const w = Math.max(6, b.w), due = b.x <= nowX && b.x + w >= nowX, y = b.row * laneH + 3, h = laneH - 6;
-      ctx.fillStyle = due ? '#2f93ee' : b.x + w < nowX ? '#3a4256' : b.note.sec === nextSec ? '#e9edf6' : '#8592ad';
+      ctx.fillStyle = due ? nowInk : b.x + w < nowX ? '#3a4256' : b.note.sec === nextSec ? '#e9edf6' : '#8592ad';
       ctx.fillRect(b.x, y, w, h);
       if (due) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.setLineDash([]); ctx.strokeRect(b.x, y, w, h); }
       if (!due && b.note.sec === nextSec) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(b.x - 3, y - 2, w + 6, h + 4); ctx.setLineDash([]); }
@@ -124,11 +124,11 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
     stampAt,
     // The guard found a view that disagrees: keep the count, drop the runway.
     off() { spec = { ...spec, runway: false }; canvas.dataset.runway = 'off'; delete canvas.dataset.cue; delete canvas.dataset.now; delete canvas.dataset.next; },
-    attach(parent) {
+    attach(parent, keepScroll) {
       if (stopped) return;
       parent.appendChild(canvas);
-      // The strip is new height on the page, and a long step can start it below the fold.
-      canvas.scrollIntoView({ block: 'nearest' });
+      // The strip is new height on the page, and a long step can start it below the fold (the Play view sizes itself to fit instead).
+      if (!keepScroll) canvas.scrollIntoView({ block: 'nearest' });
       if (frameId === null) frameId = requestAnimationFrame(frame);
     },
     stop() {

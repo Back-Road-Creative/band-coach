@@ -5,6 +5,15 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- New: drum lessons in Songs show your kit as a picture under the step title. The drums to hit
+  now are filled inside a solid ring, the next ones have a dashed ring and the word "next"; they
+  follow **Play it**, **Watch and listen** and a timed try, and the strip under it runs during
+  Watch and listen too. The in-order step moves on only when the right drums are hit. Check shows
+  none of it. **Show: Picture / Sheet music / Both** is a saved choice. A check compares what the
+  picture and the strip show with the lesson at every beat and takes the targets off if they ever
+  disagree.
+- Change: drum lessons no longer have "How to play this" (the picture replaces it), and the timed
+  rhythm step on a kit is called "Play the beat in time".
 - New: My drum kit asks what kind of kit (acoustic or electronic). An electronic kit gets help
   words for pads and pedals, never a rim shot or bell; the acoustic words are unchanged.
 - New: kit layouts are one data table, with a new "4 drums, 3 cymbals (electronic)" layout for
