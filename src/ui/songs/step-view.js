@@ -176,9 +176,9 @@ function piecePrettyName(pieceId) {
 // same way staffView() above uses the pitched one -- unlike staffView, there
 // is no clef/key/transposition to resolve (a drum piece is not a pitch). The
 // drums come from the step's cue list (src/song/cue-list.js), the same one the
-// beat guide and the judge read. Capped at MAX_BARS bars for the same reason
-// staffView is.
-export function kitView(song, step) {
+// beat guide and the judge read (`cueList`: the step's own, when the caller has
+// built it). Capped at MAX_BARS bars for the same reason staffView is.
+export function kitView(song, step, cueList) {
   const tpq = song.ticksPerQuarter;
   const boundaries = barsOf(song);
   const [from, rawTo] = step.bars;
@@ -190,7 +190,7 @@ export function kitView(song, step) {
   const rows = [];
   const barLabels = [];
 
-  const hits = buildCueList({ step, instrument: { kit: true } }).cues
+  const hits = (cueList || buildCueList({ step, instrument: { kit: true } })).cues
     .flatMap((c) => c.targets.filter((x) => x.piece).map((x) => ({ piece: x.piece, tick: c.startTick })));
   for (let bar = from; bar <= to; bar++) {
     const barStart = boundaries[bar];

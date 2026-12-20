@@ -281,6 +281,22 @@
   .panel-songs-count { color: var(--muted); }
   .panel-songs-beat-guide { display: block; box-sizing: border-box; width: 100%; max-width: 640px; height: auto; aspect-ratio: auto; margin: 8px 0; scroll-margin: 8px 0 130px; background: #10141f; border-radius: 6px; }
   .panel-songs-beat-guide[hidden] { display: none; }
+  /* Drum Play view (src/ui/songs/play-view.js): the kit, full width on a phone. NOW is filled inside a solid ring, NEXT has a dashed ring and the word "next": shape and words, never colour alone. */
+  .panel-songs-play { display: flex; flex-direction: column; gap: 5px; }
+  .panel-songs-play-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .panel-songs-kit { display: block; width: 100%; max-width: 640px; aspect-ratio: 1.4 / 1; background: var(--ground); border: 1px solid var(--line); border-radius: 8px; }
+  .panel-songs-kit .kit-pc { fill: var(--panel-2); stroke: var(--line); }
+  .panel-songs-kit .kit-pc.fing-cymbal { fill: none; }
+  .panel-songs-kit .kit-lab { fill: var(--text); font-weight: 700; }
+  .panel-songs-kit .kit-ic { fill: none; stroke: var(--muted); stroke-width: 0.005; stroke-linejoin: round; }
+  .panel-songs-kit .kit-pc.is-now { fill: var(--accent); stroke: var(--accent); }
+  .panel-songs-kit .kit-lab.is-now { fill: var(--ground); }
+  .panel-songs-kit .play-ring, .panel-songs-kit .play-next-tag { display: none; fill: none; }
+  .panel-songs-kit .play-ring.on, .panel-songs-kit .play-next-tag.on { display: inline; }
+  .panel-songs-kit .play-ring-now { stroke: var(--text); stroke-width: 0.016; }
+  .panel-songs-kit .play-ring-next { stroke: var(--text); stroke-width: 0.007; stroke-dasharray: 0.025 0.015; }
+  .panel-songs-kit .play-next-tag { fill: var(--text); font-weight: 700; }
+  .panel-songs-guard { color: var(--warn); font-weight: 600; }
   .panel-songs-transport .panel-songs-count { margin: 0; align-self: center; }
   .panel-songs-play-on-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .panel-songs-instrument-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 10px; }

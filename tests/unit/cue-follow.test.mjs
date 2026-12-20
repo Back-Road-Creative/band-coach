@@ -67,6 +67,13 @@ test('orderHit: on a microphone a drum it cannot name never holds the step', () 
   assert.deepEqual(orderHit(cues[0], [], 'snare'), [true]);
 });
 
+test('orderHit: a hit that names its drum exactly (MIDI) is held to that drum even when the list was built for a microphone', () => {
+  const { cues } = list({ input: 'mic' });
+  assert.equal(orderHit(cues[0], [], 'snare', null, true), null);
+  assert.deepEqual(orderHit(cues[0], [], 'hihat-closed', null, true), [false, true]);
+  assert.deepEqual(orderHit(cues[0], [], 'hihat', null), [false, true], 'a microphone\'s hi-hat fills the hi-hat');
+});
+
 test('stampMatches: a view agrees only when it names the cue list\'s drums for now and next', () => {
   const l = list();
   const state = cueAt(l.cues, 0.1);

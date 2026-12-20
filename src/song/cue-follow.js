@@ -19,8 +19,11 @@ export function cueAt(cues, at) {
 // The in-order step: `got` marks which of the cue's drums are in. A hit (its
 // drum, and the partner a shared hi-hat note also stands for) fills the first
 // open place that accepts it; null for a hit that fills none (a wrong drum).
-export function orderHit(cue, got, piece, alt = null) {
-  const ok = (k) => !got[k] && (cue.accepts[k].includes(piece) || (alt !== null && cue.accepts[k].includes(alt)));
+// An `exact` hit (MIDI names the pad) must be the drum itself, as the judge
+// holds it; a microphone's hit is read through the list's accepts.
+export function orderHit(cue, got, piece, alt = null, exact = false) {
+  const takes = (k) => (exact ? [cue.targets[k].piece] : cue.accepts[k]);
+  const ok = (k) => !got[k] && (takes(k).includes(piece) || (alt !== null && takes(k).includes(alt)));
   const k = cue.targets.findIndex((_, j) => ok(j));
   if (k < 0) return null;
   const out = cue.targets.map((_, j) => !!got[j]);
