@@ -26,6 +26,8 @@ export default {
   clefs: ['treble'],
   octavePolicy: 'exact',
   tuning: [67, 50, 55, 59, 62],
+  // The 5th string starts at the 5th fret: played open only (src/instruments/how/fretboard.js positionsFor).
+  shortString: { stringIndex: 0, from: 5 },
   fretted: true,
   status: 'ready',
   provenance: null,

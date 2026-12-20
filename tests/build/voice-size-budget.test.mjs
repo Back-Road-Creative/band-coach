@@ -157,7 +157,14 @@ test('the voices budget fails loudly if its module is renamed away', async () =>
 // which leaves about 2.3KB. The fix pass on top (one count for the marks row and the "N of M" line,
 // the marks key, the held-extras line, the label column fit) took it to 1,636,604 (+3,178) and the
 // release file to 944,007: 1.565MB, about 4.4KB left.
-const TOTAL_BUDGET_BYTES = Math.floor(1.565 * 1024 * 1024);
+// Raised to 1.57MB (2026-12-20), measured the same way: fix pass 2 for guitar, keys and chords (one
+// string-label rule, chord shapes on the capo and tuning, ukulele and banjo shapes, the strum row on
+// the cue list's clock, the last note's mark on the fretboard and keyboard, the in-order picture on
+// pitched steps, held keys with a "hold" tag in two languages, ring spacing, the banjo's short 5th
+// string; dead code removed first: strumCue, its "Next" row, the unused chord `aria` text) took the
+// dev build from 1,636,604 to 1,641,254 (+4,650, 233 over) and the release file from 944,007 to
+// 946,966 (+2,959). 1.57MB leaves about 5KB for the drum and tidy-up fixes measured separately.
+const TOTAL_BUDGET_BYTES = Math.floor(1.57 * 1024 * 1024);
 
 test('the built single-file app stays under its total size ceiling', async () => {
   const outDir = mkdtempSync(join(tmpdir(), 'band-coach-total-budget-'));

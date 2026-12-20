@@ -6,8 +6,7 @@
 
 import { buildCueList } from '../song/cue-list.js';
 import { DRUM_ROWS } from './drum-table.js';
-import { displayNumber, rowFromTop } from './strings.js';
-import { nameFor } from './note-names.js';
+import { stringLabel, rowFromTop } from './strings.js';
 import { t } from './i18n.js';
 
 // A hit is marked after taking the output latency (and, in the trainer, its
@@ -109,8 +108,8 @@ export function guideSpec({ notes, originTick, song, tickSec, help, timed, kit, 
   const shown = cues.flatMap((c) => c.targets.map((x) => ({ c, x }))).sort((a, b) => a.x.n - b.x.n);
   const kind = cues[0].kind, block = ({ c, x }, row) => ({ sec: c.startSec, dur: x.durSec, row });
   if (kind === 'fret' && allowed.names && list.fretboard) {
-    const { tuning } = list.fretboard, count = tuning.length, rowText = [];
-    for (let i = 0; i < count; i++) rowText[rowFromTop(i, count, leftHanded)] = displayNumber(i, count) + ' ' + nameFor(tuning[i]);
+    const { tuning, capo } = list.fretboard, count = tuning.length, rowText = [];
+    for (let i = 0; i < count; i++) rowText[rowFromTop(i, count, leftHanded)] = stringLabel(tuning, i, capo);
     const placed = shown.filter(({ x }) => x.fret != null);
     return { perBar, runway: true, phraseBeats: beats, rows: rowText.slice(), rowText, notes: placed.map((p) => ({ ...block(p, rowFromTop(p.x.stringIndex, count, leftHanded)), name: p.x.string + ':' + p.x.fret, text: String(p.x.fret), open: p.x.open })) };
   }

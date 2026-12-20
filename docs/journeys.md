@@ -369,6 +369,22 @@ Real clicks through the built page on the built-in songs and a typed chord chart
   in turn): the fretboard or keyboard, the tab and the strip name the cue list's targets, one mark per note.
 - **J-S10** On a phone: tab numbers at least 14 px, dots at least 28 px, every lit fret on screen,
   nothing cut off; axe passes at rest, while playing and in Both, and the choice works from the keyboard.
+
+Fix pass 2, proof `node --test tests/unit/play-view-fix2.test.mjs tests/characterization/songs-play-fix2.test.mjs`:
+
+- **J-S11** Capo 2 and drop D: the Songs fretboard and the Practice board name the strings alike (by the
+  note each sounds with the capo on: 1 F♯ ... 6 E); the strip, the tab and the chord words use the same rule.
+- **J-S12** Both built-in chord charts with capo 2, drop D, and both: every chord shape gives the chord's
+  notes, root lowest, playable; the words name the box's frets. Ukulele C, G, F, Am are the standard shapes.
+- **J-S13** A strum try shows "next" once (on the box); the strum row lights the box's cue at every moment.
+- **J-S14** A keyboard try marks the key played last ("Heard", then a wrong key "Wrong one" on that key); a
+  guitar try marks its string and fret.
+- **J-S15** "Play the notes, any speed" on keyboard and guitar: NOW moves on each right note, not on a wrong one.
+- **J-S16** Ode to Joy, both hands: the held left-hand C stays lit, paler, with "hold", while the right
+  hand moves on; it is never named as NOW.
+- **J-S17** At 390 px, every built-in song, capo 0 and capo 5: no NEXT ring touches a NOW dot, at most
+  eight frets at a time.
+- **J-S18** Banjo: the 5th string starts at the 5th fret (the board reaches it) and is played open only.
 - **J-P7** Left-handed, hidden pieces and the electronic 4-drum 3-cymbal layout: the picture is that
   kit, with the same drums lit.
 - **J-P8** Phone (390 px): the picture is at least 300 px wide, every pad and every lit mark at least

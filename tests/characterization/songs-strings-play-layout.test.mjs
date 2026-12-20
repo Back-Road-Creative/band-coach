@@ -41,16 +41,18 @@ test('left-handed, capo 2 and drop D change every view together: same strings an
   assertAgree(await stamps(page), 'left-handed, capo 2, drop D');
   assert.deepEqual(await page.evaluate(PLACED), [], 'every dot sits over its own fret number (counted from the capo), an open string left of the nut');
   const f = await page.evaluate(`(() => { const f = ${FRET}, labels = [...f.querySelectorAll('.fret-label')].sort((a, b) => a.getAttribute('y') - b.getAttribute('y')).map((e) => e.textContent); return { labels, capo: !!f.querySelector('.fret-capo'), dim: !!f.querySelector('.fret-capo-dim'), nums: [...f.querySelectorAll('.fret-num')].map((e) => e.textContent) }; })()`);
-  assert.deepEqual(f.labels, ['6 D', '5 A', '4 D', '3 G', '2 B', '1 E'], 'left-handed: string 6 on top; drop D names it D');
+  // Changed in fix pass 2 (recorded reason): strings are named by the note they sound with the capo
+  // on, as Practice names them (src/core/strings.js stringLabel); before, Songs named the open string.
+  assert.deepEqual(f.labels, ['6 E', '5 B', '4 E', '3 A', '2 C♯', '1 F♯'], 'left-handed: string 6 on top; drop D with capo 2 sounds E');
   assert.equal(f.capo && f.dim, true, 'the capo is drawn and the frets behind it dimmed');
   assert.equal(f.nums[0], '1', 'fret numbers count from the capo, as the tab does');
   const tab = await page.evaluate(`[document.querySelector('.panel-songs-view[data-view="tab"]').dataset.capo, ${TAB}.getAttribute('aria-label'), [...${TAB}.querySelectorAll('.tab-string')].slice(0, 6).map((e) => e.textContent)]`);
   assert.equal(tab[0], '2');
   assert.match(tab[1], /^Tab, capo 2:/);
-  assert.deepEqual(tab[2], ['E', 'B', 'G', 'D', 'A', 'D'], 'the tab is never mirrored: string 1 on top');
+  assert.deepEqual(tab[2], ['F♯', 'C♯', 'A', 'E', 'B', 'E'], 'the tab is never mirrored: string 1 on top (named as the fretboard names them)');
   await page.evaluate(`${btn('Play it')}.click()`);
   await page.waitFor(`${GUIDE} && ${GUIDE}.dataset.rows`, 8000);
-  assert.equal(await page.evaluate(`${GUIDE}.dataset.rows`), '6 D|5 A|4 D|3 G|2 B|1 E', 'the strip\'s string rows follow the picture');
+  assert.equal(await page.evaluate(`${GUIDE}.dataset.rows`), '6 E|5 B|4 E|3 A|2 C♯|1 F♯', 'the strip\'s string rows follow the picture');
   assert.deepEqual(page.exceptions, []);
 });
 

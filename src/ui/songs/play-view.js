@@ -14,8 +14,9 @@ import { drawKit, labelAt } from '../kit-draw.js';
 import { kitWord } from '../../instruments/how/drum-kit.js';
 import { KIT_ASPECT } from '../../instruments/how/kit-presets.js';
 import { cueClock } from '../../core/beat-cues.js';
-import { cueAt, cuePieces, cueNames, stampMatches } from '../../song/cue-follow.js';
-import { displayNumber, rowFromTop, drawIndex } from '../../core/strings.js';
+import { cueAt, cuePieces, cueNames, stampMatches, heldAt } from '../../song/cue-follow.js';
+import { spotMark } from './try-marks.js';
+import { displayNumber, rowFromTop, drawIndex, stringLabel } from '../../core/strings.js';
 import { nameFor } from '../../core/note-names.js';
 import { keyLayout } from '../../instruments/how/keyboard.js';
 import { fretWindow, chordBox, keyRange } from './play-layout.js';
@@ -154,9 +155,9 @@ function stampDrawn(svg, state) {
   const lit = (cls) => [...new Set([...svg.querySelectorAll('[data-name].' + cls)].map((e) => e.dataset.name))].sort().join(' ');
   Object.assign(svg.dataset, { cue: state.now === null ? '' : state.now, nextCue: state.next === null ? '' : state.next, now: lit('is-now'), next: lit('is-next') });
 }
-function nextTag(x, y) {
+function nextTag(x, y, word = 'play.nextTag') {
   const g = mk('g', { class: 'play-next-tag on' }), label = mk('text', { x, y: y + 5, 'text-anchor': 'middle', 'font-size': 13 });
-  label.textContent = t('play.nextTag');
+  label.textContent = t(word);
   g.append(mk('rect', { x: x - TAG_W / 2, y: y - TAG_H / 2, width: TAG_W, height: TAG_H, rx: 4 }), label);
   return g;
 }
@@ -181,11 +182,12 @@ function tagAt(x, y, r, nows, W, H) {
 // notes at once) a string left out is marked with an X at the nut. Shows the
 // frets the step needs (src/ui/songs/play-layout.js fretWindow); a step too wide
 // for the screen moves its window only when a note would fall outside it.
+// A short string (the banjo's 5th) starts at its fret, always on the board. mark(): the last note's mark.
 export function fretPicture(list, { leftHanded = false, span = 8 } = {}) {
-  const { tuning, capo } = list.fretboard, count = tuning.length, W = 360, TOP = 28, GAP = 42, H = TOP + (count - 1) * GAP + 34;
-  const NX = 78, OX = 58, LX = 36, rowY = (i) => TOP + rowFromTop(i, count, leftHanded) * GAP;
+  const { tuning, capo, short } = list.fretboard, count = tuning.length, W = 360, TOP = 28, GAP = 42, H = TOP + (count - 1) * GAP + 34;
+  const NX = 78, OX = 58, LX = 36, rowY = (i) => TOP + rowFromTop(i, count, leftHanded) * GAP, floor = Math.max(capo, short ? short.from : 0);
   const abs = (c) => (c ? c.targets.filter((x) => x.fret > 0).map((x) => capo + x.fret) : []);
-  const whole = fretWindow(list.cues.flatMap(abs), span, null, capo), fixed = whole.hi - whole.lo < span;
+  const whole = fretWindow(list.cues.flatMap(abs), span, null, floor), fixed = whole.hi - whole.lo < span;
   const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, class: 'panel-songs-fret', role: 'img', 'aria-label': t('play.fretboard') });
   const board = mk('g', {}), marks = mk('g', {});
   svg.append(board, marks);
@@ -201,7 +203,7 @@ export function fretPicture(list, { leftHanded = false, span = 8 } = {}) {
     board.appendChild(mk('rect', { class: 'fret-wood', x: NX, y: y0, width: right - NX, height: y1 - y0, rx: 4 }));
     for (let a = w.lo; a <= w.hi; a++) {
       const x = NX + (a - w.lo + 1) * fw;
-      board.appendChild(mk('line', { class: 'fret-wire', x1: x, y1: y0, x2: x, y2: y1 }));
+      board.appendChild(mk('line', { class: 'fret-wire', x1: x, y1: y0, x2: x, y2: y1, 'data-fret': a }));
       if ([3, 5, 7, 9, 15, 17].includes(a)) board.appendChild(mk('circle', { class: 'fret-inlay', cx: fx(a), cy: (y0 + y1) / 2, r: 4 }));
       if (a > capo) text(board, fx(a), H - 6, String(a - capo), { class: 'fret-num', 'text-anchor': 'middle', 'font-size': 14 });
     }
@@ -213,19 +215,23 @@ export function fretPicture(list, { leftHanded = false, span = 8 } = {}) {
     }
     const thick = [...tuning].sort((a, b) => a - b);
     for (let i = 0; i < count; i++) {
-      const y = rowY(i);
-      board.appendChild(mk('line', { class: 'fret-string', x1: OX - 16, y1: y, x2: right, y2: y, 'stroke-width': 1 + 2.5 * (1 - thick.indexOf(tuning[i]) / Math.max(1, count - 1)) }));
-      text(board, LX, y + 5, displayNumber(i, count) + ' ' + nameFor(tuning[i]), { class: 'fret-label', 'text-anchor': 'end', 'font-size': 15 });
+      const y = rowY(i), x1 = short && short.stringIndex === i ? (short.from >= w.lo ? NX + (short.from - w.lo + 1) * fw : NX) : OX - 16;
+      if (x1 > NX) board.append(mk('line', { class: 'fret-string fret-short', x1: OX - 16, y1: y, x2: x1, y2: y }), mk('circle', { class: 'fret-peg', cx: x1, cy: y, r: 4 }));
+      board.appendChild(mk('line', { class: 'fret-string', x1, y1: y, x2: right, y2: y, 'data-string': displayNumber(i, count), 'stroke-width': 1 + 2.5 * (1 - thick.indexOf(tuning[i]) / Math.max(1, count - 1)) }));
+      text(board, LX, y + 5, stringLabel(tuning, i, capo), { class: 'fret-label', 'text-anchor': 'end', 'font-size': 15 });
     }
   }
-  drawBoard(whole);
+  // A step wider than the span starts on the frets its first notes need, not on every fret at once.
+  drawBoard(fixed ? whole : fretWindow([...abs(list.cues[0]), ...abs(list.cues[1])], span, null, floor));
+  const at = (x) => (x.open ? OX : fx(capo + x.fret)), placed = (c) => (c ? c.targets.filter((x) => x.fret != null) : []);
+  let cur = null;
   return {
     svg,
     show(state, l) {
-      const now = l.cues[state.now], next = l.cues[state.next];
-      if (!fixed) { const w = fretWindow([...abs(now), ...abs(next)], span, win, capo); if (w !== win) drawBoard(w); }
+      const now = cur = l.cues[state.now], next = l.cues[state.next];
+      // A moved window moves the last note's mark too (redrawn on the next pulse).
+      if (!fixed) { const w = fretWindow([...abs(now), ...abs(next)], span, win, floor); if (w !== win) { drawBoard(w); delete svg.dataset.mark; } }
       marks.replaceChildren();
-      const at = (x) => (x.open ? OX : fx(capo + x.fret)), placed = (c) => (c ? c.targets.filter((x) => x.fret != null) : []);
       const nows = placed(now).map((x) => [at(x), rowY(x.stringIndex)]);
       // Test hook (debug build only): one dot the list did not ask for, so the guard can be seen to work.
       const extra = __DEBUG_HOOK__ && window.__playViewSkew && now ? [{ ...placed(now)[0], stringIndex: (placed(now)[0].stringIndex + 1) % count, string: 0 }] : [];
@@ -240,8 +246,10 @@ export function fretPicture(list, { leftHanded = false, span = 8 } = {}) {
       }
       for (const x of placed(next)) {
         const cx = at(x), cy = rowY(x.stringIndex), g = mk('g', { class: 'play-dot is-next', 'data-name': x.string + ':' + x.fret }), again = nows.some(([a, b]) => a === cx && b === cy);
-        // The same note again: a bare dashed ring round the NOW dot, which stays in full view.
-        g.appendChild(mk('circle', { class: 'play-dot-next' + (again ? ' is-again' : ''), cx, cy, r: NEXT_R }));
+        // The same note again: a bare dashed ring round the NOW dot, which stays in full view. Else the
+        // ring never reaches a NOW dot: it shrinks if it must (never below 12, room for a number).
+        const d = Math.min(...nows.filter(([a, b]) => a !== cx || b !== cy).map(([a, b]) => Math.hypot(a - cx, b - cy)));
+        g.appendChild(mk('circle', { class: 'play-dot-next' + (again ? ' is-again' : ''), cx, cy, r: again ? NEXT_R : Math.max(12, Math.min(NEXT_R, d - NOW_R - 1)) }));
         if (!again) text(g, cx, cy + 5, String(x.fret), { class: 'play-dot-next-num', 'text-anchor': 'middle', 'font-size': 14 });
         const [tx, ty] = tagAt(cx, cy, NEXT_R, nows, W, H);
         g.appendChild(nextTag(tx, ty));
@@ -250,13 +258,19 @@ export function fretPicture(list, { leftHanded = false, span = 8 } = {}) {
       Object.assign(svg.dataset, { lo: win.lo, hi: win.hi });
       stampDrawn(svg, state);
     },
+    // tg: the target the judge paired the input with (none: a wrong note, marked on the NOW dot).
+    mark(ev, tg, verdict, settled) {
+      const x = tg || placed(cur)[0];
+      spotMark(svg, ev && x ? x.string + ':' + x.fret : null, x ? at(x) + 13 : 0, x ? rowY(x.stringIndex) - 13 : 0, 16, verdict, settled);
+    },
     stamp: stampOf(svg),
   };
 }
 
 // A keyboard strip covering the step's keys (src/ui/songs/play-layout.js
 // keyRange). NOW keys are filled inside a solid outline, with R or L on them when
-// the song has hands; NEXT keys get a dashed outline and the word "next" above.
+// the song has hands; NEXT keys get a dashed outline and the word "next" above. A
+// key still held from an earlier cue (heldAt) stays lit in a paler fill, "held".
 export function keysPicture(list, { hands = false } = {}) {
   const midis = list.cues.flatMap((c) => c.targets.map((x) => x.midi)).filter((m) => m != null);
   const { lo, hi } = keyRange(midis.length ? midis : [60]), W = 360, TOP = 20, KH = 120;
@@ -277,15 +291,17 @@ export function keysPicture(list, { hands = false } = {}) {
     svg,
     show(state, l) {
       const now = l.cues[state.now], next = l.cues[state.next];
-      for (const m in keys) keys[m].classList.remove('is-now');
+      for (const m in keys) keys[m].classList.remove('is-now', 'is-held');
       marks.replaceChildren();
-      for (const x of now ? now.targets : []) {
-        const k = geom(x.midi);
-        if (!k) continue;
-        keys[x.midi].classList.add('is-now');
-        const g = mk('g', { class: 'is-now', 'data-name': String(x.midi) });
-        g.appendChild(mk('rect', { class: 'play-key-now', x: k.x + 1.5, y: k.y + 1.5, width: k.w - 3, height: k.h - 3, rx: 2 }));
+      const nowT = now ? now.targets : [], held = heldAt(l.cues, state.now).filter((h) => !nowT.some((x) => x.midi === h.midi));
+      for (const x of [...nowT, ...held]) {
+        const k = geom(x.midi), was = !nowT.includes(x);
+        if (!k || (was && keys[x.midi].classList.contains('is-held'))) continue;
+        keys[x.midi].classList.add(was ? 'is-held' : 'is-now');
+        const g = mk('g', was ? { class: 'is-held' } : { class: 'is-now', 'data-name': String(x.midi) });
+        g.appendChild(mk('rect', { class: was ? 'play-key-held' : 'play-key-now', x: k.x + 1.5, y: k.y + 1.5, width: k.w - 3, height: k.h - 3, rx: 2 }));
         if (hands && x.hand) { const h = mk('text', { class: 'play-hand', x: k.x + k.w / 2, y: k.y + k.h * 0.55, 'text-anchor': 'middle', 'font-size': 15 }); h.textContent = t(x.hand === 'lh' ? 'play.handL' : 'play.handR'); g.appendChild(h); }
+        if (was) { const tag = nextTag(Math.max(TAG_W / 2, Math.min(W - TAG_W / 2, k.x + k.w / 2)), TOP / 2, 'play.holdTag'); tag.setAttribute('class', 'play-hold-tag'); g.appendChild(tag); }
         marks.appendChild(g);
       }
       for (const x of next ? next.targets : []) {
@@ -297,6 +313,10 @@ export function keysPicture(list, { hands = false } = {}) {
         marks.appendChild(g);
       }
       stampDrawn(svg, state);
+    },
+    mark(ev, tg, verdict, settled) {
+      const k = ev && geom(ev.midi);
+      spotMark(svg, k ? String(ev.midi) : null, k ? k.x + k.w / 2 : 0, k ? k.y + k.h * (L.whites.includes(k) ? 0.76 : 0.82) : 0, k ? Math.min(16, k.w - 2) : 0, verdict, settled);
     },
     stamp: stampOf(svg),
   };

@@ -136,7 +136,7 @@ export function arrangeFretted(notes, instrument, opts = {}) {
   for (const group of groups) {
     const { entries } = group;
     const candidatesByEntry = entries.map(({ note }) =>
-      positionsFor(note.midi, tuning, { capo, maxFret }).slice(0, MAX_CANDIDATES_PER_NOTE)
+      positionsFor(note.midi, tuning, { capo, maxFret, short: instrument.shortString }).slice(0, MAX_CANDIDATES_PER_NOTE)
     );
 
     // Notes with no reachable fret at all (out of the instrument's range,
