@@ -111,9 +111,10 @@ test('a saved pad list counts only with the current learn stamp; older or unstam
 test('picking a layout: the electronic one sets the kit type, an acoustic one leaves it alone', async () => {
   const { KIT_PRESETS, presetChoice } = await import('../../src/instruments/how/kit-presets.js');
   assert.equal(KIT_PRESETS['electronic-4-3'].type, 'electronic');
-  assert.deepEqual(Object.keys(KIT_PRESETS).filter((id) => KIT_PRESETS[id].type), ['electronic-4-3'], 'only that row says a type');
+  // Changed 21 Dec 2026 (screen fixes C3): "Compact electronic kit" is an electronic kit too, so picking it sets the type.
+  assert.deepEqual(Object.keys(KIT_PRESETS).filter((id) => KIT_PRESETS[id].type), ['compact', 'electronic-4-3'], 'the two electronic rows say a type');
   assert.deepEqual(presetChoice('electronic-4-3'), { preset: 'electronic-4-3', type: 'electronic' });
   assert.deepEqual(presetChoice('standard'), { preset: 'standard' });
-  assert.deepEqual(presetChoice('compact'), { preset: 'compact' });
+  assert.deepEqual(presetChoice('compact'), { preset: 'compact', type: 'electronic' });
   assert.deepEqual(sanitizeKitPrefs({ type: 'electronic', ...presetChoice('standard') }), { preset: 'standard', leftHanded: false, hiddenPieces: [], type: 'electronic' });
 });

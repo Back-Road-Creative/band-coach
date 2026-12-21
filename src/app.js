@@ -71,7 +71,7 @@ import { stringIndexOf, stringItemTarget, rowFromTop, stringLabel } from './core
 import { HIT_MS, HIT_MS_TIGHT, timingVerdict } from './core/timing-windows.js';
 import { VERDICTS } from './core/verdicts.js';
 import { renderKitSetup, LEARN_QUIET_MS } from './ui/kit-setup.js';
-import { kitNoteFor, deviceKey, hatSharedNote, hatPartner, pedalCc4Only } from './instruments/how/kit-presets.js';
+import { kitNoteFor, deviceKey, hatSharedNote, hatPartner, pedalCc4Only, sanitizeKitPrefs } from './instruments/how/kit-presets.js';
 import { kitFrame, kitRegions, kitLayout, kitLines, pieceIcon, pieceAt, THRONE } from './instruments/how/drum-kit.js';
 import { layoutPercussionMeasure } from './notation/percussion.js';
 import { songFor, KBD_SONG_SKILL_MAP } from './instruments/kbd-songs.js';
@@ -2407,12 +2407,37 @@ import { register as registerPathway } from './ui/pathway.js';
       .map(r => { const s = starterSongs.find(x => x.id === r.songId); return { ...r, title: r.title || (s ? s.title : null) }; })
       .filter(r => r.title);
   }
+  // The kit set-up (src/ui/kit-setup.js) inside the "Set up input" sheet. Any change there also
+  // answers the first-time "What kind of kit?" question (refreshKitAsk), so it is not asked after.
+  function renderKitSetupHost(show) {
+    const kitHost = $('kitSetup'); kitHost.hidden = !show;
+    if (show) renderKitSetup(kitHost, DB.prefs.kit, prefs => { DB.prefs.kit = prefs; DB.prefs.kitAsked = true; $('kitAsk').hidden = true; save(); if (panels.current() === 'fingerings') { panels.close(); openPanel('fingerings'); } }, kitLearn);
+  }
+  // "Set up my kit" (Practice's drum view, and beside the kit picture in a Songs lesson): one tap
+  // opens the same set-up, scrolled to and focused on its first choice.
+  function openKitSetup() {
+    const sheet = $('setupSheet');
+    sheet.hidden = false; $('setupBtn').setAttribute('aria-expanded', 'true');
+    renderKitSetupHost(true);
+    $('kitSetup').scrollIntoView({ block: 'start' });
+    const first = $('kitType'); if (first) first.focus({ preventScroll: true });
+  }
+  // Asked once, the first time drums are chosen; never blocks anything, Skip stores no type.
+  function refreshKitAsk() { $('kitAsk').hidden = !(instrumentChosen && MODS[mod] && MODS[mod].kit && !DB.prefs.kitAsked); }
+  function answerKitAsk(type) {
+    DB.prefs.kitAsked = true;
+    if (type) { const kit = { ...(DB.prefs.kit || {}) }; delete kit.type; DB.prefs.kit = sanitizeKitPrefs(type === 'electronic' ? { ...kit, type } : kit); }
+    $('kitAsk').hidden = true; save(); renderOpts(); if (!sess) draw();
+  }
+  $('kitAskAcoustic').addEventListener('click', () => answerKitAsk('acoustic'));
+  $('kitAskElectronic').addEventListener('click', () => answerKitAsk('electronic'));
+  $('kitAskSkip').addEventListener('click', () => answerKitAsk(null));
   function renderOpts() {
-    const kitHost = $('kitSetup'); kitHost.hidden = !(MODS[mod] && MODS[mod].kit);
-    if (!kitHost.hidden) renderKitSetup(kitHost, DB.prefs.kit, prefs => { DB.prefs.kit = prefs; save(); if (panels.current() === 'fingerings') { panels.close(); openPanel('fingerings'); } }, kitLearn);
+    renderKitSetupHost(!!(MODS[mod] && MODS[mod].kit));
     const box = $('modOpts'); box.innerHTML = ''; const sel = (id, label, opts, val, on) => { const l = document.createElement('label'); l.htmlFor = id; l.textContent = label + ' '; const s = document.createElement('select'); s.id = id; (Array.isArray(opts) ? opts : Object.keys(opts).map(k => [k, opts[k]])).forEach(([k, v]) => { const o = document.createElement('option'); o.value = k; o.textContent = v[0]; s.appendChild(o); }); s.value = val; s.addEventListener('change', () => on(s.value)); l.appendChild(s); box.appendChild(l); };
     const btn = (id, text, on, primary) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'small' + (primary ? ' primary' : ''); b.textContent = text; b.addEventListener('click', () => { b.blur(); on(); }); box.appendChild(b); return b; };
     const chk = (id, text, val, on) => { const l = document.createElement('label'); l.htmlFor = id; const c = document.createElement('input'); c.type = 'checkbox'; c.id = id; c.checked = val; c.addEventListener('change', () => on(c.checked)); l.appendChild(c); l.appendChild(document.createTextNode(' ' + text)); box.appendChild(l); };
+    if (MODS[mod] && MODS[mod].kit) btn('kitSetupOpen', t('kit.setupOpen'), openKitSetup);
     const noteWithReview = (id, text, reviewId, reviewKey, revValue) => { const note = document.createElement('span'); note.id = id; note.className = 'small'; note.textContent = text; box.appendChild(note); if (!isReviewCurrent(itemReview(reviewKey, contentRev(revValue)))) { const review = document.createElement('span'); review.id = reviewId; review.setAttribute('role', 'note'); review.className = 'small'; review.textContent = t('review.unreviewed'); box.appendChild(review); } };
     // Session length E7c: 5/10/15 minutes or no limit, per DB.prefs.sessionMinutes
     // -- a change takes effect at the next Start, never a running session's
@@ -2899,7 +2924,7 @@ import { register as registerPathway } from './ui/pathway.js';
     // are enough; #prompt stays empty until a real exercise names one.
     $('prompt').textContent = ''; $('hint').textContent = ''; $('choices').hidden = true; say(''); if (MODS[m]) coach(idleCoachLine());
     renderOpts(); ioRefresh(); showAll(); if (!booting) instrumentChosen = true; if (instrumentChosen) { revealStage(); save(); }
-    refreshTuneFirst(); refreshInputProof();
+    refreshTuneFirst(); refreshInputProof(); refreshKitAsk();
   }
   // Two visual tiers inside the one #picker container (kept as a single id
   // so every existing `#picker button` selector -- setMod's aria-pressed
@@ -3146,6 +3171,7 @@ import { register as registerPathway } from './ui/pathway.js';
     // opening Learn this/Record a tune/Play Along the same way a nav click
     // or a Tools-group panel button does.
     openPanel: id => openPanel(id),
+    openKitSetup: () => openKitSetup(),
     // store(id): this panel's saved data, kept in DB.panels[id] (plain JSON, 256 KB max; see sanitizePanelData)
     store: id => ({ get: () => (DB.panels && DB.panels[id]) || null, set: obj => { if (!DB.panels) DB.panels = {}; DB.panels[id] = obj; save(); } }),
     // creditNote(instrumentId): a panel-judged correct note feeds THAT

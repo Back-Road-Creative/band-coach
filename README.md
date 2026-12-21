@@ -1591,15 +1591,19 @@ height, and the canvas is taller for the kit than for other instruments. Every p
 included, is at least 24 CSS px across even on a 320x568 phone with a bar showing. Where each piece sits is one
 table in `src/instruments/how/drum-kit.js`.
 
-To match your kit, choose **Drum kit → Set up input → My drum kit**. First say
+To match your kit, press **Set up my kit**: it sits under the kit in Practice and beside the kit
+picture in a Songs lesson, and opens the same set-up as **Drum kit → Set up input → My drum kit**.
+The first time you choose the drum kit, a line under the input row asks **What kind of kit?** once
+(**Acoustic kit**, **Electronic kit** or **Skip**); it blocks nothing, the answer is the same
+setting as below, and it is not asked again (`tests/characterization/kit-setup-reach.test.mjs`). First say
 **What kind of kit?**: **Acoustic kit** (the default) or **Electronic kit**. The
 choice only changes the words in How to play it and the Songs help: an electronic
 kit is described as pads with a kick pedal and a hi-hat pedal, and the words never
 ask for a rim shot or a cymbal bell. Then pick a **Layout**: **Standard kit**,
 **Compact electronic kit**, or **4 drums, 3 cymbals (electronic)**, and turn on
-**Left-handed (mirror)** to swap sides. Picking **4 drums, 3 cymbals (electronic)** sets
-**What kind of kit?** to **Electronic kit** as well; picking another layout leaves the kit type as it
-is. The compact preset has closer rack toms
+**Left-handed (mirror)** to swap sides. Picking **Compact electronic kit** or **4 drums, 3 cymbals
+(electronic)** sets **What kind of kit?** to **Electronic kit** as well; picking **Standard kit**
+leaves the kit type as it is. The compact preset has closer rack toms
 and a smaller kick tower. The 4-drum, 3-cymbal preset is a small e-kit (for
 example the Xkorce kit): snare front left, high and mid tom side by side over a
 kick pad, floor tom on the right, hi-hat on the left with its pedal, crash up and

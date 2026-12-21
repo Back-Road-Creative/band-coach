@@ -5,6 +5,10 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- New: **Set up my kit** under the kit in Practice and beside the kit picture in a Songs lesson opens
+  the kit set-up in one tap. The first time you choose the drum kit, "What kind of kit?" is asked once
+  (it can be skipped and blocks nothing).
+- Fix: picking the "Compact electronic kit" layout sets the kit type to Electronic.
 - New: every lesson step shows "Step N of M", and one line under Learn / Rehearse / Check says what
   the chosen mode does.
 - New: **Play it through** on every song lesson: one tap to the lesson's last step, the whole piece

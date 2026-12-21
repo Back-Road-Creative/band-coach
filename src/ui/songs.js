@@ -2187,6 +2187,8 @@ function mountSongsPanel(hostEl, api) {
       wrap.appendChild(pic.svg);
       practice.pics.push(pic);
     }
+    // Not your kit? The same set-up as "Set up input", one tap from here.
+    if (kind === 'kit' && api.openKitSetup) wrap.appendChild(el('button', { type: 'button', class: 'small panel-songs-kit-setup', text: t('kit.setupOpen'), onclick: () => api.openKitSetup() }));
     if (view !== 'picture') {
       if (kind === 'kit') renderStepView(wrap, kitView(practice.song, step, list));
       else renderStepView(wrap, staffView(practice.song, step, practice.instrument, practice.arrangement));

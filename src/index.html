@@ -50,6 +50,10 @@
     <fieldset id="kitSetup" class="kit-setup" hidden></fieldset>
   </div>
   <div class="midi-details" id="midiDetails" hidden role="status"><pre id="midiDetailsText"></pre></div>
+  <div class="backup-nudge kit-ask" id="kitAsk" role="group" aria-labelledby="kitAskText" hidden>
+    <span id="kitAskText" data-i18n="kit.type">What kind of kit?</span>
+    <span><button type="button" class="small" id="kitAskAcoustic" data-i18n="kit.type.acoustic">Acoustic kit</button> <button type="button" class="small" id="kitAskElectronic" data-i18n="kit.type.electronic">Electronic kit</button> <button type="button" class="small" id="kitAskSkip" data-i18n="kit.askSkip">Skip</button></span>
+  </div>
 
   <p class="panel-say" id="panelSay" role="status" hidden></p>
   <section class="panel-host" id="panelHost" aria-live="polite" hidden></section>

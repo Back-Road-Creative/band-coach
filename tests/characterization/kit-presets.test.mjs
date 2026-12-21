@@ -16,7 +16,8 @@ test('kit setup updates the canvas and reference, survives reload, and stays ins
     document.getElementById('kitLeftHanded').click(); document.getElementById('kitShow-ride').click();
   })()`);
   await page.waitFor("window.__coach.kitLabels().length === 9");
-  const opts = { preset: 'compact', leftHanded: true, hiddenPieces: ['ride'] };
+  // Changed 21 Dec 2026 (screen fixes C3): the compact layout is the "Compact electronic kit", so picking it sets the type.
+  const opts = { preset: 'compact', leftHanded: true, hiddenPieces: ['ride'], type: 'electronic' };
   const state = await page.evaluate('({ prefs: window.__coach.db().prefs.kit, box: window.__coach.kitBox() })');
   assert.deepEqual(state.prefs, opts);
   const backup = await page.evaluate('window.__coach.exportProgress()');
