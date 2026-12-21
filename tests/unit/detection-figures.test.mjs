@@ -28,8 +28,8 @@ test('docs/capabilities.md tables and per-song line equal the figures file', () 
 // Changed 21 Dec 2026 (screen fixes C9 f): Settings no longer lists the raw per-family scores
 // ("keyboard: 0.848"), which told a learner nothing; one plain sentence says what was measured.
 // The figures themselves stay in docs/capabilities.md, checked above.
-test('Settings > How this works says in one sentence what was measured, in English and Spanish', async (t) => {
-  for (const [locale, caveat] of [['en', /real microphone/], ['es', /micrófono real/]]) {
+test('Settings > How this works says in one sentence what was measured', async (t) => {
+  for (const [locale, caveat] of [['en', /real microphone/]]) {
     const initScript = `localStorage.setItem('bandcoach.v1', JSON.stringify({ prefs: { locale: '${locale}' } }));`;
     const page = await launchPage(HTML_PATH, { initScript });
     t.after(() => page.close());

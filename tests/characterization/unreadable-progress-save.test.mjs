@@ -46,10 +46,3 @@ test('the button is not shown when the kept copy is missing', async (t) => {
   assert.equal((await page.evaluate("document.getElementById('backupNudge').hidden")), false);
   assert.equal((await page.evaluate(btn)).hidden, true);
 });
-
-test('the button label follows the Spanish locale', async (t) => {
-  const page = await launchPage(HTML_PATH, { initScript: SEED_BAD });
-  t.after(() => page.close());
-  await page.evaluate("(() => { const s = document.getElementById('optLocale'); s.value = 'es'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
-  assert.equal((await page.evaluate(btn)).text, 'Guardar la copia ilegible');
-});

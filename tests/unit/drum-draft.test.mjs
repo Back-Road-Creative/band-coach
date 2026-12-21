@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { draftDrumChart, draftCheckList } from '../../src/song/drum-draft.js';
 import { validateSong, normalizeSong } from '../../src/song/model.js';
 import { finishImport } from '../../src/song/import-common.js';
-import { en, es } from '../../src/core/i18n.js';
+import { en } from '../../src/core/i18n.js';
 import { SR, drumTrack, kick, snare, hihat, tom } from '../helpers/drum-hits.mjs';
 
 const BEAT = 0.6; // 100 beats a minute
@@ -308,13 +308,11 @@ test('the check list for the review screen: one summary line for the unsure hits
   assert.deepEqual(draftCheckList([]), { lines: [], count: 0 });
 });
 
-test('every reason key the draft can give is translated in English and Spanish with the same placeholders', () => {
+test('every reason key the draft can give is in the string table with its placeholders', () => {
   const keys = ['songs.drumDraft.unsureSummary', 'songs.drumDraft.unsureSummary.one', 'songs.drumDraft.tooFewHits', 'songs.drumDraft.unsure.between', 'songs.drumDraft.unsure.lowConfidence', 'songs.drumDraft.unsure.unknownDrum', 'songs.drumDraft.unsure.noBeat', 'songs.backing.noBeat'];
   const tokens = (s) => (s.match(/\{\w+\}/g) || []).sort();
   for (const k of keys) {
     assert.equal(typeof en[k], 'string', k + ' in en');
-    assert.equal(typeof es[k], 'string', k + ' in es');
-    assert.deepEqual(tokens(es[k]), tokens(en[k]), k);
   }
   for (const k of keys.filter((x) => x.includes('.unsure.'))) assert.deepEqual(tokens(en[k]), ['{bar}', '{beat}'], k);
   assert.deepEqual(tokens(en['songs.drumDraft.tooFewHits']), ['{found}']);

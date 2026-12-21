@@ -41,13 +41,19 @@ test('the restore question names the day the backup was made', async (t) => {
   assert.match(asked, /replace your current progress/);
 });
 
-test('the restore question is in Spanish, date included, when the app is', async (t) => {
-  const page = await launchPage(HTML_PATH, { initScript: captureConfirm + "localStorage.setItem('bandcoach.v1', JSON.stringify({ prefs: { mod: 'kbd', locale: 'es' } }));" });
+// Spanish was removed. A backup made while an older version had Español picked carries
+// prefs.locale 'es': it still restores, and the app stays in English.
+test('a backup saved with Spanish picked restores, in English', async (t) => {
+  const page = await launchPage(HTML_PATH, { initScript: captureConfirm + "localStorage.setItem('bandcoach.v1', JSON.stringify({ prefs: { mod: 'kbd' } }));" });
   t.after(() => page.close());
   await openSettings(page);
-  await page.setFileInput('#backupRestoreInput', backupFile(t, { locale: 'es' }));
+  await page.setFileInput('#backupRestoreInput', backupFile(t, { locale: 'es', theme: 'dark' }));
   await page.waitFor('window.__asked.length === 1');
-  assert.match(await page.evaluate('window.__asked[0]'), /14 de marzo de 2026/);
+  assert.match(await page.evaluate('window.__asked[0]'), /March 14, 2026/, 'the question is English');
+  await page.waitFor("window.__coach.db().prefs.theme === 'dark'");
+  assert.equal(await page.evaluate('window.__coach.db().prefs.locale'), 'en');
+  assert.equal(await page.evaluate('document.documentElement.lang'), 'en');
+  assert.equal(await page.evaluate("document.querySelector('#mainNav button[data-route=\"practice\"]').textContent.trim()"), 'Practice');
 });
 
 test('a backup with no readable date still asks, without a date', async (t) => {

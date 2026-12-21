@@ -16,7 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WAIT_FLOOR_MS, acceptanceHtmlPath, effectiveWaitMs, withAcceptancePage } from '../helpers/browser.mjs';
 import { chooseFile } from '../helpers/file-chooser.mjs';
 import { captureDownloads, fillLocalStorage, localStorageItem, setLocalStorageItem } from '../helpers/cdp-extras.mjs';
-import { en, es, t as say } from '../../src/core/i18n.js';
+import { t as say } from '../../src/core/i18n.js';
 
 const TUNE = fileURLToPath(new URL('../fixtures/acceptance/backup-restore/tune.abc', import.meta.url));
 const KEY = 'bandcoach.v1';
@@ -340,23 +340,21 @@ test('A09 T6: the same build opened under another file name restores a backup ma
   }));
 });
 
-test('A09 T7: with Español selected, a refused backup says why in Spanish', async (t) => {
+// Spanish was removed. A backup an older version made with Español picked carries prefs.locale 'es':
+// it restores like any other, and the app stays in English.
+test('A09 T7: a backup made with Spanish picked restores, in English', async (t) => {
   await timed(t, () => withAcceptancePage(t, {}, async (page) => {
     await chooseKeyboard(page);
+    const file = join(scratchDir(t), 'spanish-backup.json');
+    writeFileSync(file, JSON.stringify({ format: 'band-coach-progress', formatVersion: 2, db: { v: 1, mods: { kbd: { level: 6 } }, prefs: { mod: 'kbd', locale: 'es' } }, songs: [] }));
     await go(page, 'settings');
-    await page.evaluate("(() => { const s = document.getElementById('optLocale'); s.value = 'es'; s.dispatchEvent(new Event('change')); })()");
-    const dir = scratchDir(t);
-    const cases = [['not-json.json', 'this is not json {{{', 'backup.err.notBackup'], ['newer.json', '{"format":"band-coach-progress","formatVersion":99,"db":{}}', 'backup.err.tooNew']];
-    for (const [name, body, id] of cases) {
-      const path = join(dir, name);
-      writeFileSync(path, body);
-      const picked = await restore(page, path, 'accept', { expectDialog: false });
-      assert.ok(es[id] && es[id] !== en[id], `${id} has its own Spanish text`);
-      await waitSettingsSay(page, es[id]);
-      picked.stop();
-      assert.deepEqual(picked.dialogs, []);
-      assert.equal(await textOf(page, 'coach'), es[id]);
-    }
+    const picked = await restore(page, file, 'accept');
+    assert.deepEqual(picked.dialogs, [CONFIRM], 'the question is English');
+    await waitSettingsSay(page, RESTORED);
+    assert.equal(await level(page), 'Level 6');
+    assert.equal(await page.evaluate('document.documentElement.lang'), 'en');
+    assert.equal(JSON.parse(await storedRaw(page)).prefs.locale, 'en');
+    assert.deepEqual(page.exceptions, [], 'no uncaught exceptions');
   }));
 });
 

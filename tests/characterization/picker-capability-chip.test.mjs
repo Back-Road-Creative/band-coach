@@ -24,13 +24,3 @@ test('instrument buttons show a capability chip; tools do not', async (t) => {
   assert.doesNotMatch(text, /candidate|unvalidated|untested/i);
   assert.deepEqual(page.exceptions, []);
 });
-
-test('the chip follows the locale', async (t) => {
-  const initScript = "localStorage.setItem('bandcoach.v1', JSON.stringify({ prefs: { mod: 'gtr', locale: 'es' } }));";
-  const page = await launchPage(HTML_PATH, { initScript });
-  t.after(() => page.close());
-
-  await page.evaluate("document.getElementById('navInstrument').click()");
-  assert.equal(await page.evaluate(chip('gtr')), 'Escucha una nota a la vez');
-  assert.deepEqual(page.exceptions, []);
-});

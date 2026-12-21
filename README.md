@@ -18,8 +18,7 @@ That is the whole app — one page, nothing to install, no account, and it keeps
 network off. Open it in Chrome or Edge: the automated tests run in headless Chromium and a real
 Chrome is checked by hand before a release; Firefox and Safari are untested, and Safari has no MIDI
 (see [Browser and device support](#browser-and-device-support--what-has-actually-been-tested)).
-Settings > Language switches the app to Español, a first-pass machine translation that a native
-speaker has not yet reviewed. Microphone instruments ask for permission the first time;
+The app is in English only. Microphone instruments ask for permission the first time;
 a MIDI keyboard is optional. To put it away, delete the file.
 
 To check your download is the file we published, compare its SHA-256 fingerprint with the
@@ -394,23 +393,23 @@ songs are left exactly as they were. A single song Band Coach can no longer open
 length limit, say) is left out and counted in the message; everything else restores, and that song stays in
 the file. A backup too big to restore (over 64 MB) says so when you save it, and the reminder to back up stays on. Songs' backing recordings (see "Backing tracks") are left out unless **Include backing recordings (larger file)** is ticked; ticked, each goes in with its name, line-up and a hash, as many as keep the file under 64 MB (the save says how many were left out), and restoring puts each back under its song only if its bytes still match that hash (a damaged one is refused and counted in the message). A backup without recordings -- every backup made before, and every one made with the box clear -- restores exactly as it always has. An older backup made before songs were included still restores —
 it just has no songs to bring back. Restoring a backup that holds a song you already have (identical notes and title) keeps the one copy instead of adding a "(2)" duplicate; picking a file again, or "Save a copy", still adds a second song. A backup file that is damaged or was written by a newer Band
-Coach is refused with a message explaining why (in the language you chose), before any "replace your progress" question is asked, and your current progress is left untouched. That question names the day the backup was made, so an old file picked by mistake is easy to spot, and once a restore is done Settings offers "Undo restore", which puts your progress back as it was just before (songs the backup added stay in your library). A quiet reminder appears at the end of a session long enough to be logged (8 answers or more) when you have not saved a
+Coach is refused with a message explaining why, before any "replace your progress" question is asked, and your current progress is left untouched. That question names the day the backup was made, so an old file picked by mistake is easy to spot, and once a restore is done Settings offers "Undo restore", which puts your progress back as it was just before (songs the backup added stay in your library). A quiet reminder appears at the end of a session long enough to be logged (8 answers or more) when you have not saved a
 backup in the last week — never after a session too short to log, since there is nothing yet to lose. If the progress saved on this device cannot be read when Band Coach opens, it says so in the same place, starts fresh and keeps the unreadable copy (a "Save the unreadable copy" button in that notice downloads it as a text file), so restoring a backup brings your progress back. The "My progress" panel also shows a practice calendar (minutes and
 level changes, one cell per day, for the last 8 weeks) and a daily minutes goal, reported as a consistency record ("practiced N of the last 7 days" and "N of the last 28 days", and the same counts for days that hit the goal) rather than a streak, so a missed day lowers a count and never resets anything to zero — the
 practice log itself only keeps the most recent 60 sessions, so days older than that say "earlier
 sessions not kept" rather than a false zero. "Print this week's report" turns the last 7 days into a
 one-page, printer-friendly summary for a teacher or parent. The backup, restore and "Check for updates" messages
 above are read from the string tables in `src/core/i18n.js` (`t(id, params)`) rather than
-hardcoded. Settings > Language switches the app between English and Español (the choice is saved
-with your other preferences, travels in a backup, and is applied at startup before the first
-screen; `<html lang>` follows it). What is translated (each `group.*` below is a key prefix in the string tables): the app tagline and the start-up failure notice (`app.*`, `boot.*`); the nav bar and its landmark name (`nav.*`); the instrument sheet and its Tools/More headings (`picker.*`); the "Set up input" panel (`setup.*`), its "Set my keyboard's range" button and range line (`range.*`), the input hints (`io.*`), the keyboard help and keyboard-path hand-off (`kbd.*`) and the microphone messages such as blocked or not found (`mic.*`, `audio.*` for "Sound stopped", `tuner.*`); the practice stage, its tap pad and replay button (`stage.*`), the side panel with End session and the energy readout (`side.*`, `energy.*`, `break.*`), the level card (`level.*`), the practice option rows (session length, Show, Hands, Play in time; `opt.*`), the wrong-note hints (`wrongNote.*`, `hint.*`) and the written "how to play this" charts (`how.*`, `howInline.*`, `fingerings.*`); the "Today: ..." plan line (`plan.*`) and the coach lines around a level-up and a session start (`coach.*`: the level-up note, the warm-up and long-day notes, the 45-minute cap); the reset button, its confirmation and the sidebar backup and reset controls (`reset.*`, `rail.*`), the "Erase all my data" button and its question (`erase.*`), the backup/restore messages (`backup.*`), the save-failed notice (`storage.*`) and the update-check messages (`update.*`); every label on the Settings screen (`settings.*`), "Copy diagnostics" (`diag.*`), the general error notice (`error.*`); the whole Progress screen including its printable weekly report (`history.*`) and its small stats (`stats.*`); the keyboard path (`pathway.*`); the "not yet checked by a player" review labels (`review.*`); the marks on a played note, such as "Early" and "Late" (`verdict.*`), and the spoken text for what to play next (`cue.*`); the Play view's Picture / Sheet music / Both choice, its kit, fretboard and keyboard pictures' words, the hand letters, the microphone line, its spoken line and its warning (`play.*`); the Songs "Wait for me" switch, its lines and Skip this one (`wait.*`) and the row of marks a try shows (`marks.*`); the lines Practice says at the end of a drum or rhythm bar, such as "2 missed" and "Clean bar. Average 12 ms early." (`bar.*`); the drum kit's set-up sheet, its piece names, its help text and the word "flam" Practice writes under a flam (`kit.*`); the Ear training screen's own labels, buttons and status lines (`ear.*`; the exercise prompts, level names and "why" text stay English); the Metronome tool (`metronome.*`); the Songs screen (`songs.*`: panel titles, buttons, modes, the hand and step wording, the import and pack messages, and the status messages under `songs.say.*`; the names of panels such as "Play Along" stay English, as on screen); and the Play Along screen (`playalong.*`: its buttons, labels, the tempo, key and tuning it found, the loop line and its messages, and "Use as a song's backing track"; its name on the tool button stays "Play Along"). That `songs.*` group is the app's own wording around songs, not the songs themselves: a song's title and notes stay as the file or the built-in list gave them, and lesson text not routed through `t()` stays English. Everything else not yet routed
-through `t()` -- most of the exercise prompts, the remaining coach lines, the "why" sentence after the plan line, the item names in Progress, the teacher summary text -- stays in English whichever language is picked. The Spanish table is a
-machine-translated first pass that has not yet been reviewed by a native speaker; a unit test
-fails if any English string lacks a Spanish one. `src/index.html`'s own
+hardcoded. English is the only language: Spanish was removed because it was half-done (many
+screens stayed English with Español picked), nobody had reviewed it, and every change had to add it.
+The seam stays so a language can be added back: a new table in `src/core/i18n.js`, an entry in its
+`LOCALES` list and a picker in Settings (`DB.prefs.locale` still exists, is saved with your other
+preferences and travels in a backup). A profile or backup an older version saved with Español picked
+loads in English. `src/index.html`'s own
 static labels (headings, button text, help copy `src/app.js` never rewrites at runtime) go through
 the same table: each element carries `data-i18n="<id>"` and keeps its English text in the markup as
 a pre-JS/no-JS fallback, and `applyStaticLabels` in `src/app.js` overwrites it from `t(id)` at
-startup and again whenever the language is changed.
+startup.
 
 - **When something breaks:** an error that escapes the practice loop (a rejected promise, a MIDI
   or microphone handler, the 50 ms pitch timer) is recorded in the in-memory error list and the
@@ -1056,7 +1055,7 @@ alongside the existing display; it defaults to "Note names (today)", so
 nothing changes unless a learner switches it. If "Show note names" is turned off in Settings, that
 control says so ("Note names (off in Settings)", "Staff (names off in Settings)") instead of
 claiming names are shown. The hands-together prompt uses the note names picked in Settings. A
-Theme or Language change takes effect at once (accent colour), no reload. Wind and brass keeps its own
+Theme change takes effect at once (accent colour), no reload. Wind and brass keeps its own
 preference (note names, staff, or both) that draws this staff alongside the existing display (the staff takes a band along the top of the canvas and the instrument -- fretboard, voice lanes or keys -- shrinks to fit below it, so the two never overlap; on the keyboard the canvas grows taller in Staff mode and the band is capped so every key stays at the 24 CSS px tap floor); it defaults to "Note names (today)", so
 nothing changes unless a learner switches it. Wind and brass keeps its own
 hand-drawn staff (task-row layout, live tuning gauge, hold timer) rather
@@ -1257,8 +1256,8 @@ Alto sax, oboe and drum kit have no path until a starter song fits them. Proof:
 
 The "How to play it" panel's fretted-instrument diagrams (guitar, bass, ukulele, mandolin,
 banjo) can show a capo, a named alternate tuning where one is defined, and a left-handed
-mirrored diagram; bowed fretless instruments (violin, viola, cello, double bass) get the
-left-handed mirror only, since they have no capo or fret-based tuning to switch. The controls
+view; bowed fretless instruments (violin, viola, cello, double bass) get the left-handed
+view only, since they have no capo or fret-based tuning to switch. The controls
 appear only for instrument kinds that make sense for them. Each instrument keeps its own setup:
 picking a different instrument loads that instrument's remembered capo, tuning and handedness
 (standard, no capo, right-handed until you change them), never the previous instrument's.
@@ -1272,9 +1271,14 @@ picking a different instrument loads that instrument's remembered capo, tuning a
   `src/ui/fingerings/how.js`'s `alternateTuningsFor(instrument)` returns a real list, never
   guessed from string count (a 4-string ukulele tuning is not interchangeable with a 4-string
   bass tuning).
-- Left-handed: mirrors which side of the diagram each string is drawn on (`fretboard.js`'s
-  `leftHanded` option); the underlying pitches, strings and frets never change, only the
-  drawing order.
+- Left-handed: the usual left-handed view, the diagram flipped left to right: the nut, the open
+  string and the string names on the right, higher frets to the left. String order top to bottom
+  is the same as right-handed (the highest string on top), and the names still read left to
+  right. On a phone the diagram opens scrolled to the nut's end. The same rule
+  (`flipX` in `src/core/strings.js`) flips Practice's fretboard, the Songs fretboard and the
+  chord boxes, and a test checks all four face the same way
+  (`tests/characterization/left-handed-agreement.test.mjs`). The underlying pitches, strings and
+  frets never change.
 
 The choices are remembered per instrument across reloads. Every change is saved to
 `api.store('fingerings')`, which `src/app.js`'s `store(id)` keeps in `DB.panels.fingerings` (not
@@ -1712,7 +1716,7 @@ the owed repeat.
 
 Stickings (which hand) are never judged, since a key, click or MIDI note only
 says which drum and when. The singles, doubles and paradiddle bars show R/L
-under each note (D/I in Spanish) as guidance, and the tip still names the
+under each note as guidance, and the tip still names the
 pattern; the letters are not mirrored for a left-handed kit. Keys and clicks
 sound a synthesized drum (no samples). MIDI hits do not, because an e-kit sounds
 itself. The drawing comes from `src/instruments/how/drum-kit.js`: the canvas, the clicks on it and the "How to
@@ -1876,7 +1880,7 @@ and the runway step by the beat instead of sliding, and the next drum simply lig
 Each step lands exactly on the note's own time, so a drum sits on the line for its whole turn
 (`tests/unit/beat-guide-steps.test.mjs`; before, for some try start times it sat a hair past the line
 and the strip showed the drum before). The strip's drum names fit in their column ("Hi-hat closed"
-and the Spanish names included); a name too long for the column is drawn smaller, never squeezed.
+included); a name too long for the column is drawn smaller, never squeezed.
 On the kit picture, a "next" tag never covers the name of a drum the step uses, nor the hi-hat's small
 "open" and "pedal" words (`tests/unit/play-view-tags.test.mjs`).
 
@@ -1963,8 +1967,8 @@ Practice (the trainer in `src/app.js`) has no cue list, because it builds its ow
 the same tables, and the import rule covers it too (only drum-table reads for names and keys, and input
 or repeat rules from `src/instruments/drum-kit.js`, each with a written reason; no string arithmetic of
 its own). A string item ("string 6, fret 1") becomes a note through the same `src/core/strings.js`
-function the cue list uses, on the saved tuning and capo, and the fretboard draws its rows with the same
-left-handed rule as How to play it. Under a capo the fret counts from the capo, as on the tab: string 6
+function the cue list uses, on the saved tuning and capo, and the fretboard follows the same
+left-handed rule as How to play it (flipped left to right: nut on the right, string 1 still on top). Under a capo the fret counts from the capo, as on the tab: string 6
 fret 1 with a capo on 2 is G2, string 1 open is the string at the capo, and the trainer board numbers
 its frets from the capo (before, it asked for the note from the nut, which a capo'd string cannot play,
 and lit every place with that letter). An alternate tuning names and checks the tuned string (drop D:
@@ -1989,7 +1993,7 @@ drum on its own row, marks the next block with the same dashed outline, and runs
 listen** too. On the "in order, any speed" step the first beat is lit and moves on only when every
 drum of it has been hit right; a wrong drum leaves it where it is. A ring never runs through the
 hi-hat's small "open" or "pedal" word (a gap is cut round each), and the "next" tag is as wide as its
-word in the language in use. Check shows no picture, nothing
+word. Check shows no picture, nothing
 lit and no strip. **Show: Picture / Sheet music / Both** picks the view (Picture to start with); the
 choice is kept with your settings and in the progress file. The old "How to play this" panel is gone
 from drum lessons (other instruments keep it), and the timed rhythm step on a kit is called "Play the
@@ -2009,11 +2013,11 @@ tests/characterization/songs-drum-play-view.test.mjs tests/characterization/song
 ### Play view: guitar family, keyboard and chord songs
 
 A Songs lesson on a guitar, bass, ukulele (any of them), mandolin or 5-string banjo shows a fretboard
-right under the step title, full width on a phone: string 1 on top as on a tab (string 6 on top for a
-left-handed player, as in Practice), each string named by its number and the note it sounds in your
+right under the step title, full width on a phone: string 1 on top as on a tab, each string named by its number and the note it sounds in your
 saved tuning with the capo on (drop D names string 6 D; with capo 2 it reads E, as Practice, the strip,
-the tab and the chord words also name it), the nut on the left, and only the frets the step needs (at
-most eight at a time). Under a capo the frets behind it are dimmed and the fret numbers count from it,
+the tab and the chord words also name it), the nut on the left (on the right for a left-handed player:
+the picture flipped left to right, as in Practice and How to play it, the names still reading left to
+right), and only the frets the step needs (at most eight at a time). Under a capo the frets behind it are dimmed and the fret numbers count from it,
 as the tab does. On a 5-string banjo the short 5th string starts at the 5th fret (a dotted line runs to
 it) and is only ever played open; the board always reaches that fret. Practice's fretboard and How
 to play it draw it the same way (`tests/characterization/banjo-fifth-string.test.mjs`). What to play now is
@@ -2037,7 +2041,7 @@ During a try the key played last carries its mark, and the untimed in-order step
 as on the fretboard.
 
 The strip under the picture names every block: for the guitar family one row per string (string 1 on
-top, mirrored with the picture for a left-handed player) with the fret on each block, an open string's 0
+top, for either hand) with the fret on each block, an open string's 0
 in a ring; for the keyboard each block's letter, spelled as the staff spells it, and its hand when the
 song has two. It is taller on a phone. **Show: Picture / Sheet music / Both** works as on the drums:
 Sheet music is the staff and, for the guitar family, the tab, now drawn sharp with 16-pixel fret numbers,
@@ -2047,7 +2051,8 @@ note the arranger found no comfortable place for is left out of the fretboard, t
 alike, and counted in the tab's spoken label.
 
 A chord song (strum-along) shows a chord box for each chord, in the order they come: strings low to
-high from the left (mirrored for a left-handed player), four frets, a dot per fretted string, O above a
+high from the left (from the right for a left-handed player, the base fret then on the right too),
+four frets, a dot per fretted string, O above a
 string played open, X above one not played, and the base fret beside a shape away from the nut. The box
 of the chord being strummed has a solid frame, the next one a dashed frame and the word "next"; they
 follow **Play it**, **Watch and listen** and a timed try. The shapes in words stay for screen readers. A
@@ -2064,8 +2069,8 @@ name a different string, fret, key or chord from each other or from the judge; e
 and the same guard as the drums takes the targets off if one ever disagrees. Check shows none of it. A
 rhythm step ("Clap the rhythm") shows no fretboard, keyboard, tab, finger line or "How to play this", and
 its strip has one plain row. This is checked in a test browser only; nobody has played it on a real
-guitar, bass, ukulele or keyboard yet. The fretboard's left-handed layout mirrors the strings top to
-bottom (as Practice and the Fingerings panel do), not the nut left to right.
+guitar, bass, ukulele or keyboard yet, and no left-handed player has checked the flipped view on an
+instrument.
 Proof: `node --test tests/unit/play-layout.test.mjs tests/unit/cue-list-play-view.test.mjs
 tests/unit/cue-follow.test.mjs tests/characterization/songs-strings-play-view.test.mjs
 tests/characterization/songs-strings-play-layout.test.mjs tests/characterization/songs-strings-play-agree.test.mjs

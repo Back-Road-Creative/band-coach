@@ -73,11 +73,10 @@ test('no ring runs through the hi-hat\'s "open" or "pedal" word', () => {
   assert.deepEqual(bad, []);
 });
 
-// Found in fix pass 2's Spanish screenshots: the drum picture's "next" tag kept its English width, so
-// "después" ran out of the tag (white letters on the light page). The tag fits its word in every
-// language; English is unchanged.
-test('the "next" tag is as wide as its word, in English and in Spanish', async () => {
-  const { setLocale, t } = await import('../../src/core/i18n.js');
+// Found in fix pass 2's screenshots: the drum picture's "next" tag kept its English width, so a longer
+// word ran out of the tag (white letters on the light page). The tag fits its word; English is unchanged.
+test('the "next" tag is as wide as its word', async () => {
+  const { setLocale, registerLocale, t } = await import('../../src/core/i18n.js');
   const width = () => {
     const pieces = ['hihat-closed', 'kick', 'snare'];
     const { svg } = kitPicture(kitLayout({ preset: 'standard', leftHanded: false, hiddenPieces: [] }, pieces), pieces);
@@ -88,10 +87,11 @@ test('the "next" tag is as wide as its word, in English and in Spanish', async (
   };
   const en = width();
   assert.equal(en.rect, 0.12, 'English keeps its tag');
-  setLocale('es');
+  registerLocale('xx', { 'play.nextTag': 'afterwards' });
+  setLocale('xx');
   try {
-    assert.equal(t('play.nextTag'), 'después');
-    const es = width();
-    assert.ok(es.rect >= es.text, `the tag (${es.rect}) holds "después" (${es.text.toFixed(3)})`);
+    assert.equal(t('play.nextTag'), 'afterwards');
+    const long = width();
+    assert.ok(long.rect >= long.text, `the tag (${long.rect}) holds a longer word (${long.text.toFixed(3)})`);
   } finally { setLocale('en'); }
 });

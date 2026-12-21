@@ -193,7 +193,8 @@ test('fingerings panel: capo, alternate tuning and left-handed controls', async 
   const belowCapoDesc = await page.evaluate("document.getElementById('fingDesc').textContent");
   assert.match(belowCapoDesc, /below the capo/);
 
-  // Left-handed mirrors the fret diagram's string order.
+  // Left-handed flips the fret diagram left to right: the open string (fret 0) and the
+  // string names on the right, higher frets to the left; the string order stays.
   await page.evaluate(`(function () {
     const capo = document.getElementById('fingCapo');
     capo.value = '0'; capo.dispatchEvent(new Event('change'));
@@ -203,7 +204,10 @@ test('fingerings panel: capo, alternate tuning and left-handed controls', async 
     document.getElementById('fingLeftHanded').click();
   })()`);
   const leftHandedOrder = await page.evaluate("[...document.querySelectorAll('.fing-fretboard .fing-string-label')].map(el => el.textContent)");
-  assert.deepEqual(leftHandedOrder, [...rightHandedOrder].reverse());
+  assert.deepEqual(leftHandedOrder, rightHandedOrder, 'string 1 still on top');
+  const side = await page.evaluate(`(() => { const row = document.querySelector('.fing-fretboard .fing-string'), x = (e) => e.getBoundingClientRect().left;
+    return { label: x(row.querySelector('.fing-string-label')), f0: x(row.querySelector('[data-fret="0"]')), f5: x(row.querySelector('[data-fret="5"]')) }; })()`);
+  assert.ok(side.label > side.f0 && side.f0 > side.f5, 'label right of fret 0, fret 0 right of fret 5: ' + JSON.stringify(side));
 
   // Left-handed also applies to a fretless fingerboard instrument, but the
   // fingerboard has neither a capo nor a tuning picker.
@@ -219,7 +223,10 @@ test('fingerings panel: capo, alternate tuning and left-handed controls', async 
     document.getElementById('fingLeftHanded').click();
   })()`);
   const violinLeft = await page.evaluate("[...document.querySelectorAll('.fing-fingerboard .fing-string-label')].map(el => el.textContent)");
-  assert.deepEqual(violinLeft, [...violinRight].reverse());
+  assert.deepEqual(violinLeft, violinRight, 'the same string order');
+  const vside = await page.evaluate(`(() => { const row = document.querySelector('.fing-fingerboard .fing-fboard-string'), r = (e) => e.getBoundingClientRect();
+    return { label: r(row.querySelector('.fing-string-label')).left, track: r(row.querySelector('.fing-fboard-track')).right }; })()`);
+  assert.ok(vside.label >= vside.track, 'flipped left to right: the string name sits right of the fingerboard: ' + JSON.stringify(vside));
 
   // A harmonica has none of these controls at all.
   await page.evaluate(`(function () {
@@ -332,4 +339,22 @@ test('on a touch screen the keyboard keeps its letters hidden until a computer k
   await page.evaluate('window.__ft.length = 0');
   await page.waitFor("window.__ft.length > 20", 10000);
   assert.equal(await page.evaluate(SAW('a')), false);
+});
+
+// Left-handed puts the nut and the string names on the right. On a phone the diagram is wider than
+// the screen, so it must open scrolled to that end (where right-handed opens at its left end): the
+// player sees the nut and the low frets first, not a row of empty high frets.
+test('fingerings panel on a phone: left-handed opens with the nut and string names in view', async (t) => {
+  const page = await launchPage(HTML_PATH);
+  t.after(() => page.close());
+  await page.setViewport({ width: 390, height: 844, mobile: true });
+  await page.evaluate("window.__coach.setMod('gtr'); const db = window.__coach.db(); db.panels = db.panels || {}; db.panels.fingerings = { byInstrument: { gtr: { capo: 0, tuning: null, leftHanded: true } } }");
+  await page.evaluate("window.__coach.openPanel('fingerings')");
+  await page.evaluate("(() => { const s = document.getElementById('fingInstrument'); s.value = 'gtr'; s.dispatchEvent(new Event('change')); })()");
+  await page.waitFor("document.querySelector('.fing-fretboard [data-fret=\"0\"]')");
+  const seen = await page.evaluate(`(() => { const r = (e) => e.getBoundingClientRect(), row = document.querySelector('.fing-fretboard .fing-string');
+    return { wide: document.querySelector('.fing-fretboard').scrollWidth > innerWidth - 32, label: r(row.querySelector('.fing-string-label')).right, f0: r(row.querySelector('[data-fret="0"]')).left, vw: innerWidth }; })()`);
+  assert.ok(seen.wide, 'control: the diagram is wider than the phone');
+  assert.ok(seen.label <= seen.vw && seen.f0 >= 0, 'the string names and the open-string column are on screen: ' + JSON.stringify(seen));
+  assert.equal(await page.evaluate('document.documentElement.scrollWidth <= innerWidth'), true, 'the page itself does not scroll sideways');
 });

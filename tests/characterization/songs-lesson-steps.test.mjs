@@ -42,7 +42,7 @@ test('every step says which step it is, out of how many', async (t) => {
   assert.deepEqual(page.exceptions, []);
 });
 
-test('one line says what the chosen mode does, in both languages', async (t) => {
+test('one line says what the chosen mode does', async (t) => {
   const page = await launchPage(HTML_PATH);
   t.after(() => page.close());
   await openRock(page);
@@ -57,13 +57,6 @@ test('one line says what the chosen mode does, in both languages', async (t) => 
   assert.match(notes.check, /^Check: /);
   assert.equal(new Set(Object.values(notes)).size, 3);
   assert.equal(await page.evaluate("document.querySelectorAll('.panel-songs-mode-note').length"), 1);
-  await page.evaluate("(() => { const s = document.getElementById('optLocale'); s.value = 'es'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
-  await page.evaluate("window.__coach.openPanel('songs')");
-  await page.waitFor("document.querySelectorAll('.panel-songs-row button').length > 0");
-  await page.evaluate("Array.from(document.querySelectorAll('.panel-songs-row > button')).find(b => b.textContent === 'Rock beat' || b.textContent === 'Ritmo de rock').click()");
-  await page.waitFor("document.querySelector('.panel-songs-step-count')");
-  assert.match(await page.evaluate(COUNT), /^Paso 1 de \d+$/);
-  assert.match(await page.evaluate(MODE_NOTE), /^Aprender: /);
   assert.deepEqual(page.exceptions, []);
 });
 
