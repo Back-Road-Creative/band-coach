@@ -49,7 +49,8 @@ test('under Wait for me a held cue played right is marked "Right"; without it, "
     await toTurn(page);
     await page.evaluate(`${btn('Your turn')}.click()`);
     await countedIn(page);
-    await page.evaluate(hit(...CUES[0]));
+    // Stamped on the first beat itself, so a busy machine cannot make it late.
+    await page.evaluate(`(${CUES[0].map((p) => `window.__coach.songsNoteAt(${GM_NOTE[p]}, 0, true)`).join(', ')})`);
     await page.waitFor("(document.querySelector('.panel-songs-mark-last') || {}).textContent", 3000);
     const words = await page.evaluate(WORDS);
     const want = waitForMe ? 'Right' : 'On time';
