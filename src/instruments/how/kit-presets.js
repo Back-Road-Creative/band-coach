@@ -114,7 +114,8 @@ export function sanitizeKitPrefs(raw) {
 // Layouts as data: one row per preset, in the order the set-up sheet lists them; its name is kit.<id> in the locale tables; `type` (optional) is the kind of kit the layout is. `pieces` overrides the standard positions (how/drum-kit.js) per piece, in the same frame units; `desc` swaps a piece's help sentence on an acoustic kit (kit.desc.<value>). A new layout is a new row and its name, no code.
 export const KIT_PRESETS = {
   standard: {},
-  compact: { desc: { kick: 'kick-compact' }, pieces: {
+  // Named "Compact electronic kit": picking it sets the kit type to Electronic, as the 4-drum one does.
+  compact: { type: 'electronic', desc: { kick: 'kick-compact' }, pieces: {
     'tom-high': { x: 0.59, r: 0.10 },
     'tom-mid': { x: 0.81, r: 0.10 },
     kick: { y: 0.77, w: 0.18, h: 0.30 }

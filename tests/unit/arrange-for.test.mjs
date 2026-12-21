@@ -158,3 +158,14 @@ test('songForArrangement leaves a non-voice arrangement unchanged', () => {
   const same = songForArrangement(s, 'melody', arr);
   assert.equal(same, s);
 });
+
+// C9 (a) (21 Dec 2026): "Written for Guitar: an octave higher than it sounds." was on every guitar
+// lesson. A fretted player reads the picture and the tab (frets), which carry no octave question, so
+// the line told a beginner nothing. Instruments read at a written pitch that changes the notes
+// (a B flat clarinet) keep it; a capo or tuning still gets its own line.
+test('a fretted instrument gets no "written an octave higher" line; a capo still has its line', () => {
+  assert.equal(arrangeFor(notes([60, 62, 64]), gtr, { capo: 0, tuningMidi: gtr.tuning }).summary, null);
+  assert.equal(arrangeFor(notes([60, 62, 64]), gtr, { capo: 2, tuningMidi: gtr.tuning }).summary, 'Arranged for Guitar: capo 2.');
+  const bass = INSTRUMENTS.find(r => r.id === 'bass');
+  assert.equal(arrangeFor(notes([40, 43]), bass, { capo: 0, tuningMidi: bass.tuning }).summary, null);
+});

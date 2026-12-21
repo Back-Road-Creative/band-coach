@@ -226,11 +226,24 @@
   /* The Songs panel's first row (P2b-3): three plain buttons -- Record a
      tune, Learn this, Play Along -- open a sibling panel via panelApi's
      openPanel(), same visual weight as the rest of the panel's own buttons. */
-  .add-song-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .add-song-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .panel-songs-real { flex: 1 1 100%; margin: 0; color: var(--muted); }
+  .panel-songs-real strong { color: var(--text); }
+  .file-button { display: inline-flex; align-items: center; align-self: flex-start; position: relative; font: 600 0.9375rem var(--body); color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; cursor: pointer; }
+  .file-button:hover { border-color: var(--muted); }
+  .file-button:has(input:focus-visible) { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+  .panel-songs-file-kinds { margin: 0; color: var(--muted); }
+  .panel-songs-poly { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; align-self: flex-start; }
   .panel-songs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .panel-songs-row button { width: 100%; text-align: left; }
   .panel-songs-remove-box { display: block; margin-top: 2px; }
   .panel-songs-remove-box button { width: auto; }
+  .panel-songs-song-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
+  .panel-songs-song-actions > :not(button) { flex: 1 1 100%; }
+  .panel-songs-song-more { margin-top: 8px; }
+  .panel-songs-step-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .panel-songs-step-count { color: var(--muted); }
+  .panel-songs-mode-note { margin: 0; color: var(--muted); }
   .panel-songs-export { display: flex; gap: 4px; margin-top: 2px; }
   .panel-songs-export button, .panel-songs-export-btn { width: auto; }
   .panel-songs-intro { color: var(--muted); }
@@ -273,19 +286,21 @@
   #songsChordChart { display: block; width: 100%; max-width: 30em; }
   .panel-songs-practice button { align-self: flex-start; }
   .panel-songs-transport { display: flex; flex-wrap: wrap; gap: 5px; }
-  /* F14: on a phone the transport (Play it / Your turn / Next) is fixed to the bottom of the screen while a lesson is open (it only exists inside the lesson section); the section's bottom padding leaves room so nothing hides under it, and the inset keeps it clear of a home bar or notch. */
+  /* F14: on a phone the transport (Play it / Your turn / Next) is fixed to the bottom of the screen while a lesson is open (it only exists inside the lesson section), and the inset keeps it clear of a home bar or notch. The room that lets the page's last controls scroll clear of it (the bar is at most 92 px) is at the very end of the panel, under the file actions and the library, not a blank band inside the lesson. */
   @media (max-width: 600px) {
     .panel-songs-transport { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; box-sizing: border-box; min-height: 56px; max-height: 92px; overflow: auto; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
-    .panel-songs-practice { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+    .panel-host:has(.panel-songs-practice:not([hidden]) .panel-songs-transport) { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
   }
   .panel-songs-count { color: var(--muted); }
-  .panel-songs-beat-guide { display: block; box-sizing: border-box; width: 100%; max-width: 640px; height: auto; aspect-ratio: auto; margin: 8px 0; scroll-margin: 8px 0 130px; background: #10141f; border-radius: 6px; }
+  .panel-songs-beat-guide, .panel-songs-strip-rest { display: block; box-sizing: border-box; width: 100%; max-width: 640px; height: auto; aspect-ratio: auto; margin: 8px 0; scroll-margin: 8px 0 130px; background: #10141f; border-radius: 6px; }
   .panel-songs-beat-guide[hidden] { display: none; }
   /* Drum Play view (src/ui/songs/play-view.js): the kit, full width on a phone. NOW is filled inside a solid ring, NEXT has a dashed ring and the word "next": shape and words, never colour alone. */
   .panel-songs-play { display: flex; flex-direction: column; gap: 5px; }
   .panel-songs-play-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-  .panel-songs-play .panel-songs-beat-guide { max-width: 560px; }
-  .panel-songs-kit { display: block; width: min(100%, 560px, 68vh); aspect-ratio: 1.5 / 1.1; background: var(--ground); border: 1px solid var(--line); border-radius: 8px; }
+  .panel-songs-play .panel-songs-beat-guide, .panel-songs-play .panel-songs-strip-rest { max-width: 560px; }
+  .panel-songs-play:has(> .panel-songs-kit) > :is(.panel-songs-beat-guide, .panel-songs-strip-rest) { max-width: min(100%, 860px, 88vh); }
+  /* Wide screens: the kit takes the panel's width up to 860 px, held to the screen's height. */
+  .panel-songs-kit { display: block; width: min(100%, 860px, 88vh); aspect-ratio: 1.5 / 1.1; background: var(--ground); border: 1px solid var(--line); border-radius: 8px; }
   .panel-songs-kit .kit-pc { fill: var(--panel-2); stroke: var(--line); }
   .panel-songs-kit .kit-pc.fing-cymbal { fill: none; }
   .panel-songs-kit .kit-lab { fill: var(--text); font-weight: 700; }
@@ -305,11 +320,21 @@
   .panel-songs-mic-limit { color: var(--warn); }
   .panel-songs-wait-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 560px; }
   .panel-songs-waiting { font-weight: 600; min-height: 1.3em; margin: 2px 0; flex: 1 1 12em; }
-  .panel-songs-marks-box { display: flex; flex-direction: column; gap: 2px; }
+  /* The marks row's place (renderMarksSlot): the row, Wait for me's line and the room they take at their fullest (.panel-songs-space, never seen) share one grid cell each, so the place is always the fullest size. */
+  .panel-songs-marks-slot { display: grid; }
+  .panel-songs-marks-slot > * { grid-column: 1; grid-row: 2; min-width: 0; }
+  .panel-songs-marks-slot > .panel-songs-wait-row { grid-row: 1; }
+  .panel-songs-space, .panel-songs-space-wait { visibility: hidden; }
+  .panel-songs-space-btn { font: 600 0.9375rem var(--body); padding: 9px 14px; border: 1px solid transparent; }
+  .panel-songs-space-waiting { font-weight: 600; min-height: 1.3em; margin: 2px 0; flex: 1 1 12em; }
+  :is(.panel-songs-marks-box, .panel-songs-marks-rest, .panel-songs-space) { display: flex; flex-direction: column; gap: 2px; }
   .panel-songs-marks-final .panel-songs-mark-last { display: none; }
-  .panel-songs-mark-last { display: flex; align-items: center; gap: 6px; min-height: 28px; margin: 0; font-weight: 600; font-size: 1.1em; }
-  .panel-songs-marks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
-  .panel-songs-marks li { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 4px; }
+  :is(.panel-songs-mark-last, .panel-songs-space-last) { display: flex; align-items: center; gap: 6px; min-height: 28px; margin: 0; font-weight: 600; font-size: 1.1em; }
+  /* The newest mark's line is where the try's result line goes after it (renderMarksSlot): on a phone its room is two result lines. */
+  .panel-songs-marks-slot .panel-songs-verdict { margin: 0; min-height: 28px; display: flex; align-items: center; }
+  @media (max-width: 600px) { .panel-songs-space-last { min-height: calc(2lh + 4px); } }
+  :is(.panel-songs-marks, .panel-songs-space-marks) { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
+  :is(.panel-songs-marks, .panel-songs-space-marks) li { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 4px; }
   .panel-songs-marks li[data-verdict=""] { border-style: dashed; }
   /* Guitar family, keyboard and chord boxes (play-view.js): NOW is filled inside a solid ring, NEXT a dashed ring with the word next. */
   .panel-songs-fret, .panel-songs-keys { display: block; width: 100%; max-width: 560px; height: auto; background: var(--ground); border: 1px solid var(--line); border-radius: 8px; }
@@ -368,8 +393,8 @@
   .panel-songs-tab .tab-note.is-now .tab-mark { stroke: var(--accent); stroke-width: 3; }
   .panel-songs-tab .tab-note.is-next:not(.is-now) .tab-mark { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 4 3; }
   .panel-songs-mic-note { color: var(--muted); margin: 0; }
-  .panel-songs-marks-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 0; }
-  .panel-songs-marks-key span { display: inline-flex; align-items: center; gap: 4px; }
+  :is(.panel-songs-marks-key, .panel-songs-space-key) { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 0; }
+  :is(.panel-songs-marks-key, .panel-songs-space-key) span { display: inline-flex; align-items: center; gap: 4px; }
   .panel-songs-transport .panel-songs-count { margin: 0; align-self: center; }
   .panel-songs-play-on-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .panel-songs-instrument-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 10px; }
@@ -455,7 +480,8 @@
   .panel-songs-bpm { width: 5em; }
   .panel-songs-meter { position: relative; height: 10px; border-radius: 5px; background: var(--panel-2); overflow: hidden; }
   .panel-songs-meter-fill { height: 100%; width: 0%; background: var(--good); transition: width .05s linear; }
-  .panel-songs-beat { min-height: 1.2em; font: 700 1.25rem var(--body); }
+  .panel-songs-beat { margin: 0; font: 700 1.25rem var(--body); }
+  .panel-songs-beat:empty { display: none; }
   .panel-songs-record-btn { align-self: flex-start; }
   /* */
   /* */
@@ -524,10 +550,14 @@
   .panel-fingerings .fing-note-btn { flex: none; padding: 6px 8px; font-size: 0.8125rem; }
   .panel-fingerings .fing-note-btn[aria-pressed="true"] { background: #f3c52f; border-color: #f3c52f; color: #06101d; }
   .panel-fingerings .fing-diagram-host, .how-inline .fing-diagram-host { overflow-x: auto; }
+  /* left-handed: the nut is at the diagram's right end, so its scroller opens there (an rtl box starts at its right edge); the diagram itself reads left to right */
+  .fing-lefty-scroll { overflow-x: auto; max-width: 100%; direction: rtl; }
+  .fing-lefty-scroll > * { direction: ltr; }
   .panel-fingerings .fing-fretboard, .how-inline .fing-fretboard { display: flex; flex-direction: column; gap: 2px; min-width: max-content; }
   .panel-fingerings .fing-string, .how-inline .fing-string { display: flex; align-items: center; gap: 2px; }
   .panel-fingerings .fing-string-label, .how-inline .fing-string-label { width: 3.2em; flex: none; font-size: 0.75rem; color: var(--muted); }
   .panel-fingerings .fing-fret, .how-inline .fing-fret { display: inline-flex; align-items: center; justify-content: center; width: 1.6em; height: 1.6em; border: 1px solid var(--line); font-size: 0.875rem; color: var(--accent-ink); }
+  .panel-fingerings .fing-fret.fing-fret-none, .how-inline .fing-fret.fing-fret-none { border-color: transparent; }
   .panel-fingerings .fing-fret.fing-hit, .how-inline .fing-fret.fing-hit { background: #f3c52f; color: #06101d; border-color: #f3c52f; }
   .panel-fingerings .fing-fingerboard, .how-inline .fing-fingerboard { display: flex; flex-direction: column; gap: 6px; min-width: max-content; }
   .panel-fingerings .fing-fboard-string, .how-inline .fing-fboard-string { display: flex; align-items: center; gap: 6px; }
@@ -618,6 +648,8 @@
   #timeFill { height: 100%; width: 100%; background: var(--accent); }
   canvas { display: block; width: 100%; max-width: 100%; aspect-ratio: 16 / 8.2; touch-action: manipulation; }
   canvas.kit { aspect-ratio: 16 / 10; background: #05070c; }
+  /* The drum kit at rest: an empty prompt and hint left a dark band above the kit. */
+  .stage:has(> #cv.kit) > #prompt:empty, .stage:has(> #cv.kit) > #hint:empty { display: none; }
   .choices { display: flex; flex-wrap: wrap; gap: 8px; }
   .choices button { flex: 1 1 140px; }
   .choices button.right { background: var(--good); border-color: var(--good); color: #04130a; }
@@ -680,7 +712,7 @@
   .settings-view h2 { font: 700 1.75rem/1.1 var(--display); margin: 0; }
   .settings-group { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
   .settings-group h3 { font: 600 0.8125rem var(--body); color: var(--muted); margin: 0; }
-  /* wrap + shrink so a long label (Spanish) or a wide <select> option never pushes the page sideways at 320px */
+  /* wrap + shrink so a long label or a wide <select> option never pushes the page sideways at 320px */
   .settings-group label { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; cursor: pointer; max-width: 100%; }
   .settings-group select { max-width: 100%; }
   .settings-group input[type="checkbox"] { accent-color: var(--accent); }
@@ -708,7 +740,7 @@
   @media (max-height: 600px) and (min-width: 560px) { .main-nav { grid-template-columns: repeat(5, minmax(0, auto)); justify-content: start; } .main-nav button[data-route="instrument"], .main-nav button[data-route="settings"] { grid-column: auto; } }
   /* Under 560px wide the header and the nav cannot share a row: the nav's flex 1 1 0 left it ~29px beside the title, one letter per line at 320x568. It takes the full row (the 3-then-2 grid above) instead. */
   @media (max-height: 600px) and (max-width: 559px) { .wrap > .main-nav { flex: 0 0 100%; } }
-  /* At 320px a third of the row is ~92px: Spanish "Canciones" does not fit between 8px paddings and broke mid-word, so the side padding shrinks here (the word, not the padding, is what a learner reads). */
+  /* At 320px a third of the row is ~92px: a longer nav word would not fit between 8px paddings and would break mid-word, so the side padding shrinks here (the word, not the padding, is what a learner reads). */
   @media (max-width: 360px) { .main-nav button { padding-inline: 3px; } }
   @media (max-width: 600px) { body.practising .sub { display: none; } }
   /* F8 focus view: while practising, the energy card and "What the coach is leaning on" fold away at every size, so
@@ -821,8 +853,8 @@
      the label a checkbox sits in (tapping the label toggles it). A mouse (pointer: fine) keeps the compact
      sizes above, so a laptop is unchanged. Placed after every other rule so equal-specificity ones lose. */
   @media (pointer: coarse) {
-    button, select, summary, input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), label.file-label, .opts label, .settings-group label, .panel-history label, .panel-songs-assignments label { min-height: 44px; box-sizing: border-box; }
-    button, select, label.file-label { min-width: 44px; }
+    button, select, summary, input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), label.file-label, label.file-button, .opts label, .settings-group label, .panel-history label, .panel-songs-assignments label { min-height: 44px; box-sizing: border-box; }
+    button, select, label.file-label, label.file-button { min-width: 44px; }
     .opts label, .settings-group label { align-content: center; }
     .picker-variant-group > .variant-toggle > summary { min-height: 44px; line-height: 44px; }
     .picker-variant-group > .variant-toggle > .variant-buttons button, .main-nav button, button.small { min-height: 44px; }
@@ -863,7 +895,7 @@
     body:not(.printing-report):not(.printing-song) .editor-toolbar, body:not(.printing-report):not(.printing-song) .editor-record, body:not(.printing-report):not(.printing-song) .editor-status,
     body:not(.printing-report):not(.printing-song) .editor-check, body:not(.printing-report):not(.printing-song) .editor-say,
     body:not(.printing-report):not(.printing-song) .panel-songs-list, body:not(.printing-report):not(.printing-song) .panel-songs-intro, body:not(.printing-report):not(.printing-song) .panel-songs-msg,
-    body:not(.printing-report):not(.printing-song) .panel-songs-warn, body:not(.printing-report):not(.printing-song) .panel-songs-count, body:not(.printing-report):not(.printing-song) .panel-songs-beat-guide,body:not(.printing-report):not(.printing-song) .panel-songs-practice,
+    body:not(.printing-report):not(.printing-song) .panel-songs-warn, body:not(.printing-report):not(.printing-song) .panel-songs-count, body:not(.printing-report):not(.printing-song) .panel-songs-beat-guide,body:not(.printing-report):not(.printing-song) .panel-songs-strip-rest,body:not(.printing-report):not(.printing-song) .panel-songs-practice,
     body:not(.printing-report):not(.printing-song) .settings-view, body:not(.printing-report):not(.printing-song) .main-nav, body:not(.printing-report):not(.printing-song) .backup-nudge, body:not(.printing-report):not(.printing-song) .opts,
     body:not(.printing-report):not(.printing-song) button, body:not(.printing-report):not(.printing-song) select, body:not(.printing-report):not(.printing-song) input { display: none !important; }
     .wrap, .main, .stage, .panel-host, .panel-editor, #cv, .editor-canvas { background: #fff !important; color: #000 !important; }

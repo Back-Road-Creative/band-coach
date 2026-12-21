@@ -16,7 +16,7 @@ import { KIT_ASPECT } from '../../instruments/how/kit-presets.js';
 import { cueClock } from '../../core/beat-cues.js';
 import { cueAt, cuePieces, cueNames, stampMatches, cuesToCheck, heldAt } from '../../song/cue-follow.js';
 import { spotMark } from './try-marks.js';
-import { displayNumber, rowFromTop, drawIndex, stringLabel } from '../../core/strings.js';
+import { displayNumber, rowFromTop, stringLabel, flipX } from '../../core/strings.js';
 import { nameFor } from '../../core/note-names.js';
 import { keyLayout } from '../../instruments/how/keyboard.js';
 import { fretWindow, chordBox, keyRange } from './play-layout.js';
@@ -41,7 +41,7 @@ export function kitPicture(layout, inStep) {
   const parts = drawKit(svg, layout, { shape: {}, icon: {}, text: {} }), marks = {};
   // The play view's names are drawn a touch larger than the set-up sheet's (kit units, not CSS px).
   for (const p of layout) if (parts.text[p.id] && !(p.shape === 'tab' || p.id === 'hihat-pedal')) parts.text[p.id].setAttribute('font-size', '0.044');
-  // The "next" tag: 0.12 wide, or wider for a longer word ("después").
+  // The "next" tag: 0.12 wide, or wider for a longer word (another language).
   const TW = Math.max(0.12, t('play.nextTag').length * 0.026);
   const half = (q) => (q.r !== undefined ? [q.r, q.r] : [q.w / 2, q.h / 2]);
   // The tag goes above, below, right or left of the ring: the first spot in the frame that covers nothing the step plays.
@@ -78,8 +78,8 @@ export function kitPicture(layout, inStep) {
       return [e, hw, hh];
     };
     const now = ring('play-ring-now', 0.012), next = ring('play-ring-next', 0.035), [x, y] = tagSpot(p, next[1], next[2]);
-    const tag = mk('g', { class: 'play-next-tag', 'data-for': p.id }), label = mk('text', { x, y: y + 0.016, 'text-anchor': 'middle', 'font-size': 0.045 });
-    label.textContent = t('play.nextTag');
+    // The word goes in only while the tag shows (show() below), so the picture's text holds one "next" per tag on show.
+    const tag = mk('g', { class: 'play-next-tag', 'data-for': p.id, 'aria-hidden': 'true' }), label = mk('text', { x, y: y + 0.016, 'text-anchor': 'middle', 'font-size': 0.045 });
     tag.append(mk('rect', { x: x - TW / 2, y: y - TH / 2, width: TW, height: TH, rx: 0.015 }), label);
     marks[p.id] = [now[0], next[0], tag];
   }
@@ -99,11 +99,37 @@ export function kitPicture(layout, inStep) {
         marks[id][0].classList.toggle('on', n);
         marks[id][1].classList.toggle('on', x);
         marks[id][2].classList.toggle('on', x);
+        const word = x ? t('play.nextTag') : '';
+        if (marks[id][2].lastChild.textContent !== word) marks[id][2].lastChild.textContent = word;
+        if (x) marks[id][2].removeAttribute('aria-hidden'); else marks[id][2].setAttribute('aria-hidden', 'true');
       }
       const lit = (cls) => [...svg.querySelectorAll('.kit-pc.' + cls)].map((e) => e.dataset.piece).sort().join(' ');
       Object.assign(svg.dataset, { cue: state.now === null ? '' : state.now, nextCue: state.next === null ? '' : state.next, now: lit('is-now'), next: lit('is-next') });
     },
     stamp: () => ({ cue: svg.dataset.cue, now: svg.dataset.now, next: svg.dataset.next }),
+    // Once on the page: a name wider than its circle allows (inside a drum's rim, a cymbal's edge)
+    // goes onto two lines ("High" / "tom"), then, if still too wide, is drawn smaller to fit. Text
+    // widths are in the picture's own units, so this holds at every screen size.
+    fit() {
+      for (const p of layout) {
+        const tx = parts.text[p.id];
+        if (p.r === undefined || !tx || !tx.getComputedTextLength || !tx.getComputedTextLength()) continue;
+        const edge = p.shape === 'drum' ? 0.8 * p.r : p.r, size = +tx.getAttribute('font-size'), y0 = +tx.getAttribute('y');
+        const room = (lines, sz) => { const half = lines * sz * 0.6, dy = Math.abs(y0 - sz * 0.35 - p.y) + half; return 2 * Math.sqrt(Math.max(0, edge * edge - dy * dy)) - 0.16 * edge; };
+        let w = tx.getComputedTextLength(), lines = 1;
+        const words = tx.textContent.split(' ');
+        if (w > room(1, size) && words.length === 2) {
+          const gap = size * 0.55, at = (k) => String(+(y0 + (k ? gap : -gap)).toFixed(4));
+          const a = mk('tspan', { x: p.x, y: at(0) }), b = mk('tspan', { x: p.x, y: at(1) });
+          a.textContent = words[0]; b.textContent = words[1];
+          const space = mk('tspan', { 'font-size': '0' }); space.textContent = ' '; // keeps the name's text whole ("High tom") without moving either line
+          tx.replaceChildren(a, space, b);
+          w = Math.max(a.getComputedTextLength(), b.getComputedTextLength()); lines = 2;
+        }
+        const fits = room(lines, size);
+        if (w > fits) tx.setAttribute('font-size', String(+(size * fits / w).toFixed(4)));
+      }
+    },
   };
 }
 
@@ -175,7 +201,7 @@ function stampDrawn(svg, state) {
 function nextTag(x, y, word = 'play.nextTag') {
   const g = mk('g', { class: 'play-next-tag on' }), label = mk('text', { x, y: y + 5, 'text-anchor': 'middle', 'font-size': 13 });
   label.textContent = t(word);
-  // As wide as its word ("después" is wider than "next").
+  // As wide as its word (a longer word in another language).
   const w = Math.max(TAG_W, Math.ceil(label.textContent.length * 7.2) + 8);
   g.append(mk('rect', { x: x - w / 2, y: y - TAG_H / 2, width: w, height: TAG_H, rx: 4 }), label);
   return g;
@@ -193,8 +219,10 @@ function tagAt(x, y, r, nows, W, H) {
 }
 
 // The fretboard for a fretted step (`list.fretboard`: open strings and capo).
-// String 1 on top as on the tab (mirrored for a left-handed player, as in
-// Practice), the nut on the left; frets count from the capo, as the tab does, and
+// String 1 on top as on the tab, the nut on the left; a left-handed player sees
+// the whole picture flipped left to right (nut on the right, higher frets to the
+// left, the labels on the right reading as usual: flipX, as in Practice and How to
+// play it). Frets count from the capo, as the tab does, and
 // the frets behind the capo are dimmed. NOW: one filled dot per note at its string
 // and fret, the fret number inside; an open string is a ring left of the nut with
 // "0" in it. NEXT: a dashed ring and the word "next". In a chord (three or more
@@ -204,7 +232,9 @@ function tagAt(x, y, r, nows, W, H) {
 // A short string (the banjo's 5th) starts at its fret, always on the board. mark(): the last note's mark.
 export function fretPicture(list, { leftHanded = false, span = 8 } = {}) {
   const { tuning, capo, short } = list.fretboard, count = tuning.length, W = 360, TOP = 28, GAP = 42, H = TOP + (count - 1) * GAP + 34;
-  const NX = 78, OX = 58, LX = 36, rowY = (i) => TOP + rowFromTop(i, count, leftHanded) * GAP, floor = Math.max(capo, short ? short.from : 0);
+  const NX = 78, OX = 58, LX = 36, rowY = (i) => TOP + rowFromTop(i, count) * GAP, floor = Math.max(capo, short ? short.from : 0);
+  // Every x below is worked out right-handed and drawn through X (a point) or RX (a box's left edge, given its width).
+  const X = (x) => flipX(x, W, leftHanded), RX = (x, w) => (leftHanded ? W - x - w : x);
   const abs = (c) => (c ? c.targets.filter((x) => x.fret > 0).map((x) => capo + x.fret) : []);
   const whole = fretWindow(list.cues.flatMap(abs), span, null, floor), fixed = whole.hi - whole.lo < span;
   const svg = mk('svg', { viewBox: `0 0 ${W} ${H}`, class: 'panel-songs-fret', role: 'img', 'aria-label': t('play.fretboard') });
@@ -219,30 +249,30 @@ export function fretPicture(list, { leftHanded = false, span = 8 } = {}) {
     win = w; right = W - (w.hi - w.lo >= 7 ? 14 : 6); fw = (right - NX) / (w.hi - w.lo + 1);
     board.replaceChildren();
     const y0 = TOP - 16, y1 = TOP + (count - 1) * GAP + 16;
-    board.appendChild(mk('rect', { class: 'fret-wood', x: NX, y: y0, width: right - NX, height: y1 - y0, rx: 4 }));
+    board.appendChild(mk('rect', { class: 'fret-wood', x: RX(NX, right - NX), y: y0, width: right - NX, height: y1 - y0, rx: 4 }));
     for (let a = w.lo; a <= w.hi; a++) {
-      const x = NX + (a - w.lo + 1) * fw;
+      const x = X(NX + (a - w.lo + 1) * fw);
       board.appendChild(mk('line', { class: 'fret-wire', x1: x, y1: y0, x2: x, y2: y1, 'data-fret': a }));
-      if ([3, 5, 7, 9, 15, 17].includes(a)) board.appendChild(mk('circle', { class: 'fret-inlay', cx: fx(a), cy: (y0 + y1) / 2, r: 4 }));
-      if (a > capo) text(board, fx(a), H - 6, String(a - capo), { class: 'fret-num', 'text-anchor': 'middle', 'font-size': 14 });
+      if ([3, 5, 7, 9, 15, 17].includes(a)) board.appendChild(mk('circle', { class: 'fret-inlay', cx: X(fx(a)), cy: (y0 + y1) / 2, r: 4 }));
+      if (a > capo) text(board, X(fx(a)), H - 6, String(a - capo), { class: 'fret-num', 'text-anchor': 'middle', 'font-size': 14 });
     }
-    board.appendChild(mk('line', { class: w.lo === 1 ? 'fret-nut' : 'fret-wire fret-gap', x1: NX, y1: y0, x2: NX, y2: y1 }));
+    board.appendChild(mk('line', { class: w.lo === 1 ? 'fret-nut' : 'fret-wire fret-gap', x1: X(NX), y1: y0, x2: X(NX), y2: y1 }));
     if (capo >= w.lo) {
       const cx = fx(capo);
-      board.appendChild(mk('rect', { class: 'fret-capo-dim', x: NX, y: y0, width: cx - NX, height: y1 - y0 }));
-      board.appendChild(mk('rect', { class: 'fret-capo', x: cx - 4, y: y0 - 2, width: 8, height: y1 - y0 + 4, rx: 4 }));
+      board.appendChild(mk('rect', { class: 'fret-capo-dim', x: RX(NX, cx - NX), y: y0, width: cx - NX, height: y1 - y0 }));
+      board.appendChild(mk('rect', { class: 'fret-capo', x: RX(cx - 4, 8), y: y0 - 2, width: 8, height: y1 - y0 + 4, rx: 4 }));
     }
     const thick = [...tuning].sort((a, b) => a - b);
     for (let i = 0; i < count; i++) {
       const y = rowY(i), x1 = short && short.stringIndex === i ? (short.from >= w.lo ? NX + (short.from - w.lo + 1) * fw : NX) : OX - 16;
-      if (x1 > NX) board.append(mk('line', { class: 'fret-string fret-short', x1: OX - 16, y1: y, x2: x1, y2: y }), mk('circle', { class: 'fret-peg', cx: x1, cy: y, r: 4 }));
-      board.appendChild(mk('line', { class: 'fret-string', x1, y1: y, x2: right, y2: y, 'data-string': displayNumber(i, count), 'stroke-width': 1 + 2.5 * (1 - thick.indexOf(tuning[i]) / Math.max(1, count - 1)) }));
-      text(board, LX, y + 5, stringLabel(tuning, i, capo), { class: 'fret-label', 'text-anchor': 'end', 'font-size': 15 });
+      if (x1 > NX) board.append(mk('line', { class: 'fret-string fret-short', x1: X(OX - 16), y1: y, x2: X(x1), y2: y }), mk('circle', { class: 'fret-peg', cx: X(x1), cy: y, r: 4 }));
+      board.appendChild(mk('line', { class: 'fret-string', x1: X(x1), y1: y, x2: X(right), y2: y, 'data-string': displayNumber(i, count), 'stroke-width': 1 + 2.5 * (1 - thick.indexOf(tuning[i]) / Math.max(1, count - 1)) }));
+      text(board, X(LX), y + 5, stringLabel(tuning, i, capo), { class: 'fret-label', 'text-anchor': leftHanded ? 'start' : 'end', 'font-size': 15 });
     }
   }
   // A step wider than the span starts on the frets its first notes need, not on every fret at once.
   drawBoard(fixed ? whole : fretWindow([...abs(list.cues[0]), ...abs(list.cues[1])], span, null, floor));
-  const at = (x) => (x.open ? OX : fx(capo + x.fret)), placed = (c) => (c ? c.targets.filter((x) => x.fret != null) : []);
+  const at = (x) => X(x.open ? OX : fx(capo + x.fret)), placed = (c) => (c ? c.targets.filter((x) => x.fret != null) : []);
   let cur = null;
   return {
     svg,
@@ -261,7 +291,7 @@ export function fretPicture(list, { leftHanded = false, span = 8 } = {}) {
         marks.appendChild(g);
       }
       if (placed(now).length >= 3) {
-        for (let i = 0; i < count; i++) if (!placed(now).some((x) => x.stringIndex === i)) text(marks, OX, rowY(i) + 6, '×', { class: 'play-muted', 'text-anchor': 'middle', 'font-size': 20, 'data-string': displayNumber(i, count) });
+        for (let i = 0; i < count; i++) if (!placed(now).some((x) => x.stringIndex === i)) text(marks, X(OX), rowY(i) + 6, '×', { class: 'play-muted', 'text-anchor': 'middle', 'font-size': 20, 'data-string': displayNumber(i, count) });
       }
       for (const x of placed(next)) {
         const cx = at(x), cy = rowY(x.stringIndex), g = mk('g', { class: 'play-dot is-next', 'data-name': x.string + ':' + x.fret }), again = nows.some(([a, b]) => a === cx && b === cy);
@@ -280,7 +310,7 @@ export function fretPicture(list, { leftHanded = false, span = 8 } = {}) {
     // tg: the target the judge paired the input with (none: a wrong note, marked on the NOW dot).
     mark(ev, tg, verdict, settled) {
       const x = tg || placed(cur)[0];
-      spotMark(svg, ev && x ? x.string + ':' + x.fret : null, x ? at(x) + 13 : 0, x ? rowY(x.stringIndex) - 13 : 0, 16, verdict, settled);
+      spotMark(svg, ev && x ? x.string + ':' + x.fret : null, x ? at(x) + (leftHanded ? -13 : 13) : 0, x ? rowY(x.stringIndex) - 13 : 0, 16, verdict, settled);
     },
     stamp: stampOf(svg),
   };
@@ -342,9 +372,11 @@ export function keysPicture(list, { hands = false } = {}) {
 }
 
 // A chord box for every chord of a strum step, in the order they come: strings
-// low to high from the left (mirrored for a left-handed player), four frets, a dot
-// per fretted string, O above a string played open, X above one not played, and
-// the base fret beside the box when the shape is not at the nut. The NOW chord's
+// low to high from the left, four frets, a dot per fretted string, O above a string
+// played open, X above one not played, and the base fret beside the box when the
+// shape is not at the nut. Left-handed, the grid is flipped left to right (low
+// string on the right, the base fret beside it on the right); the chord's name and
+// the "next" tag stay where they read. The NOW chord's
 // box has a solid frame, the NEXT one a dashed frame and the word "next". Drawn
 // for sight only: the words beside it (renderStrumView) are what a screen reader reads.
 export function chordBoxes(list, { leftHanded = false } = {}) {
@@ -354,13 +386,13 @@ export function chordBoxes(list, { leftHanded = false } = {}) {
   for (const symbol of seen) {
     const cue = list.cues.find((c) => c.symbol === symbol), box = chordBox(cue.targets);
     if (!box) continue;
-    const n = box.strings.length, X0 = 26, X1 = 94, Y0 = 50, RH = 20, sx = (i) => X0 + (drawIndex(i, n, leftHanded) * (X1 - X0)) / Math.max(1, n - 1);
-    const svg = mk('svg', { viewBox: `0 0 110 ${Y0 + box.rows * RH + 8}`, class: 'panel-songs-chord-box', 'data-symbol': symbol });
+    const n = box.strings.length, BW = 110, X0 = 26, X1 = 94, Y0 = 50, RH = 20, X = (x) => flipX(x, BW, leftHanded), sx = (i) => X(X0 + (i * (X1 - X0)) / Math.max(1, n - 1));
+    const svg = mk('svg', { viewBox: `0 0 ${BW} ${Y0 + box.rows * RH + 8}`, class: 'panel-songs-chord-box', 'data-symbol': symbol });
     const text = (x, y, str, attrs) => { const e = mk('text', { x, y, 'text-anchor': 'middle', ...attrs }); e.textContent = str; svg.appendChild(e); return e; };
     svg.appendChild(mk('rect', { class: 'chord-frame', x: 2, y: 2, width: 106, height: Y0 + box.rows * RH + 4, rx: 6 }));
     text(10, 23, symbol, { class: 'chord-name', 'font-size': 19, 'text-anchor': 'start' });
-    for (let r = 0; r <= box.rows; r++) svg.appendChild(mk('line', { class: r === 0 && box.base === 1 ? 'fret-nut' : 'fret-wire', x1: X0, y1: Y0 + r * RH, x2: X1, y2: Y0 + r * RH }));
-    if (box.base > 1) text(12, Y0 + RH * 0.7, String(box.base), { class: 'chord-base', 'font-size': 13, 'data-base': box.base });
+    for (let r = 0; r <= box.rows; r++) svg.appendChild(mk('line', { class: r === 0 && box.base === 1 ? 'fret-nut' : 'fret-wire', x1: X(X0), y1: Y0 + r * RH, x2: X(X1), y2: Y0 + r * RH }));
+    if (box.base > 1) text(X(12), Y0 + RH * 0.7, String(box.base), { class: 'chord-base', 'font-size': 13, 'data-base': box.base });
     box.strings.forEach((s) => {
       const x = sx(s.stringIndex);
       svg.appendChild(mk('line', { class: 'fret-string', x1: x, y1: Y0, x2: x, y2: Y0 + box.rows * RH, 'stroke-width': 1.2 }));

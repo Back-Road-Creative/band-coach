@@ -128,8 +128,10 @@ test('Check keeps its promise: no fretboard, no tab, no keyboard, no chord boxes
     while (!(await page.evaluate(`!!(${btn('Your turn')})`))) await page.evaluate(`${btn('Next')}.click()`);
     assert.deepEqual(await shown(), [false, false, false, false, 0], `${instrument}: nothing on the step to play`);
     await page.evaluate(`${btn('Your turn')}.click()`);
-    await page.waitFor(`${GUIDE} && ${GUIDE}.dataset.phase === 'count'`, 10000);
-    assert.equal(await page.evaluate(`${GUIDE}.dataset.runway`), 'off');
+    // Changed 21 Dec 2026 (screen fixes C1): an untimed step (the chart's chord shapes) shows no strip
+    // at all during a try; a timed one shows the count-in with its runway off.
+    await page.waitFor("(document.querySelector('.panel-songs-count') || {}).textContent", 10000);
+    assert.equal(await page.evaluate(`!${GUIDE} || ${GUIDE}.dataset.runway === 'off'`), true, `${instrument}: no runway`);
     assert.deepEqual(await shown(), [false, false, false, false, 0], `${instrument}: nothing during the try`);
     assert.deepEqual(page.exceptions, []);
   }

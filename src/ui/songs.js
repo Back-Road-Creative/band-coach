@@ -72,17 +72,18 @@ import { cuePieces, cueNames, untimedCues, orderCue } from '../song/cue-follow.j
 import { judgePitch } from '../core/judge.js';
 // Part C: wait mode, live marks and the end on its own, on the step's one cue list.
 import { createTryRun, heldExtrasOnly, extrasOnly } from './songs/try-run.js';
-import { marksRow, stripMarks, padMark } from './songs/try-marks.js';
+import { marksRow, marksRest, marksSpace, stripMarks, padMark } from './songs/try-marks.js';
 import { resumeRuns, waitAllowed } from '../song/wait-gate.js';
 import { judgeTry, verdictOf, cueMarks } from '../song/live-marks.js';
 import { playChoice, kitPicture, fretPicture, keysPicture, chordBoxes, sayCue, followCues } from './songs/play-view.js';
 import { kitLayout } from '../instruments/how/drum-kit.js';
+import { holdsCue } from '../song/wait-clock.js';
 import { createBeatGuide } from './songs/beat-guide.js';
-import { classifyAddFile, ADD_ACCEPT, ADD_HELP_LINE } from './songs/add-source.js';
+import { classifyAddFile, ADD_ACCEPT } from './songs/add-source.js';
 import { createRecordDoor, transcribeAudioFile, refuseNoNotes } from './songs/record-door.js';
 import { renderReview, makeHandoffs } from './songs/review.js';
 import { requestOpenInEditor } from './editor.js';
-import { el } from './dom.js';
+import { el, fileButton } from './dom.js';
 // Gap 2: backing tracks under song lessons.
 import { createBackingStore, BACKING_DB } from '../song/backing-store.js';
 import { alignedSong } from '../song/backing-align.js';
@@ -219,6 +220,10 @@ export function forwardStrumAt(offsetSec, frameChroma, isOnset) {
 // pedal is the player's sustain, not a button.
 let handsFreeTarget = null;
 export function handsFree(kind, source) { return handsFreeTarget ? handsFreeTarget(kind, source) : false; }
+// The kit set-up changed (src/app.js, "Set up my kit"): an open lesson's kit picture is drawn again at
+// once, with the new layout, type, hand and pieces, not at the next step.
+let kitRedraw = null;
+export function kitChanged() { if (kitRedraw) kitRedraw(); }
 
 function onMidiNote(fn) {
   noteListeners.push(fn);
@@ -444,22 +449,23 @@ function mountSongsPanel(hostEl, api) {
     type: 'button', text: t('songs.addRow'), 'aria-expanded': 'false',
     onclick: () => toggleAddSong(),
   });
-  const addSongRow = el('div', { class: 'add-song-row', role: 'group', 'aria-label': t('songs.addRow') }, [addSongToggleBtn]);
+  // "Play a real song": how a real song gets in (its tab or sheet music file), right with the button.
+  const realSongGuide = el('p', { class: 'panel-songs-real' }, [el('strong', { text: t('songs.real.title') }), document.createTextNode(' ' + t('songs.real.body'))]);
+  const addSongRow = el('div', { class: 'add-song-row', role: 'group', 'aria-label': t('songs.addRow') }, [addSongToggleBtn, realSongGuide]);
   hostEl.appendChild(addSongRow);
 
   // Focus target once the section opens (plain-language equivalent of a
   // dialog's own initial focus, without an actual <dialog> -- this section
   // never traps focus or blocks the rest of the panel).
-  const addSongHeading = el('h3', { text: 'Add a song', tabindex: '-1' });
-  const importLabel = el('label', { for: 'songsFileInput', text: ADD_HELP_LINE });
-  const importInput = el('input', { type: 'file', id: 'songsFileInput', accept: ADD_ACCEPT });
+  const { label: importLabel, input: importInput } = fileButton({ id: 'songsFileInput', text: t('songs.chooseFile'), accept: ADD_ACCEPT });
+  const fileKinds = el('p', { class: 'panel-songs-file-kinds small', text: t('songs.fileKinds') });
   // P3-12: moved from Edit notes' own file-import path (src/ui/editor.js) --
   // off by default, since multipitch detection (src/song/transcribe.js's
   // opts.polyphonic) costs real accuracy on a single clean melody line, so a
   // learner importing just one instrument should get the plain monophonic
   // path unless they ask for more.
-  const polyphonicLabel = el('label', { for: 'songsPolyphonic', text: 'More than one note at a time' });
   const polyphonicCheckbox = el('input', { type: 'checkbox', id: 'songsPolyphonic' });
+  const polyphonicLabel = el('label', { for: 'songsPolyphonic', class: 'panel-songs-poly' }, [polyphonicCheckbox, document.createTextNode('Recording file has more than one note at a time')]);
   const importMsg = el('div', { class: 'panel-songs-msg', role: 'status' });
   // E6c: a single-song notation import's own plain-words notice for what
   // changed to fit the KEYBOARD specifically (fidelityNoticeFor above) --
@@ -513,8 +519,8 @@ function mountSongsPanel(hostEl, api) {
   const chartTitleInput = el('input', { type: 'text', id: 'songsChordChartTitle', value: 'My chord chart' });
   const chartBtn = el('button', { type: 'button', class: 'panel-songs-chart-btn', text: 'Strum along to this chart', onclick: () => { addChordChart(); } });
   const addSongSection = el('section', { class: 'add-song-section', hidden: 'hidden', 'aria-label': 'Add a song' }, [
-    addSongHeading, door.el, importLabel, importInput, polyphonicLabel, polyphonicCheckbox,
-    addSongCancelBtn, el('div', { class: 'panel-songs-chart' }, [chartLabel, chartInput, chartTitleLabel, chartTitleInput, chartBtn]), importMsg, fidelityMsg, bandPackPartsEl, resultEl,
+    importLabel, fileKinds, polyphonicLabel,
+    addSongCancelBtn, door.el, el('div', { class: 'panel-songs-chart' }, [chartLabel, chartInput, chartTitleLabel, chartTitleInput, chartBtn]), importMsg, fidelityMsg, bandPackPartsEl, resultEl,
   ]);
 
   async function addChordChart() {
@@ -534,7 +540,7 @@ function mountSongsPanel(hostEl, api) {
     addSongOpen = !addSongOpen;
     addSongSection.hidden = !addSongOpen;
     addSongToggleBtn.setAttribute('aria-expanded', String(addSongOpen));
-    if (addSongOpen) addSongHeading.focus();
+    if (addSongOpen) importInput.focus();
   }
 
   // F2 (src/app.js's focusDestination()): id + tabindex so a real nav
@@ -592,9 +598,13 @@ function mountSongsPanel(hostEl, api) {
   // practiceSection.innerHTML on every render/song switch -- see those
   // functions' own comments -- so a header living inside it would be wiped
   // right along with the step it was just rendered for).
-  const songHeaderSection = el('section', { class: 'panel-songs-song-actions', hidden: 'hidden' });
+  const songHeaderSection = el('section', { class: 'panel-songs-song-actions panel-songs-song-top', hidden: 'hidden' });
+  // The song's file actions (Export, Share, Save a copy, Print, Download sheet), one tap each, BELOW
+  // the lesson, so on a phone the lesson starts near the top; shown and hidden with the row above.
+  const songMoreSection = el('section', { class: 'panel-songs-song-actions panel-songs-song-more', hidden: 'hidden', 'aria-label': t('songs.fileActions') });
 
   const practiceSection = el('section', { class: 'panel-songs-practice', hidden: 'hidden' });
+  kitRedraw = () => { if (practice && practice.instrument.kit && !practiceSection.hidden && practice.kitPic) renderPractice(); };
   handsFreeTarget = (kind, source) => {
     if (practiceSection.hidden) return false;
     if (source === 'pedal' && kind === 'try' && practice && practice.recording && practice.instrument.input === 'midi') return false;
@@ -637,6 +647,7 @@ function mountSongsPanel(hostEl, api) {
 
   hostEl.appendChild(songHeaderSection);
   hostEl.appendChild(practiceSection);
+  hostEl.appendChild(songMoreSection);
   hostEl.appendChild(libraryDetails);
 
   function say(text, kind) {
@@ -653,8 +664,10 @@ function mountSongsPanel(hostEl, api) {
     practice.lastVerdict = { text, kind };
   }
 
+  const verdictLine = () => el('p', { class: 'panel-songs-verdict', 'data-state': practice.lastVerdict.kind, text: practice.lastVerdict.text });
+  // Where no marks row has the line for it (renderMarksSlot): under the lesson's controls.
   function renderVerdict() {
-    if (practice.lastVerdict) practiceSection.appendChild(el('p', { class: 'panel-songs-verdict', 'data-state': practice.lastVerdict.kind, text: practice.lastVerdict.text }));
+    if (practice.lastVerdict && !practice.verdictInSlot) practiceSection.appendChild(verdictLine());
   }
 
   // The library read is async and mount + show() each call this back to back, so
@@ -1005,7 +1018,7 @@ function mountSongsPanel(hostEl, api) {
       onclick: () => {
         if (headerExportEl) { headerExportEl.remove(); headerExportEl = null; return; }
         headerExportEl = songExportControls(song, libraryId);
-        songHeaderSection.appendChild(headerExportEl);
+        songMoreSection.appendChild(headerExportEl);
       },
     });
   }
@@ -1108,9 +1121,9 @@ function mountSongsPanel(hostEl, api) {
     });
   }
 
-  // songHeader(song, libraryId): the one row of plain actions above a song's
-  // own practise section (P3-8) -- Edit notes, Play along, Export, Share,
-  // Save a copy, in that order. `libraryId` is null for a starter tune (not
+  // songHeader(song, libraryId): the row of plain actions above a song's
+  // own practise section (P3-8) -- Edit notes, Play along, Add backing track --
+  // and the file actions below it (songMoreSection). `libraryId` is null for a starter tune (not
   // yet saved anywhere a learner owns) and the library's own id otherwise;
   // called fresh every time a song is opened, so songHeaderSection.innerHTML
   // reset below also clears any Export toggle left open from a previous song.
@@ -1128,18 +1141,15 @@ function mountSongsPanel(hostEl, api) {
     if (!starterGrooves.includes(song)) songHeaderSection.appendChild(headerEditButton(song, libraryId));
     songHeaderSection.appendChild(headerPlayAlongButton(libraryId));
     if (FEATURES.backingTracks) songHeaderSection.appendChild(headerBackingButton(song));
-    songHeaderSection.appendChild(headerExportButton(song, libraryId));
-    songHeaderSection.appendChild(headerShareButton(song));
-    songHeaderSection.appendChild(headerSaveCopyButton(song));
-    songHeaderSection.appendChild(headerPrintButton(song));
-    songHeaderSection.appendChild(headerSheetButton(song));
+    songMoreSection.hidden = false;
+    songMoreSection.replaceChildren(headerExportButton(song, libraryId), headerShareButton(song), headerSaveCopyButton(song), headerPrintButton(song), headerSheetButton(song));
   }
 
   // A song saved before the length ceiling: say so, keep the list open. Guards openSong() and startPractice() (Carry on, hand-offs).
   function refuseIfTooLong(song) {
     const bars = songBarCount(song);
     if (bars <= MAX_SONG_BARS) return false;
-    songHeaderSection.hidden = true; practiceSection.hidden = true; practiceSection.innerHTML = ''; libraryDetails.open = true;
+    songHeaderSection.hidden = true; songMoreSection.hidden = true; practiceSection.hidden = true; practiceSection.innerHTML = ''; libraryDetails.open = true;
     say(t('songs.say.tooLong', { title: song.title, bars: bars, max: MAX_SONG_BARS }), 'no');
     return true;
   }
@@ -1535,6 +1545,23 @@ function mountSongsPanel(hostEl, api) {
     }
   }
 
+  // "Step N of M" on every step (a demo or a repair names the plan step it belongs to), and
+  // "Play it through": the lesson's own last step, the whole piece, judged by its usual rule.
+  function renderStepPlace() {
+    const { plan, stepIndex } = practice, last = plan.steps.length - 1;
+    const row = el('div', { class: 'panel-songs-step-row' }, [el('span', { class: 'panel-songs-step-count', text: t('songs.stepOf', { n: Math.min(stepIndex, last) + 1, m: plan.steps.length }) })]);
+    if (stepIndex < last || practice.interlude || practice.repair) row.appendChild(el('button', { type: 'button', class: 'small', text: t('songs.playThrough'), onclick: playThrough }));
+    practiceSection.appendChild(row);
+  }
+  function playThrough() {
+    stopRecording();
+    stopFollow();
+    practice.interlude = practice.repair = null;
+    practice.stepIndex = practice.plan.steps.length - 1;
+    saveLesson();
+    renderPractice();
+  }
+
   function renderStepHeading(step, stepIndex, plan) {
     if (plan.fit.unplayable.length && stepIndex === 0) {
       practiceSection.appendChild(el('p', {
@@ -1545,6 +1572,7 @@ function mountSongsPanel(hostEl, api) {
     if (plan.fit.changes.length) {
       practiceSection.appendChild(el('p', { text: 'This song was ' + plan.fit.changes.join('; ') + ' to fit your instrument.' }));
     }
+    renderStepPlace();
     const titleRow = el('h4', { text: stepTitle(step, practice.instrument.kit) + ' (bars ' + (step.bars[0] + 1) + '-' + (step.bars[1] + 1) + ')' });
     if (typeof step.difficulty === 'number') {
       titleRow.appendChild(el('span', {
@@ -1711,6 +1739,8 @@ function mountSongsPanel(hostEl, api) {
       }));
     }
     practiceSection.appendChild(modeGroup);
+    const MODE_NOTES = { learn: t('songs.mode.learnNote'), rehearse: t('songs.mode.rehearseNote'), check: t('songs.mode.checkNote') };
+    practiceSection.appendChild(el('p', { class: 'panel-songs-mode-note small', text: MODE_NOTES[practice.mode] }));
   }
 
   // "My speed" (F12): 50-100 % of the written tempo, kept per song+part.
@@ -1804,13 +1834,7 @@ function mountSongsPanel(hostEl, api) {
     // screen until the learner starts another try (startRecording() clears
     // it) so they can read it while deciding what to do next.
     renderVerdict();
-    // The last try's marks, one per cue, as they stood at its end (they live and go with the bar strip).
-    if (practice.lastHeat && practice.lastMarks) {
-      const row = marksRow(practice.lastMarks.cues, false);
-      row.update({ cues: practice.lastMarks.marks });
-      row.el.classList.add('panel-songs-marks-final');
-      practiceSection.appendChild(row.el);
-    }
+    // The last try's marks stay in the marks row's own place (renderMarksSlot), with the bar strip.
     if (practice.lastHeat) {
       practiceSection.appendChild(renderBarStrip(practice.lastHeat, practice.lastHeatBars, practice.mode !== 'check'));
     }
@@ -1946,7 +1970,7 @@ function mountSongsPanel(hostEl, api) {
     const box = el('div', { class: 'panel-songs-backing-add', role: 'group', 'aria-label': t('songs.backing.group') });
     box.appendChild(el('p', { class: 'small', text: t('songs.backing.help') }));
     const status = el('p', { role: 'status' });
-    const input = el('input', { type: 'file', accept: 'audio/*,.mp3,.wav,.m4a,.ogg,.flac' });
+    const { label: pickLabel, input } = fileButton({ text: t('songs.backing.choose'), accept: 'audio/*,.mp3,.wav,.m4a,.ogg,.flac' });
     const removeSlot = el('div');
     const restartSame = (b) => {
       if (!(practice && practice.baseSong && practice.baseSong.id === song.id)) return;
@@ -1973,7 +1997,7 @@ function mountSongsPanel(hostEl, api) {
       kept();
     });
     const kept = () => { relabel(); renderRemove(); restartSame(undefined); };
-    box.appendChild(el('label', {}, [el('span', { text: t('songs.backing.pick') + ' ' }), input]));
+    box.appendChild(pickLabel);
     box.appendChild(status);
     box.appendChild(removeSlot);
     renderRemove();
@@ -2002,7 +2026,7 @@ function mountSongsPanel(hostEl, api) {
     // Muting just restarted the lesson, and its backing may still be decoding: drop that restart
     // (startPractice's pendingBacking token) so the lesson cannot reopen over the review screen.
     pendingBacking = null;
-    practice = null; currentPractice = null; practiceSection.hidden = true; songHeaderSection.hidden = true; libraryDetails.open = true;
+    practice = null; currentPractice = null; practiceSection.hidden = true; songHeaderSection.hidden = true; songMoreSection.hidden = true; libraryDetails.open = true;
     if (!addSongOpen) toggleAddSong();
     renderAddReview({ ...r.song, id: storedId }, warnings, null, check.count);
     const title = resultEl.querySelector('h4');
@@ -2013,10 +2037,12 @@ function mountSongsPanel(hostEl, api) {
 
   function renderPractice() {
     countEl = null;
+    practice.verdictInSlot = false;
     practiceSection.innerHTML = '';
     practice.pics = []; practice.kitPic = practice.cueLineEl = practice.playWrap = null;
     const shown = practice.interlude || (practice.repair && practice.repair.step) || practice.plan.steps[practice.stepIndex];
     if (practice.follow && practice.follow.step !== shown) { stopFollow(); if (!practice.recording && practice.beatGuide) { practice.beatGuide.stop(); practice.beatGuide = null; } }
+    if (practice.beatGuide && practice.beatGuide.rest) { practice.beatGuide.stop(); practice.beatGuide = null; }
     practiceHeadingEl = el('h3', { text: practice.song.title, id: 'songsPracticeHeading', tabindex: '-1' });
     practiceSection.appendChild(practiceHeadingEl);
     const arrangementLine = arrangementText(practice.arrangement);
@@ -2048,7 +2074,9 @@ function mountSongsPanel(hostEl, api) {
     syncLoopTransport(step, stepIndex);
     renderStepHeading(step, stepIndex, plan);
     renderStepBody(step);
+    if (!practice.beatGuide) practice.beatGuide = restStrip(step);
     attachBeatGuide(); // above the transport, which is fixed to the bottom of a phone's screen
+    practice.verdictInSlot = renderMarksSlot(step);
     renderStepTempo(step);
     renderStepTransport(step);
     renderWaitControl(step);
@@ -2073,6 +2101,7 @@ function mountSongsPanel(hostEl, api) {
   // is the gesture the audio needs) and again on "Play it slowly".
   function renderInterlude(step) {
     const span = (b) => t('songs.bars', { from: b[0] + 1, to: b[1] + 1 });
+    renderStepPlace();
     if (step.kind === 'demo') {
       practiceSection.appendChild(el('h4', { text: t('songs.demo.title') + ' (' + span(step.bars) + ')' }));
       practiceSection.appendChild(el('p', { text: t('songs.demo.body') }));
@@ -2091,15 +2120,57 @@ function mountSongsPanel(hostEl, api) {
   // difficulty badge (repairFor's step never carries one). Just what it is
   // ("Fix one thing: …"), what to do ("Just these notes…"), and the same
   // play/record controls every other passRule'd step gets.
+  // The still strip a timed step shows at rest (beat-guide.js `rest`): the same size as the moving
+  // one Play it and Your turn bring, so neither moves anything. None where a try draws no runway:
+  // an untimed step, a strum step, Check, or after the Play view's guard turned the strip off.
+  function restStrip(step) {
+    if (practice.recording || !step || !(isTimedStep(step) && step.bpm > 0) || step.strum || practice.guardFailed === step || !step.notes.length) return null;
+    const list = stepCueList(step);
+    if (!list.allowed.runway || !list.cues.length || list.cues[0].startSec === null) return null;
+    return createBeatGuide({ rest: true, countTimes: [], originSec: 0, spec: guideSpec({ song: practice.song, cueList: list, kit: !!practice.instrument.kit, leftHanded: leftHanded(), hands: !!practice.hands }), now: () => 0, latencyMs: 0, click: () => {}, clicksOn: false });
+  }
   function attachBeatGuide() {
-    const at = practice.playWrap || practiceSection;
-    if (practice.beatGuide) practice.beatGuide.attach(at, !!practice.playWrap);
-    // "Wait for me": what it waits for, and Skip this one (Space and the foot switch press it too), right under the strip.
-    if (practice.recording && practice.run && practice.run.wait) {
+    if (practice.beatGuide) practice.beatGuide.attach(practice.playWrap || practiceSection, !!practice.playWrap);
+  }
+  // The marks row's place (try-marks.js), right under the strip, on every step a try will mark: held
+  // from the start at the row's fullest size (marksSpace, never seen), with Wait for me's line above
+  // it when that is on, so Your turn, the marks coming in and the try ending move nothing below it.
+  // At rest it shows the empty row (a dashed box per note) with every word of the key, during a try
+  // the live row and Wait for me's line, after a try that try's marks.
+  const marksSlotFor = (step) => !!step.passRule && step.notes.length > 0 && handSplit(step).assessed && marksOnFor(step);
+  function renderMarksSlot(step) {
+    if (!marksSlotFor(step)) return;
+    const run = practice.recording ? practice.run : null, list = run ? run.list : stepCueList(step), wait = run ? run.wait : waitOnFor(step);
+    const timed = isTimedStep(step) && step.bpm > 0, kit = !!practice.instrument.kit, pitched = !kit && step.kind !== 'rhythm';
+    const slot = el('div', { class: 'panel-songs-marks-slot' });
+    // Every word the key can show on this step.
+    const keys = [timed && 'on-time', (!timed || wait) && 'right', timed && 'early', timed && 'late', 'missed', 'wrong', pitched && 'heard'].filter(Boolean);
+    // "Wait for me": what it waits for, and Skip this one (Space and the foot switch press it too).
+    if (run && run.wait) {
       practice.waitEl = el('p', { class: 'panel-songs-waiting', 'aria-live': 'polite' });
-      at.appendChild(el('div', { class: 'panel-songs-wait-row' }, [practice.waitEl, el('button', { type: 'button', 'data-hands-free': 'skip', text: t('wait.skip'), onclick: () => { if (practice.run) { practice.run.skip(); practice.lastFed = null; tryTick(); } } })]));
+      slot.appendChild(el('div', { class: 'panel-songs-wait-row' }, [practice.waitEl, el('button', { type: 'button', 'data-hands-free': 'skip', text: t('wait.skip'), onclick: () => { if (practice.run) { practice.run.skip(); practice.lastFed = null; tryTick(); } } })]));
     }
-    if (practice.marksView) at.appendChild(practice.marksView.el);
+    let shownVerdict = false;
+    if (practice.marksView) slot.appendChild(practice.marksView.el);
+    else {
+      let box;
+      if (practice.lastHeat && practice.lastMarks) {
+        const row = marksRow(practice.lastMarks.cues, false, practice.lastMarks.right);
+        row.update({ cues: practice.lastMarks.marks });
+        box = row.el;
+        box.classList.add('panel-songs-marks-final');
+      } else box = marksRest(list.cues, keys);
+      // The last try's result line takes the newest mark's line, right above the marks and Your turn.
+      if (practice.lastVerdict) { box.querySelector('.panel-songs-mark-last').replaceWith(verdictLine()); shownVerdict = true; }
+      slot.appendChild(box);
+    }
+    if (wait) {
+      const what = list.cues.map((c) => c.label || '').reduce((a, b) => (b.length > a.length ? b : a), '');
+      slot.appendChild(el('div', { class: 'panel-songs-wait-row panel-songs-space-wait', 'aria-hidden': 'true' }, [el('p', { class: 'panel-songs-space-waiting', text: t('wait.waiting', { what }) }), el('span', { class: 'panel-songs-space-btn', text: t('wait.skip') })]));
+    }
+    slot.appendChild(marksSpace(list.cues, keys));
+    (practice.playWrap || practiceSection).appendChild(slot);
+    return shownVerdict;
   }
 
   // ---- Play view (plan Part B): ONE cue list per step, built here and handed
@@ -2111,7 +2182,7 @@ function mountSongsPanel(hostEl, api) {
     practice.cueList = buildCueList({ song: practice.song, step: handSplit(step).step, instrument: practice.instrument, arrangement: practice.arrangement, fitNotes: practice.plan.fit.notes, mode: practice.mode, input: backingUsesMic() ? 'mic' : 'midi', rhythmOnly: step.kind === 'rhythm', timed, tickSec: (tick, origin) => phraseSec(tick, origin, effectiveBpm(step), practice.song.ticksPerQuarter, practice.clock), latencyMs: practiceLatencyMs() });
     return practice.cueList;
   }
-  // Left-handed draws the strings mirrored (the fretboard, the strip's string rows, the chord boxes); nothing else changes.
+  // Left-handed flips the fretboard and the chord boxes left to right (src/core/strings.js flipX); string order, the strip and the tab stay as they are.
   const leftHanded = () => !!instrumentSetup(practice.instrument, { fingeringsStore: api.store('fingerings').get(), prefs: api.db().prefs }).leftHanded;
   // At rest the first beat is NEXT; on the in-order step NOW is the beat to hit.
   function restState(list, step) {
@@ -2155,8 +2226,11 @@ function mountSongsPanel(hostEl, api) {
       if (kind === 'kit') { const pieces = [...new Set(list.cues.flatMap(cuePieces))]; pic = practice.kitPic = kitPicture(kitLayout(api.db().prefs.kit, pieces), pieces); }
       else pic = kind === 'fret' ? fretPicture(list, { leftHanded: leftHanded() }) : keysPicture(list, { hands: !!practice.hands });
       wrap.appendChild(pic.svg);
+      if (pic.fit) pic.fit();
       practice.pics.push(pic);
     }
+    // Not your kit? The same set-up as "Set up input", one tap from here.
+    if (kind === 'kit' && api.openKitSetup) wrap.appendChild(el('button', { type: 'button', class: 'small panel-songs-kit-setup', text: t('kit.setupOpen'), onclick: () => api.openKitSetup() }));
     if (view !== 'picture') {
       if (kind === 'kit') renderStepView(wrap, kitView(practice.song, step, list));
       else renderStepView(wrap, staffView(practice.song, step, practice.instrument, practice.arrangement));
@@ -2196,7 +2270,7 @@ function mountSongsPanel(hostEl, api) {
     if (Number.isInteger(k)) { stopFollow(); practice.interlude = practice.repair = null; practice.stepIndex = k < 0 ? practice.plan.steps.length + k : k; renderPractice(); }
     const step = practice.interlude || practice.plan.steps[practice.stepIndex], list = practice.cueList;
     if (!list || !practice.pics.length) return { cues: [] };
-    const guide = list.allowed.runway && !step.strum && list.cues[0].startSec !== null ? createBeatGuide({ countTimes: [], originSec: 0, spec: guideSpec({ song: practice.song, cueList: list, kit: !!practice.instrument.kit, leftHanded: leftHanded(), hands: !!practice.hands }), now: () => 0, latencyMs: 0, click: () => {}, clicksOn: false, cues: list.cues }) : null;
+    const guide = list.allowed.runway && !step.strum && list.cues[0].startSec !== null ? createBeatGuide({ countTimes: [], originSec: 0, spec: guideSpec({ song: practice.song, cueList: list, kit: !!practice.instrument.kit, hands: !!practice.hands }), now: () => 0, latencyMs: 0, click: () => {}, clicksOn: false, cues: list.cues }) : null;
     const out = list.cues.map((c, i) => {
       const state = { now: i, next: c.next }, after = list.cues[i + 1];
       practice.pics.forEach((p) => p.show(state, list));
@@ -2230,7 +2304,12 @@ function mountSongsPanel(hostEl, api) {
       },
       onEnd: () => {
         practice.follow = null;
-        if (!practice.recording && practice.beatGuide) { practice.beatGuide.stop(); practice.beatGuide = null; }
+        if (!practice.recording && practice.beatGuide) {
+          // Back to the still strip in the same place, so the page does not jump when playback ends.
+          const still = restStrip(step), playing = practice.beatGuide;
+          practice.beatGuide = still && still.takePlaceOf(playing) ? still : null;
+          if (!practice.beatGuide) playing.stop();
+        }
         const rest = restState(list, step);
         (practice.pics || []).forEach((p) => p.show(rest, list));
         sayCue(practice.cueLineEl, rest, list, false);
@@ -2242,13 +2321,14 @@ function mountSongsPanel(hostEl, api) {
   // strip) follow it; an untimed step's notes sound one by one (strums 1.2 s apart).
   function followPlayback(step, at0) {
     if (practice.recording) return;
-    if (practice.beatGuide) { practice.beatGuide.stop(); practice.beatGuide = null; }
+    const held = practice.beatGuide;
+    if (held && !held.rest) { held.stop(); practice.beatGuide = null; }
     const list = stepCueList(step);
     if (!list.cues.length || practice.guardFailed === step) return;
     if (list.cues[0].startSec === null) { follow(step, { ...list, cues: untimedCues(list.cues, step.strum ? 1.2 : 0.55) }, at0); return; }
     if (list.allowed.runway && !step.strum) {
-      practice.beatGuide = createBeatGuide({ countTimes: [], originSec: at0, spec: guideSpec({ song: practice.song, cueList: list, kit: !!practice.instrument.kit, leftHanded: leftHanded(), hands: !!practice.hands }), now: api.now, latencyMs: list.latencyMs, click: api.click, clicksOn: false, cues: list.cues });
-      attachBeatGuide();
+      practice.beatGuide = createBeatGuide({ countTimes: [], originSec: at0, spec: guideSpec({ song: practice.song, cueList: list, kit: !!practice.instrument.kit, hands: !!practice.hands }), now: api.now, latencyMs: list.latencyMs, click: api.click, clicksOn: false, cues: list.cues });
+      if (!practice.beatGuide.takePlaceOf(held)) attachBeatGuide();
     }
     follow(step, list, at0);
   }
@@ -2272,6 +2352,7 @@ function mountSongsPanel(hostEl, api) {
 
   function renderRepairStep(step) {
     const isLoop = step.kind === 'bar-loop';
+    renderStepPlace();
     if (isLoop) {
       practiceSection.appendChild(el('h4', { text: t('songs.loopBar.title', { bar: step.bars[0] + 1 }) }));
       practiceSection.appendChild(el('p', { text: t('songs.loopBar.body') }));
@@ -2281,6 +2362,7 @@ function mountSongsPanel(hostEl, api) {
       practiceSection.appendChild(el('p', { text: 'Just these notes, then back to the phrase.' }));
     }
     attachBeatGuide();
+    practice.verdictInSlot = renderMarksSlot(step);
     if (practice.mode !== 'check') {
       practiceSection.appendChild(el('button', { type: 'button', text: t('songs.step.play'), onclick: () => playPhrase(step) }));
     }
@@ -2705,7 +2787,7 @@ function mountSongsPanel(hostEl, api) {
       // microphone's left-over is detection noise the judge forgives, so it gets no mark.
       const ev = practice.lastFed, m = ev && marks.result.matches.find((x) => x.played === ev);
       const v = !ev ? null : m ? verdictOf(m) : ev.source === 'mic' ? null : practice.instrument.kit || run.step.kind === 'rhythm' ? 'extra' : 'wrong';
-      practice.marksView.update(marks, v && { verdict: v, settled: !m });
+      practice.marksView.update(marks, v && { verdict: v, settled: !m, cue: m && run.list.cues.find((c) => c.targets.some((x) => run.notes[x.n] === m.note)) });
       if (practice.kitPic && practice.kitPic.svg.dataset.mark !== (ev ? ev.piece + ' ' + v : undefined)) padMark(practice.kitPic.svg, ev && ev.piece, v);
       // The guitar or keyboard picture: the same mark on the note played last (at the place the judge paired it
       // with); a microphone blip with no mark leaves the last one.
@@ -2800,7 +2882,10 @@ function mountSongsPanel(hostEl, api) {
     const notes = handSplit(step).step.notes, run = practice.run = createTryRun({ list, notes, judgeOptions: judgeOptionsFor(step), passRule: step.passRule, wait: waitOnFor(step), startSec: practice.recordStartSec, latencyMs: practiceLatencyMs(), now: api.now, midiKit: () => kit && api.midiKitConnected() });
     Object.assign(run, { list, step, notes });
     practice.lastFed = null;
-    practice.marksView = marksOnFor(step) && !step.strum ? marksRow(list.cues, !kit && !onsetsOnly) : null;
+    // Judged on order, not timing: every cue of an untimed step, and each cue Wait for me holds.
+    const right = (c) => !timed || (run.wait && holdsCue(c));
+    practice.marksRight = right;
+    practice.marksView = marksOnFor(step) && !step.strum ? marksRow(list.cues, !kit && !onsetsOnly, right) : null;
     // Wait mode: the backing plays in runs between held cues, each once its cue is played.
     if (backingOn(step) && run.wait) {
       const scale = effectiveBpm(step) / practice.clock.bpmAt(step.originTick);
@@ -2808,9 +2893,12 @@ function mountSongsPanel(hostEl, api) {
     } else if (backingOn(step)) playBackingFor(step, practice.recordStartSec);
     // The beat guide (src/ui/songs/beat-guide.js). Clicks carry on through the
     // try only where nothing can hear them as notes: a mic or a kit's listener
-    // would. Check (the no-help contract below) gets only the count-in.
+    // would. Check (the no-help contract below) gets no strip, only the heard count-in.
     practice.order = (kit ? step.kind === 'drum-order' : step.kind === 'pitches' && hasPlayView(step)) ? { i: 0 } : null;
-    practice.beatGuide = createBeatGuide({
+    // An untimed step ("in order, any speed") has no beat line to follow: no strip (it was an empty box).
+    // Check has nothing to follow either: its count-in is heard, not drawn (the strip used to show the
+    // count, then hide, so everything below it jumped down and back up).
+    practice.beatGuide = !timed || !help ? null : createBeatGuide({
       cues: cueList && cueList.cues,
       decorate: practice.marksView ? stripMarks(() => practice.run && practice.run.marks(), list.cues, !kit && !onsetsOnly) : undefined,
       countTimes: times.map((x) => at0 + x),
@@ -2825,7 +2913,6 @@ function mountSongsPanel(hostEl, api) {
         kit,
         rhythmOnly: onsetsOnly,
         cueList,
-        leftHanded: leftHanded(),
         hands: !!practice.hands,
       }),
       // Wait mode: the strip's clock and clicks follow the held song clock.
@@ -2911,7 +2998,7 @@ function mountSongsPanel(hostEl, api) {
     // judgeTry: the judge's result with its marks and the count the result line states (one reading).
     const result = judgeTry(notes, events, opts);
     // The marks the try showed, from this result: equal to the live ones by construction (live-marks.js cueMarks).
-    practice.lastMarks = showMarks ? { cues: run.list.cues, marks: cueMarks(run.list.cues, notes, result, result.verdicts), pitched: false } : null;
+    practice.lastMarks = showMarks ? { cues: run.list.cues, marks: cueMarks(run.list.cues, notes, result, result.verdicts), pitched: false, right: practice.marksRight } : null;
     // Feed this attempt's outcome to the tempo ladder BEFORE passesRule()
     // (below) reads step.passRule for `passed` -- rate only affects the
     // NEXT attempt's backing and judging (effectiveBpm() above already ran
@@ -2978,12 +3065,12 @@ function mountSongsPanel(hostEl, api) {
     // a miss keeps it -- try again, same isolated notes.
   function advanceRepair(passed, result, elapsedMs) {
     const repairStep = practice.repair.step;
-    sayVerdict(passed ? t('songs.say.verdictGood') : (firstCorrection(result, repairStep.passRule) || t('songs.say.verdictRetry')), passed ? 'ok' : 'no');
+    sayVerdict(passed ? t('songs.say.verdictGood') : (firstCorrection(result, repairStep.passRule, { clapped: repairStep.kind === 'rhythm' }) || t('songs.say.verdictRetry')), passed ? 'ok' : 'no');
     if (result) {
       practice.lastHeat = barHeat(practice.song, result.matches);
       practice.lastHeatBars = repairStep.bars;
       const { dims, unassessed, extras } = dimsFromStep(repairStep, result, { assess: capabilityFor(practice.instrument).assess });
-      practice.lastAssessed = assessmentLines(dims, unassessed, { step: repairStep, instrument: practice.instrument, extras });
+      practice.lastAssessed = assessmentLines(dims, unassessed, { step: repairStep, instrument: practice.instrument, extras, verdicts: result.verdicts });
       // A repair try is never independent evidence -- it is the isolated
       // redo of the one worst note AFTER the step already failed twice --
       // so it always logs assistance 'guided' (src/core/learning-events.js
@@ -3063,14 +3150,14 @@ function mountSongsPanel(hostEl, api) {
     // ONE thing to work on next.
     const strumFix = !passed && result && step.strum ? strumCorrection(result) : null;
     // A fail that came only from extra hits says so (the pass rule stands): while it waited, or on drums.
-    const correction = !passed && result ? (step.strum ? (strumFix && t(strumFix.key, strumFix.params)) : practice.tryWaited && heldExtrasOnly(result, step.passRule) ? t('wait.heldExtras') : practice.instrument.kit && extrasOnly(result, step.passRule) ? t('songs.extraHits') : firstCorrection(result, step.passRule)) : null;
+    const correction = !passed && result ? (step.strum ? (strumFix && t(strumFix.key, strumFix.params)) : practice.tryWaited && heldExtrasOnly(result, step.passRule) ? t('wait.heldExtras') : practice.instrument.kit && extrasOnly(result, step.passRule) ? t('songs.extraHits') : firstCorrection(result, step.passRule, { clapped: step.kind === 'rhythm' })) : null;
     sayVerdict(passed
       ? (result ? t(step.strum ? 'songs.say.verdictNiceChords' : 'songs.say.verdictNiceNotes', { hit: result.marked ?? result.hitCount, judged: result.judgedCount }) : t('songs.say.verdictNice'))
       : correction || t('songs.say.verdictRetry'), passed ? 'ok' : 'no');
     if (result) {
       practice.lastHeat = barHeat(practice.song, result.matches);
       practice.lastHeatBars = step.bars;
-      practice.lastAssessed = assessmentLines(dims, unassessed, { step: shownStep, instrument: practice.instrument, extras });
+      practice.lastAssessed = assessmentLines(dims, unassessed, { step: shownStep, instrument: practice.instrument, extras, verdicts: result.verdicts });
     }
     // A check-phase step's SECOND consecutive miss on the SAME thing
     // (failedDimension, inside repairFor) becomes a short repair on just

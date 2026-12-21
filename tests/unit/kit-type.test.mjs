@@ -7,17 +7,16 @@ import { KIT_PRESETS, sanitizeKitPrefs } from '../../src/instruments/how/kit-pre
 import { PIECES } from '../../src/instruments/drum-kit.js';
 import { sanitizeDB } from '../../src/core/sanitize-db.js';
 import { exportProgress, importProgress } from '../../src/core/progress-file.js';
-import { en, es, t, setLocale } from '../../src/core/i18n.js';
+import { en, t } from '../../src/core/i18n.js';
 
 const IDS = PIECES.map(p => p.id);
 const EKIT = 'electronic-4-3';
 const at = opts => Object.fromEntries(kitLayout(opts).map(p => [p.id, p]));
 
-test('the presets are one data table: standard, compact and the 4-drum 3-cymbal electronic kit, each named in both languages', () => {
+test('the presets are one data table: standard, compact and the 4-drum 3-cymbal electronic kit, each named in the string table', () => {
   assert.deepEqual(Object.keys(KIT_PRESETS), ['standard', 'compact', EKIT]);
   for (const id of Object.keys(KIT_PRESETS)) {
     assert.equal(typeof en['kit.' + id], 'string', id + ' has an English name');
-    assert.equal(typeof es['kit.' + id], 'string', id + ' has a Spanish name');
     for (const pid of Object.keys(KIT_PRESETS[id].pieces || {})) assert.ok(IDS.includes(pid), id + ': ' + pid + ' is a real piece');
   }
   assert.equal(en['kit.' + EKIT], '4 drums, 3 cymbals (electronic)');
@@ -95,15 +94,13 @@ test('electronic help words describe pads with pedals, and never a rim shot, a b
   for (const preset of Object.keys(KIT_PRESETS)) for (const lh of [false, true]) for (const id of IDS) {
     assert.equal(describeHit(id, { preset, type: 'electronic', leftHanded: lh }), t('kit.edesc.' + id, sides(lh)), preset + '/' + id);
   }
-  for (const table of [en, es]) for (const id of IDS) {
-    const s = table['kit.edesc.' + id];
+  for (const id of IDS) {
+    const s = en['kit.edesc.' + id];
     assert.equal(typeof s, 'string', id);
-    assert.doesNotMatch(s, /\brim|\bbell|bass drum|pair of cymbals|aro|campana|par de platos|tambor grande/i, id);
+    assert.doesNotMatch(s, /\brim|\bbell|bass drum|pair of cymbals/i, id);
   }
-  for (const id of IDS) assert.notEqual(es['kit.edesc.' + id], en['kit.edesc.' + id], id + ' is translated');
   assert.match(en['kit.edesc.hihat-closed'], /pad/);
   assert.match(en['kit.edesc.hihat-closed'], /pedal/);
   assert.match(en['kit.edesc.kick'], /^Kick pad: .*pedal/);
-  setLocale('es');
-  try { assert.match(describeHit('kick', { type: 'electronic' }), /^Pad de bombo: /); } finally { setLocale('en'); }
+  assert.match(describeHit('kick', { type: 'electronic' }), /^Kick pad: /);
 });

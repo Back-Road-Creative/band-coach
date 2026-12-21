@@ -50,6 +50,10 @@
     <fieldset id="kitSetup" class="kit-setup" hidden></fieldset>
   </div>
   <div class="midi-details" id="midiDetails" hidden role="status"><pre id="midiDetailsText"></pre></div>
+  <div class="backup-nudge kit-ask" id="kitAsk" role="group" aria-labelledby="kitAskText" hidden>
+    <span id="kitAskText" data-i18n="kit.type">What kind of kit?</span>
+    <span><button type="button" class="small" id="kitAskAcoustic" data-i18n="kit.type.acoustic">Acoustic kit</button> <button type="button" class="small" id="kitAskElectronic" data-i18n="kit.type.electronic">Electronic kit</button> <button type="button" class="small" id="kitAskSkip" data-i18n="kit.askSkip">Skip</button></span>
+  </div>
 
   <p class="panel-say" id="panelSay" role="status" hidden></p>
   <section class="panel-host" id="panelHost" aria-live="polite" hidden></section>
@@ -59,7 +63,6 @@
     <p id="settingsSay" role="status"></p>
     <div class="settings-group">
       <h3 data-i18n="settings.look">Look and names</h3>
-      <label for="optLocale"><span data-i18n="settings.language">Language</span> <select id="optLocale"><option value="en">English</option><option value="es">Español</option></select></label>
       <label for="optNames"><input type="checkbox" id="optNames" checked> <span data-i18n="settings.showNames">Show note names</span></label>
       <label for="optStand"><input type="checkbox" id="optStand"> <span data-i18n="settings.stand">Music stand view: a bigger prompt while practicing</span></label>
       <label for="optTheme"><span data-i18n="settings.theme">Theme</span> <select id="optTheme"><option value="system" data-i18n="settings.theme.system">Match system</option><option value="light" data-i18n="settings.theme.light">Light</option><option value="dark" data-i18n="settings.theme.dark">Dark</option></select></label>
@@ -99,7 +102,7 @@
     <div class="settings-group">
       <h3 data-i18n="settings.how">How this works</h3>
       <p id="helpText"></p>
-      <div id="detectionFigures"><p><strong data-i18n="settings.figTitle">How accurate is note detection?</strong></p><p data-i18n="settings.figIntro">These scores run from 0 to 1 (1 is perfect). Each is how well Band Coach found the right notes in made-up test audio, by instrument type.</p><ul id="detectionFiguresList"></ul><p class="update-check-help" data-i18n="settings.figCaveat">The test audio is computer-made, not a real microphone or a real room, so your own results can differ. There is no score yet for the live microphone.</p></div>
+      <p id="detectionFigures"><strong data-i18n="settings.figTitle">How accurate is note detection?</strong> <span data-i18n="settings.figPlain">It has only been measured on computer-made test audio, not with a real microphone in a real room, so it can mishear what you play.</span></p>
       <p><strong data-i18n="settings.decides">How it decides:</strong> <span data-i18n="settings.decidesBody">no dice. The next exercise is always the item or move with the biggest need (low knowledge, weak move, not seen lately), so the same results always give the same lesson. Knowledge fades if you stay away, so old material comes back.</span></p>
     </div>
     <button type="button" class="small" id="installBtn" hidden data-i18n="settings.install">Install Band Coach</button>

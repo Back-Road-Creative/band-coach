@@ -15,16 +15,6 @@ async function loggedSession(page) {
   await page.clickSelector('#endBtn');
 }
 
-test('the backup reminder after a logged session is in Spanish when the app is', async (t) => {
-  const page = await launchPage(HTML_PATH, { initScript: "localStorage.setItem('bandcoach.v1', JSON.stringify({ prefs: { locale: 'es', mod: 'kbd' } }));" });
-  t.after(() => page.close());
-  await loggedSession(page);
-  const got = await page.evaluate(nudge);
-  assert.equal(got.hidden, false, 'the reminder shows after a logged session');
-  assert.match(got.text, /copia de seguridad/, `got: ${JSON.stringify(got.text)}`);
-  assert.deepEqual(await page.evaluate('window.__coach.errors ? window.__coach.errors() : []'), []);
-});
-
 test('the backup reminder is English by default', async (t) => {
   const page = await launchPage(HTML_PATH, { initScript: "localStorage.setItem('bandcoach.v1', JSON.stringify({ prefs: { mod: 'kbd' } }));" });
   t.after(() => page.close());

@@ -79,6 +79,7 @@ export function sanitizeDB(v, defaultLatencyMs, modelNow, deps) {
   if (p.playView === 'sheet' || p.playView === 'both') d.prefs.playView = p.playView;
   // Songs' "Wait for me": off is the default and is not stored.
   if (p.waitForMe === true) d.prefs.waitForMe = true;
+  if (p.kitAsked === true) d.prefs.kitAsked = true;
   // Theme J1: System/Light/Dark, an unrecognised or missing saved value
   // sanitises to 'system' so a corrupt/old backup never leaves the toggle
   // stuck on nothing it can render.

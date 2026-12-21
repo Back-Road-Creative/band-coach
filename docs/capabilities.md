@@ -25,8 +25,7 @@ been checked by a musician against a method book or teaching standard.
 
 ## In the app
 
-The instrument picker shows each instrument's `assess` and `chart` cells as a small chip, in plain words and the
-learner's language (`capabilityChipKeys()` in `src/instruments/capability.js`, i18n keys `picker.cap.*`):
+The instrument picker shows each instrument's `assess` and `chart` cells as a small chip, in plain words (`capabilityChipKeys()` in `src/instruments/capability.js`, i18n keys `picker.cap.*`):
 `midi` reads "Checks exact notes", `mic-single-note` "Hears one note at a time", `tap` "Checks rhythm only" and
 `none` "Not checked yet"; a `none` chart adds "No fingering chart" and a `typed-unreviewed` chart adds "Chart not
 yet checked". Tier names never appear in the app.
@@ -95,8 +94,9 @@ and how a muted track sounds, are not yet checked (`docs/hand-test.md`, "Hand ch
 
 What the test suite actually measures about note detection today. Every number below is generated into
 `src/core/detection-figures.json` by `node build/detection-figures.mjs`, checked against a fresh run and
-against this section by `tests/unit/detection-figures.test.mjs`, and shown in the app under Settings >
-How this works; none is typed from memory, and none comes from a real microphone, a real room or
+against this section by `tests/unit/detection-figures.test.mjs`; the app's Settings > How this works
+says in one plain sentence what they were measured on (the raw scores are kept here, not shown to a
+learner); none is typed from memory, and none comes from a real microphone, a real room or
 a real instrument. They are regression floors on synthetic input, not a validated accuracy claim.
 
 **Reproduce:** `npm run build && node --test tests/unit/multipitch.test.mjs tests/unit/eval-roundtrip.test.mjs`

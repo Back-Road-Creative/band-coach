@@ -1,6 +1,6 @@
 // Top navigation on narrow phones, on the release file: every nav label stays made of whole words (a word never breaks
 // across lines), takes at most two lines, nothing pokes out past the viewport's right edge, and every button stays a
-// 44x44 touch target. English and Spanish (longer labels), at 320x568, 390x844 and 844x390.
+// 44x44 touch target, at 320x568, 390x844 and 844x390.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withAcceptancePage } from '../helpers/browser.mjs';
@@ -28,19 +28,13 @@ const MEASURE = `(() => [...document.querySelectorAll('#mainNav button')].map((b
   return { coarse: matchMedia('(pointer: coarse)').matches, text: b.textContent.trim(), lines: tops.size, split, left: r.left, right: r.right, width: r.width, height: r.height };
 }))()`;
 
-for (const lang of ['en', 'es']) {
+for (const lang of ['en']) {
   for (const { name, vp } of SIZES) {
     test(`nav labels stay whole words, fit and are tappable: ${lang} at ${name}`, async (t) => {
       await withAcceptancePage(t, { initScript: "localStorage.setItem('bandcoach.v1', JSON.stringify({ prefs: { mod: 'kbd' } }));" }, async (page) => {
         await page.setViewport(vp);
         await page.reload();
         await page.waitFor("document.getElementById('playBtn') !== null");
-        if (lang === 'es') {
-          await page.clickSelector('#mainNav button[data-route="settings"]');
-          await page.evaluate("(() => { const s = document.getElementById('optLocale'); s.value = 'es'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
-          assert.equal(await page.evaluate('document.documentElement.lang'), 'es');
-          await page.clickSelector('#mainNav button[data-route="practice"]');
-        }
         const items = await page.evaluate(MEASURE);
         assert.equal(items.length, 5);
         t.diagnostic(`${lang} ${name}: pointer coarse = ${items[0].coarse}; ` + items.map((i) => `${i.text} ${Math.round(i.width)}x${Math.round(i.height)} ${i.lines}L`).join(', '));

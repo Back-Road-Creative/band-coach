@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 
 import { dimsFromStep, assessmentLines } from '../../src/ui/songs/assessed.js';
 import { isIndependentOk, summarizeEvents } from '../../src/core/learning-events.js';
+import { judgeTry } from '../../src/song/live-marks.js';
+import { byId } from '../../src/instruments/index.js';
+import { starterGrooves } from '../../src/song/starter/index.js';
+import { lessonsFor } from '../helpers/lessons.mjs';
+import { perform, KINDS } from '../helpers/tries.mjs';
 
 function rule(overrides = {}) {
   return { maxMeanErrorMs: 60, minDurationScore: 0.6, maxMeanAbsCents: 40, ...overrides };
@@ -55,10 +60,68 @@ test('a keyboard says In tune: Not assessed', () => {
   assert.equal(tune.text, 'In tune: Not assessed (keyboards are always in tune)');
 });
 
-test('a fretted instrument also gets the fixed-pitch In tune reason', () => {
+// Changed 21 Dec 2026 (screen fixes C8): a guitar was told "keyboards are always in tune". A fretted
+// note's pitch is set by the fret, so it gets its own reason.
+test('a fretted instrument gets its own In tune reason: the fret sets the pitch', () => {
   const { dims, unassessed } = dimsFromStep(step({ passRule: rule({ maxMeanAbsCents: undefined }) }), result({ meanAbsCents: undefined }));
   const lines = assessmentLines(dims, unassessed, { step: step(), instrument: gtr });
-  assert.equal(lines.find((l) => l.dim === 'tune').text, 'In tune: Not assessed (keyboards are always in tune)');
+  assert.equal(lines.find((l) => l.dim === 'tune').text, 'In tune: Not assessed (the fret sets each note\'s pitch)');
+});
+
+// Changed 21 Dec 2026 (screen fixes, PR 3b): a drum step has no "Notes" line at all. Before, a drum
+// rhythm step said "Notes: Not assessed (drums have no pitches...)", and every other drum step read
+// "Notes: Miss" for a beat with no hit beside "Which drum: Right" for the hits there were. What the
+// Notes line measured on drums is whether each written hit was played: it is now "Hits", with how
+// many were not played, and the lines that can never apply to drums (Holding notes, In tune) are gone.
+test('a drum step has no Notes, Holding notes or In tune line', () => {
+  const drumStep = step({ kind: 'rhythm', passRule: rule({ minPieceRate: 0.8 }) });
+  const { dims, unassessed } = dimsFromStep(drumStep, result({ pieceRate: 1 }), { assess: 'midi' });
+  const lines = assessmentLines(dims, unassessed, { step: drumStep, instrument: { id: 'drum-kit', family: 'percussion', kit: true }, verdicts: ['on-time', 'missed', 'on-time'] });
+  assert.deepEqual(lines.map((l) => l.text), ['Hits: Miss (1 not played)', 'Timing: Right', 'Which drum: Right']);
+});
+
+// Every generated drum try (each groove's lesson, MIDI and microphone, perfect, early, late, missed,
+// wrong drum, extra and mixed hits): the lines and the marks above them say the same thing. A Hits
+// line says Right only when no hit is marked missed and counts the hits marked missed; Which drum
+// says Right only when no hit is marked the wrong drum ("Close enough" when the step passed on most
+// of them); no drum line is about notes, holding or tuning. So a drum result never shows a Miss and
+// a Right for the same thing.
+test('a drum result never says Miss and Right about the same thing', () => {
+  const words = new Set();
+  let runs = 0, missedRight = 0;
+  for (const song of starterGrooves) for (const source of ['midi', 'mic']) for (const L of lessonsFor(song, byId['drum-kit'], source === 'mic' ? { input: 'mic' } : undefined)) {
+    KINDS.forEach((kind, seed) => {
+      const evs = perform(L, kind, seed + 3, source), r = judgeTry(L.step.notes, evs, L.judgeOptions), at = `${song.id} ${L.at} ${kind} ${source}`;
+      const { dims, unassessed, extras } = dimsFromStep(L.step, r, { assess: 'midi' });
+      const lines = assessmentLines(dims, unassessed, { step: L.step, instrument: byId['drum-kit'], extras, verdicts: r.verdicts });
+      const text = lines.map((l) => l.text).join(' | ');
+      assert.ok(!/^(Notes|Holding notes|In tune):/m.test(lines.map((l) => l.text).join('\n')), `${at}: ${text}`);
+      const missed = r.verdicts.filter((v) => v === 'missed').length, wrong = r.verdicts.filter((v) => v === 'wrong').length;
+      const hits = lines.find((l) => l.dim === 'hits'), drum = lines.find((l) => l.dim === 'drum');
+      assert.ok(hits, `${at}: a Hits line: ${text}`);
+      assert.equal(hits.state, missed ? 'miss' : 'ok', `${at}: ${text}`);
+      assert.equal(hits.text, missed ? `Hits: Miss (${missed} not played)` : 'Hits: Right (all played)', at);
+      if (drum && /Right/.test(drum.text)) assert.equal(wrong, 0, `${at}: Which drum says Right under a wrong-drum mark: ${text}`);
+      if (missed && drum && drum.state === 'ok') missedRight++;
+      lines.forEach((l) => words.add(l.text.replace(/\(.*\)/, '(...)')));
+      runs++;
+    });
+  }
+  // The property has teeth: tries with a missed beat and every hit played on the right drum.
+  assert.ok(runs > 200 && missedRight > 5, JSON.stringify({ runs, missedRight }));
+  assert.ok(words.has('Which drum: Close enough') || [...words].some((w) => /Which drum: Miss/.test(w)), [...words].join(' / '));
+});
+
+// C8: a mark is late from 60 ms, a step passes on its average; a pass with early or late marks
+// says "close enough" so the summary never reads as the opposite of the marks above it.
+test('a passing timing with early or late marks reads "close enough", a clean one "Right"', () => {
+  const { dims, unassessed } = dimsFromStep(step(), result());
+  const line = (verdicts) => assessmentLines(dims, unassessed, { step: step(), instrument: kbd, verdicts }).find((l) => l.dim === 'onset');
+  assert.equal(line(['on-time', 'late', 'on-time']).text, 'Timing: Close enough');
+  assert.equal(line(['on-time', 'late', 'on-time']).state, 'ok');
+  assert.equal(line(['on-time', 'early']).text, 'Timing: Close enough');
+  assert.equal(line(['on-time', 'on-time']).text, 'Timing: Right');
+  assert.equal(line(undefined).text, 'Timing: Right');
 });
 
 test('an instrument that can be judged for tune gets the plain reason instead', () => {

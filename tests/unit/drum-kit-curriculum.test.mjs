@@ -75,7 +75,7 @@ test('the record is ready and its curriculum is the level names, in order', () =
   assert.equal(ok, true, errors.join('; '));
 });
 
-import { en, es } from '../../src/core/i18n.js';
+import { en } from '../../src/core/i18n.js';
 
 test('kitBar reads an optional /R or /L sticking suffix per hit, never judged data', () => {
   const b = kitBar('ssss:S/R,S/L,S/R,S/R');
@@ -95,7 +95,6 @@ test('only the level-6 singles, doubles and paradiddle bars carry sticking', () 
   TRAINER_LEVELS.forEach((l, i) => { if (i !== 5) l.bars.forEach(b => b.hits.forEach(h => assert.equal(Object.hasOwn(h, 'sticking'), false))); });
 });
 
-test('the sticking letters are translated (D/I in Spanish)', () => {
+test('the sticking letters come from the string table', () => {
   assert.equal(en['kit.stick.R'], 'R'); assert.equal(en['kit.stick.L'], 'L');
-  assert.equal(es['kit.stick.R'], 'D'); assert.equal(es['kit.stick.L'], 'I');
 });

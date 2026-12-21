@@ -2,7 +2,7 @@
 // left-handed choices the "How to play it" panel honours. It now reads the
 // same saved setup (instrumentSetup) so the two agree. window.__coach.fretView()
 // is a dev-hook record of the last drawn board: {leftHanded, capo, nutX, W,
-// dots:[{string, fret, x, y, kind}]} -- kind 'hint' (heard pitch) or 'target'.
+// labels, labelX, labelAlign, dots:[{string, fret, x, y, kind}]} -- kind 'hint' (heard pitch) or 'target'.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HTML_PATH } from '../helpers/html-path.mjs';
@@ -35,23 +35,34 @@ test('default setup: right-handed, no capo, target at its own string/fret, nut o
   assert.ok(Math.abs(tgt(o)[0].x - v.W * 0.115) < 1e-6);
 });
 
-test('left-handed: string rows reversed like the How panel, nut and fret positions unchanged', async (t) => {
+// Changed (owner's decision): left-handed is the usual left-handed view, the board flipped left to
+// right: the nut on the right, higher frets to the left, string 1 still on top. The labels move to
+// the right of the nut and read left to right (never mirrored glyphs).
+test('left-handed: the board is flipped left to right, nut on the right, string order and labels unchanged', async (t) => {
   const page = await launchPage(HTML_PATH); t.after(() => page.close());
   await setup(page, { capo: 0, leftHanded: false });
   await page.waitFor('window.__coach.task()');
   await target(page, { midi: 62, string: 2, fret: 3 });
   const r = await view(page, 'v.dots.some(d => d.kind === "target" && d.string === 2)');
+  await target(page, { midi: 64, string: 1, fret: 0 });
+  const ro = await view(page, 'v.dots.some(d => d.kind === "target" && d.string === 1)');
   await setup(page, { capo: 0, leftHanded: true });
   await page.waitFor('window.__coach.task()');
   await target(page, { midi: 62, string: 2, fret: 3 });
   const l = await view(page, 'v.leftHanded && v.dots.some(d => d.kind === "target" && d.string === 2)');
-  assert.equal(l.nutX, r.nutX, 'nut stays on the left');
-  assert.equal(tgt(l)[0].x, tgt(r)[0].x, 'fret position unchanged');
+  assert.equal(r.labelAlign, 'right', 'right-handed labels end at the nut side');
+  assert.ok(l.nutX > l.W / 2, 'nut on the right');
+  assert.ok(Math.abs(l.nutX - (l.W - r.nutX)) < 1e-6, 'the nut is where the right-handed one is, reflected');
   assert.deepEqual(tgt(l).map(d => [d.string, d.fret]), [[2, 3]], 'same string and fret');
-  // 6 strings: string 2 sits in the row string 5 normally has (row s <-> 7 - s)
-  await target(page, { midi: 64, string: 5, fret: 0 });
-  const l5 = await view(page, 'v.leftHanded && v.dots.some(d => d.kind === "target" && d.string === 5)');
-  assert.equal(tgt(l5)[0].y, tgt(r)[0].y, 'string 5 takes the row string 2 has right-handed');
+  assert.ok(Math.abs(tgt(l)[0].x - (l.W - tgt(r)[0].x)) < 1e-6, 'fret 3 is reflected: left of the nut');
+  assert.ok(tgt(l)[0].x < l.nutX);
+  assert.equal(tgt(l)[0].y, tgt(r)[0].y, 'string 2 stays in its row');
+  assert.deepEqual(l.labels, r.labels, 'the same labels, string 1 first (on top)');
+  assert.ok(l.labelX > l.nutX && l.labelAlign === 'left', 'labels sit right of the nut and read left to right');
+  await target(page, { midi: 64, string: 1, fret: 0 });
+  const lo = await view(page, 'v.leftHanded && v.dots.some(d => d.kind === "target" && d.string === 1)');
+  assert.ok(Math.abs(tgt(lo)[0].x - (lo.W - tgt(ro)[0].x)) < 1e-6, 'an open string sits beyond the nut, on the right');
+  assert.ok(tgt(lo)[0].x > lo.nutX);
 });
 
 // Changed in Part E (recorded reason): a string item's fret now counts from the

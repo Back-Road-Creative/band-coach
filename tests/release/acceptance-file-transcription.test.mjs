@@ -246,7 +246,7 @@ test('8. a wrong note is stored as played, not as the one that was meant', async
   });
 });
 
-test('9. two notes at once, with "More than one note at a time" ticked: voices are flagged, practice waits', async (t) => {
+test('9. two notes at once, with "Recording file has more than one note at a time" ticked: voices are flagged, practice waits', async (t) => {
   await learnerPicks(t, FILE.poly, { polyphonic: true }, ({ review }) => {
     assert.ok(review.checks.some((c) => /^I heard \d+ voices?/.test(c)), `a voices line: ${JSON.stringify(review.checks)}`);
     assert.equal(review.practiseDisabled, true);

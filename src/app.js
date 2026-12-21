@@ -33,8 +33,6 @@ import { watchForInstall } from './core/install-offer.js';
 import { setNoteNaming, name as noteNameFor } from './core/note-names.js';
 import { freqToMidi, midiToFreq, sanitizeA4, setReferencePitch, referencePitch } from './core/pitch.js';
 import { t, t as tl, en, setLocale, LOCALES } from './core/i18n.js';
-import DETECTION_FIGURES from './core/detection-figures.json';
-import { levelLabel, levelNumLabel } from './core/level-names.js';
 import { micErrorMessage } from './core/mic-error.js';
 import { CLEF_PATHS } from './notation/glyphs.js';
 import { yin } from './audio/yin.js';
@@ -68,18 +66,18 @@ import { layoutFor as harpLayoutFor } from './instruments/how/harmonica.js';
 import { pieceForMidi, padBleeds, kitRepeatStep, kitRepeatFor, KIT_MAX_TRIES } from './instruments/drum-kit.js';
 import { DRUM, DRUMS, MIC_KINDS } from './core/drum-table.js';
 import { judgeKitBar, kitOnsetVerdict } from './core/kit-judge.js';
-import { stringIndexOf, stringItemTarget, rowFromTop, stringLabel } from './core/strings.js';
+import { stringIndexOf, stringItemTarget, rowFromTop, stringLabel, flipX } from './core/strings.js';
 import { HIT_MS, HIT_MS_TIGHT, timingVerdict } from './core/timing-windows.js';
 import { VERDICTS } from './core/verdicts.js';
 import { renderKitSetup, LEARN_QUIET_MS } from './ui/kit-setup.js';
-import { kitNoteFor, deviceKey, hatSharedNote, hatPartner, pedalCc4Only, isMidiKit } from './instruments/how/kit-presets.js';
+import { kitNoteFor, deviceKey, hatSharedNote, hatPartner, pedalCc4Only, isMidiKit, sanitizeKitPrefs } from './instruments/how/kit-presets.js';
 import { kitFrame, kitRegions, kitLayout, kitLines, pieceIcon, pieceAt, THRONE } from './instruments/how/drum-kit.js';
 import { layoutPercussionMeasure } from './notation/percussion.js';
 import { songFor, KBD_SONG_SKILL_MAP } from './instruments/kbd-songs.js';
 import { buildMods } from './instruments/mods.js';
 import { tunerTunings, howKindFor } from './instruments/how-kind.js';
 import { itemReview, contentRev } from './instruments/review-ledger.js';
-import { isReviewCurrent, instrumentUnreviewed } from './instruments/review.js';
+import { isReviewCurrent } from './instruments/review.js';
 import { starterSongs } from './song/starter/index.js';
 import { pathwayState } from './core/pathway.js';
 import { reviewItems as kbdPathwayOutcomes, outcomeReviewed } from './instruments/kbd-pathway.js';
@@ -95,7 +93,7 @@ import { estimateRange, classify, exerciseRangeFor, tonicFromRange } from './ins
 //
 //
 // slot:import:w-songs
-import { register as registerSongs, forwardNote as forwardSongNote, forwardNoteAt as forwardSongNoteAt, requestOpenSong, recordStartSec as songsRecordStartSec, practisingKit as songsPractisingKit, handsFree as songsHandsFree, forwardStrumAt as songsStrumAt } from './ui/songs.js';
+import { register as registerSongs, forwardNote as forwardSongNote, forwardNoteAt as forwardSongNoteAt, requestOpenSong, recordStartSec as songsRecordStartSec, practisingKit as songsPractisingKit, handsFree as songsHandsFree, forwardStrumAt as songsStrumAt, kitChanged as songsKitChanged } from './ui/songs.js';
 import { itemIdForMidi } from './ui/songs/mastery.js';
 import { __setDebugFrames as __editorSetDebugFrames, __isRecording as __editorIsRecording } from './ui/songs/record-door.js';
 import { register as registerEditor, __getDebugSong } from './ui/editor.js';
@@ -145,12 +143,8 @@ import { register as registerPathway } from './ui/pathway.js';
   // lives here; the English text is left in the HTML too as the pre-JS/no-JS
   // fallback, and this only overwrites it with the identical string today.
   function applyStaticLabels(root) { root.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); }); }
-  // Language pick (Settings > Language, DB.prefs.locale): switches t(), <html lang>, the static labels and the nav landmark name. Text drawn once (the options list, the instrument sheet) is redrawn by the language control's handler; the rest picks the new language up the next time it is drawn.
-  // Settings' two filled-in lines (storage kept, copy age) are set once on open, so a
-  // language switch made from Settings redoes them in the new language.
-  // Settings > How this works: the measured per-family detection scores, from the generated src/core/detection-figures.json (the same numbers docs/capabilities.md shows). Rebuilt on a language switch.
-  function renderDetectionFigures() { const ul = $('detectionFiguresList'); ul.textContent = ''; const FIGURE_NAMES = { keys: t('settings.figKeys'), fretted: t('settings.figFretted'), bowed: t('settings.figBowed'), wind: t('settings.figWind'), brass: t('settings.figBrass'), 'free-reed': t('settings.figFreeReed'), voice: t('settings.figVoice') }; DETECTION_FIGURES.families.forEach(f => { const li = document.createElement('li'); li.textContent = t('settings.figRow', { family: FIGURE_NAMES[f.family], score: f.meanF1.toFixed(3) }); ul.appendChild(li); }); }
-  function applyLocale(code) { setLocale(code); document.documentElement.lang = code; applyStaticLabels(document); renderDetectionFigures(); $('mainNav').setAttribute('aria-label', t('nav.label')); $('playBtn').textContent = t(!sess ? 'stage.start' : paused ? 'stage.resume' : 'stage.pause'); if (!$('settingsView').hidden) { refreshKeepStatus(); refreshCopyAge(); } }
+  // The language (DB.prefs.locale; English is the only one, src/core/i18n.js LOCALES) is applied at start-up and after a restore: t(), <html lang>, the static labels and the nav landmark name.
+  function applyLocale(code) { setLocale(code); document.documentElement.lang = code; applyStaticLabels(document); $('mainNav').setAttribute('aria-label', t('nav.label')); $('playBtn').textContent = t(!sess ? 'stage.start' : paused ? 'stage.resume' : 'stage.pause'); if (!$('settingsView').hidden) { refreshKeepStatus(); refreshCopyAge(); } }
   const deafWindow = createDeafWindow({ now: () => performance.now() });
   // ---------- accessibility: wake lock, dialog focus, reduced motion ----------
   const wakeLock = createWakeLock();
@@ -596,8 +590,8 @@ import { register as registerPathway } from './ui/pathway.js';
 
   // K4: "Everything, faster (k)" anchors on the last level WITHOUT a `stage`
   // (level 15/16 carry one) so appending a staged level never re-anchors it.
-  // Level names stay English in the records; shown through the active language (src/core/level-names.js).
-  const lvName = n => levelLabel(n, DB && DB.prefs && DB.prefs.locale), lvNum = n => levelNumLabel(n, DB && DB.prefs && DB.prefs.locale);
+  // A level's name is the English name in its record; its number reads "Level N".
+  const lvName = n => n, lvNum = n => 'Level ' + n;
   function levelDef(mod, L) { const T = MODS[mod].levels; if (L <= T.length) return T[L - 1]; const k = L - T.length, unstaged = T.filter(x => !x.stage), last = unstaged.length ? unstaged[unstaged.length - 1] : T[T.length - 1]; return { name: 'Everything, faster (' + k + ')', task: 'mix', limit: Math.max(2.5, (last.limit || 8) - 0.75 * k), bpm: Math.min(120, (last.bpm || 72) + 6 * k), fast: true }; }
   function activeItems(mod, L) { const T = MODS[mod].levels, out = []; for (let i = 0; i < Math.min(L, T.length); i++) (T[i].add || []).forEach(id => out.push(id)); return out; }
   // The saved setup a string item is played on, the one Songs arranges for (instrumentSetup): the tuning (an alternate
@@ -1811,33 +1805,47 @@ import { register as registerPathway } from './ui/pathway.js';
   // The board follows the player's saved capo and left-handed choice (the same
   // instrumentSetup the "How to play it" panel reads). A capo is a fretted-guitar
   // idea only (howKindFor === 'fretboard'), never on a fretless board. Left-handed
-  // reverses the string rows exactly as the How panel does (fretboard.js displayIndex,
-  // fingerings.js stringRowOrder): the nut stays on the left, the lowest string's row
-  // swaps with the highest's; pitches, strings and frets never change. Rows, string
+  // flips the whole board left to right, as the Songs fretboard and the How panel do
+  // (src/core/strings.js flipX): the nut on the right, higher frets to the left, the
+  // labels right of the nut reading as usual; string 1 stays on top, and pitches,
+  // strings and frets never change. Every x is worked out right-handed and drawn
+  // through mx. Rows, string
   // numbers and a string item's note come from src/core/strings.js, as in the cue list;
   // under a capo the fret numbers count from it, as the tab and the item's words do.
   let fretViewLast = null;
   function drawFret(M, e, W, H) {
     const { tuning, capo, leftHanded: lh } = stringSetup(mod), ns = tuning.length, nf = M.frets, open = s => tuning[stringIndexOf(s, ns)]; // open(s): string s's open note, without the capo
-    const x0 = W * 0.15, x1 = W * 0.97, y0 = H * 0.16, y1 = H * 0.84, fx = f => f === 0 ? x0 - W * 0.035 : x0 + (x1 - x0) * ((f - 0.5) / nf), sy = s => y0 + (y1 - y0) * (rowFromTop(stringIndexOf(s, ns), ns, lh) / (ns - 1));
-    const fv = fretViewLast = { leftHanded: lh, capo: capo, nutX: x0, W: W, dots: [], labels: [] };
-    rr(x0, y0 - H * 0.05, x1 - x0, y1 - y0 + H * 0.1, 6); g.fillStyle = '#2a1c12'; g.fill();
+    const mx = x => flipX(x, W, lh), x0 = W * 0.15, x1 = W * 0.97, y0 = H * 0.16, y1 = H * 0.84, fx = f => mx(f === 0 ? x0 - W * 0.035 : x0 + (x1 - x0) * ((f - 0.5) / nf)), sy = s => y0 + (y1 - y0) * (rowFromTop(stringIndexOf(s, ns), ns) / (ns - 1));
+    // The banjo's short 5th string starts at its fret and is played open only, as Songs draws it (play-view.js fretPicture).
+    const short = (instrumentById[mod] || {}).shortString, isShort = s => !!short && stringIndexOf(s, ns) === short.stringIndex, shortX = mx(x0 + (x1 - x0) * (short ? short.from : 0) / nf);
+    // String labels end clear of the open-string dot (which is H * 0.05 across from fx(0)), on the nut's side for either hand.
+    const labelGap = H * 0.05 + W * 0.02 + 2, labelX = lh ? fx(0) + labelGap : fx(0) - labelGap, labelAlign = lh ? 'left' : 'right';
+    const fv = fretViewLast = { leftHanded: lh, capo: capo, nutX: mx(x0), W: W, dots: [], labels: [], labelY: [], labelX: labelX, labelAlign: labelAlign, frets: nf, fretEndX: mx(x1) };
+    fv.labelRight = labelX; fv.openLeft = fx(0) - H * 0.05; fv.openRight = fx(0) + H * 0.05;
+    // String names: at least 11 CSS px (on a phone the canvas is drawn at twice its size on a short
+    // board, where H * 0.055 alone came to about 7 px), but never wider than the room on the nut's
+    // side of the label line, nor taller than the gap between two strings.
+    const names = [...Array(ns)].map((_, i) => DB.prefs.names ? stringLabel(tuning, stringIndexOf(i + 1, ns), capo) : String(i + 1)), room = (lh ? W - labelX : labelX) - 2;
+    let namePx = Math.min(Math.max(H * 0.055, 11 * cssK()), (y1 - y0) / Math.max(1, ns - 1) * 0.9 / rootK);
+    font(namePx, 600); const widest = Math.max(...names.map(n => g.measureText(n).width)); if (widest > room) namePx *= room / widest;
+    rr(Math.min(mx(x0), mx(x1)), y0 - H * 0.05, x1 - x0, y1 - y0 + H * 0.1, 6); g.fillStyle = '#2a1c12'; g.fill();
     [3, 5, 7, 9, 12].forEach(f => { if (f > nf) return; g.fillStyle = '#ffffff22'; g.beginPath(); g.arc(fx(f), (y0 + y1) / 2 + (f === 12 ? -H * 0.12 : 0), H * 0.022, 0, 7); g.fill(); if (f === 12) { g.beginPath(); g.arc(fx(f), (y0 + y1) / 2 + H * 0.12, H * 0.022, 0, 7); g.fill(); } });
     // Fretless (bowed) fingerboards draw only the nut, not a grid of fret
     // wires that do not exist: the dot() calls below still place notes at
     // the same fx(f) x-coordinates (f is a semitone position, not a real
     // fret), just with nothing drawn under them to claim a fret is there.
-    if (M.fretless) { const x = x0; g.strokeStyle = '#e9edf6'; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); }
-    else for (let f = 0; f <= nf; f++) { const x = x0 + (x1 - x0) * f / nf; g.strokeStyle = f === 0 ? '#e9edf6' : '#8a8f99'; g.lineWidth = f === 0 ? 6 : 2; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); if (f > capo) { g.fillStyle = '#93a0bd'; font(H * 0.05, 600); g.textAlign = 'center'; g.fillText(String(f - capo), fx(f), H * 0.97); } } // numbered from the capo, as the words and the tab count
-    for (let s = 1; s <= ns; s++) { g.strokeStyle = '#c9ced9'; g.lineWidth = 1 + (s / ns) * 3; g.beginPath(); g.moveTo(x0 - W * 0.06, sy(s)); g.lineTo(x1, sy(s)); g.stroke(); g.fillStyle = '#93a0bd'; font(H * 0.055, 600); g.textAlign = 'right'; const lb = DB.prefs.names ? stringLabel(tuning, stringIndexOf(s, ns), capo) : String(s); fv.labels.push(lb); g.fillText(lb, x0 - W * 0.07, sy(s) + H * 0.02); } // the one string-label rule (src/core/strings.js), as Songs
+    if (M.fretless) { const x = mx(x0); g.strokeStyle = '#e9edf6'; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); }
+    else for (let f = 0; f <= nf; f++) { const x = mx(x0 + (x1 - x0) * f / nf); g.strokeStyle = f === 0 ? '#e9edf6' : '#8a8f99'; g.lineWidth = f === 0 ? 6 : 2; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); if (f > capo) { g.fillStyle = '#93a0bd'; font(H * 0.05, 600); g.textAlign = 'center'; g.fillText(String(f - capo), fx(f), H * 0.97); } } // numbered from the capo, as the words and the tab count
+    for (let s = 1; s <= ns; s++) { g.strokeStyle = '#c9ced9'; g.lineWidth = 1 + (s / ns) * 3; g.beginPath(); g.moveTo(isShort(s) ? shortX : mx(x0 - W * 0.06), sy(s)); g.lineTo(mx(x1), sy(s)); g.stroke(); g.fillStyle = '#93a0bd'; font(namePx, 600); g.textAlign = labelAlign; const lb = names[s - 1]; fv.labels.push(lb); fv.labelY.push(sy(s)); if (!lh) fv.labelLeft = Math.min(fv.labelLeft ?? labelX, labelX - g.measureText(lb).width); g.fillText(lb, labelX, sy(s) + namePx * rootK * 0.36); } // the one string-label rule (src/core/strings.js), as Songs
+    if (short) { const s = [...Array(ns)].map((_, i) => i + 1).find(isShort), y = sy(s); fv.short = { string: s, fret: short.from, x: shortX }; g.save(); g.strokeStyle = '#c9ced999'; g.lineWidth = 1; g.setLineDash([3, 6]); g.beginPath(); g.moveTo(mx(x0 - W * 0.06), y); g.lineTo(shortX, y); g.stroke(); g.restore(); g.fillStyle = '#c9ced9'; g.beginPath(); g.arc(shortX, y, H * 0.014, 0, 7); g.fill(); }
     // capo: frets behind it (nut side) are dimmed and unplayable; the bar sits at fret `capo`
-    if (capo > 0) { const cx = fx(capo), nx = x0 - W * 0.06; g.fillStyle = '#05070c99'; g.fillRect(Math.min(nx, cx), y0 - H * 0.05, Math.abs(cx - nx), y1 - y0 + H * 0.1); g.strokeStyle = '#f3c52f'; g.lineWidth = H * 0.035; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, y0 - H * 0.04); g.lineTo(cx, y1 + H * 0.04); g.stroke(); g.lineCap = 'butt'; }
+    if (capo > 0) { const cx = fx(capo), nx = mx(x0 - W * 0.06); g.fillStyle = '#05070c99'; g.fillRect(Math.min(nx, cx), y0 - H * 0.05, Math.abs(cx - nx), y1 - y0 + H * 0.1); g.strokeStyle = '#f3c52f'; g.lineWidth = H * 0.035; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, y0 - H * 0.04); g.lineTo(cx, y1 + H * 0.04); g.stroke(); g.lineCap = 'butt'; }
     const dot = (s, f, col, txt, a, kind) => { fv.dots.push({ string: s, fret: f, x: fx(f), y: sy(s), kind: kind }); g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.arc(fx(f), sy(s), H * 0.05, 0, 7); g.fill(); g.globalAlpha = 1; if (txt) { g.fillStyle = '#06101d'; font(H * 0.05); g.textAlign = 'center'; g.fillText(txt, fx(f), sy(s) + H * 0.018); } };
-    if (e && e.info.kind === 'note' && (e.reveal || e.failed)) { if (e.info.string && (!capo || capo + e.info.fret <= nf)) dot(e.info.string, capo + e.info.fret, accent(), DB.prefs.names ? nname(e.info.midi) : '', 1, 'target'); else for (let s = 1; s <= ns; s++) for (let f = capo; f <= nf; f++) if (pc(open(s) + f) === pc(e.info.midi)) dot(s, f, accent(), '', 0.85, 'target'); } // a string item's fret counts from the capo; the board is drawn from the nut
+    if (e && e.info.kind === 'note' && (e.reveal || e.failed)) { if (e.info.string && (!capo || capo + e.info.fret <= nf)) dot(e.info.string, capo + e.info.fret, accent(), DB.prefs.names ? nname(e.info.midi) : '', 1, 'target'); else for (let s = 1; s <= ns; s++) for (let f = capo; f <= nf; f++) if (pc(open(s) + f) === pc(e.info.midi) && !(isShort(s) && f > capo)) dot(s, f, accent(), '', 0.85, 'target'); } // a string item's fret counts from the capo; the board is drawn from the nut
     // Hollow, and only at the octave heard, so what the mic hears never looks like the note being asked for.
     if (heard && heard.freq && MODS[mod].input === 'pluck') { const hm = Math.round(heard.midi); for (let s = 1; s <= ns; s++) for (let f = capo; f <= nf; f++) if (open(s) + f === hm) { fv.dots.push({ string: s, fret: f, x: fx(f), y: sy(s), kind: 'hint' }); g.strokeStyle = '#9fb4d8'; g.lineWidth = H * 0.012; g.beginPath(); g.arc(fx(f), sy(s), H * 0.05, 0, 7); g.stroke(); } }
     fv.caption = [e && e.info.kind === 'note' && !fv.dots.some(d => d.kind === 'target') ? t('stage.fromMemory') : '', fv.dots.some(d => d.kind === 'hint') ? t('stage.heardRing') : ''].filter(Boolean).slice(0, stageCue() ? 1 : 2).join('  ·  '); // one part while the corner cue shares this row
-    if (fv.caption) { g.fillStyle = '#93a0bd'; font(H * 0.05, 600); g.textAlign = 'left'; g.fillText(fv.caption, x0, H * 0.085, x1 - x0); }
+    if (fv.caption) { g.fillStyle = '#93a0bd'; font(H * 0.05, 600); g.textAlign = 'left'; g.fillText(fv.caption, Math.min(mx(x0), mx(x1)), H * 0.085, x1 - x0); }
     if (e && e.info.kind === 'chord') { g.fillStyle = '#e9edf6'; font(H * 0.2); g.textAlign = 'center'; g.fillText(e.info.sym, W * 0.5, H * 0.56); if (typeof e.score === 'number') { g.fillStyle = '#05070c'; rr(W * 0.3, H * 0.66, W * 0.4, H * 0.04, 4); g.fill(); g.fillStyle = e.score > 0.5 ? '#5be08a' : accent(); rr(W * 0.3, H * 0.66, W * 0.4 * c01(e.score), H * 0.04, 4); g.fill(); } }
   }
   // `offScale` (a reading beyond +-50 cents) draws a triangle pointing off
@@ -2216,7 +2224,7 @@ import { register as registerPathway } from './ui/pathway.js';
   $('tuneDriftSkip').addEventListener('click', () => { $('tuneDrift').hidden = true; });
   function startSession() {
     if (askInstrumentFirst()) return;
-    $('tuneFirst').hidden = true; $('tuneDrift').hidden = true; driftCents = []; driftAsked = false; $('inputProof').hidden = true;
+    $('tuneFirst').hidden = true; $('tuneDrift').hidden = true; driftCents = []; driftAsked = false; $('inputProof').hidden = true; $('kitAsk').hidden = true;
     document.body.classList.add('practising'); refreshModelClock(); ensureAudio(); sess = newSession(); kitRep = null; recent = []; streak = 0; errCount = 0; task = null; lastItem = null; lastInputAt = now(); chunk = 0; say('');
     // Session length E7c: the learner's own choice (DB.prefs.sessionMinutes,
     // 0 meaning no limit) sets today's target before the tired check below,
@@ -2288,7 +2296,7 @@ import { register as registerPathway } from './ui/pathway.js';
     if (exploring) line = t('coach.exploreEnded');
     if (sess.judged >= 8 && Date.now() - lastBackupAt > 7 * 86400000) showBackupNudge(t('side.backupNudge'));
     if (sess.judged >= 8) askToKeep();
-    sess = null; playing = false; paused = false; task = null; bar = null; breakTrap.deactivate(); $('breakCard').hidden = true; $('playBtn').textContent = t('stage.start'); $('endBtn').hidden = true; $('choices').hidden = true; $('prompt').textContent = ''; $('hint').textContent = ''; say(''); $('timeFill').style.width = '0%'; $('showMeBtn').hidden = true; $('howPeekHost').hidden = true; coach(line); save(); showAll(); wakeLock.release();
+    sess = null; playing = false; paused = false; task = null; bar = null; breakTrap.deactivate(); $('breakCard').hidden = true; $('playBtn').textContent = t('stage.start'); $('endBtn').hidden = true; $('choices').hidden = true; $('prompt').textContent = ''; $('hint').textContent = ''; say(''); $('timeFill').style.width = '0%'; $('showMeBtn').hidden = true; $('howPeekHost').hidden = true; coach(line); save(); showAll(); wakeLock.release(); refreshKitAsk();
   }
   const BREAKS = {
     user: ['Paused', 'Take your time. A pause of 90 seconds or more counts as a break and resets your energy.', 0], away: ['You stepped away', 'Nothing came in for a while, so I paused. The exercise you left does not count against you.', 0], hidden: ['Paused', 'The page was hidden, so I stopped the clock. Nothing was counted while you were gone.', 0],
@@ -2352,7 +2360,7 @@ import { register as registerPathway } from './ui/pathway.js';
   function showAll() {
     const tool = !!TOOLS[mod]; $('prompt').hidden = tool;
     applyAccent();
-    $('helpText').innerHTML = ''; const st = document.createElement('strong'); st.textContent = t('settings.thisOne'); $('helpText').appendChild(st); $('helpText').appendChild(document.createTextNode((MODS[mod] || TOOLS[mod]).help)); if (instrumentUnreviewed(instrumentById[mod])) { const rv = document.createElement('span'); rv.setAttribute('role', 'note'); rv.className = 'small'; rv.textContent = ' ' + t('review.unreviewed'); $('helpText').appendChild(rv); }
+    $('helpText').innerHTML = ''; const st = document.createElement('strong'); st.textContent = t('settings.thisOne'); $('helpText').appendChild(st); $('helpText').appendChild(document.createTextNode((MODS[mod] || TOOLS[mod]).help));
     document.querySelectorAll('.side .card, .side .stats, #playBtn, #resetBtn').forEach(el => { el.style.display = tool && !(mod === 'capture' && el.id === 'feedbackCard') ? 'none' : ''; }); $('tapPad').hidden = mod !== 'rhy'; $('timeFill').parentElement.style.visibility = tool || mod === 'rhy' || (MODS[mod] && MODS[mod].kit) ? 'hidden' : 'visible'; // capture's own messages ('Nothing captured yet.') need the feedback card; .hidden still hides it while empty
     if (tool) { $('prompt').textContent = ''; $('hint').textContent = mod === 'tuner' ? 'One open string at a time.' : 'One note at a time.'; $('choices').hidden = true; $('replayBtn').hidden = true; $('showMeBtn').hidden = true; $('howPeekHost').hidden = true; return; }
     const d = D(); $('levelNum').textContent = lvNum(S.level); $('levelName').textContent = lvName(customOn ? 'Your captured melody' : d.name); $('limitOut').textContent = d.task === 'bar' || mod === 'rhy' || MODS[mod].kit ? t('level.limitBeats', { n: d.bpm || 72 }) : t('level.limitSeconds', { n: d.limit || 8 }); $('readyBar').setAttribute('aria-label', t('level.progressAria'));
@@ -2408,12 +2416,37 @@ import { register as registerPathway } from './ui/pathway.js';
       .map(r => { const s = starterSongs.find(x => x.id === r.songId); return { ...r, title: r.title || (s ? s.title : null) }; })
       .filter(r => r.title);
   }
+  // The kit set-up (src/ui/kit-setup.js) inside the "Set up input" sheet. Any change there also
+  // answers the first-time "What kind of kit?" question (refreshKitAsk), so it is not asked after.
+  function renderKitSetupHost(show) {
+    const kitHost = $('kitSetup'); kitHost.hidden = !show;
+    if (show) renderKitSetup(kitHost, DB.prefs.kit, prefs => { DB.prefs.kit = prefs; DB.prefs.kitAsked = true; $('kitAsk').hidden = true; save(); if (panels.current() === 'fingerings') { panels.close(); openPanel('fingerings'); } if (panels.current() === 'songs') songsKitChanged(); }, kitLearn);
+  }
+  // "Set up my kit" (Practice's drum view, and beside the kit picture in a Songs lesson): one tap
+  // opens the same set-up, scrolled to and focused on its first choice.
+  function openKitSetup() {
+    const sheet = $('setupSheet');
+    sheet.hidden = false; $('setupBtn').setAttribute('aria-expanded', 'true');
+    renderKitSetupHost(true);
+    $('kitSetup').scrollIntoView({ block: 'start' });
+    const first = $('kitType'); if (first) first.focus({ preventScroll: true });
+  }
+  // Asked once, the first time drums are chosen; never blocks anything, Skip stores no type.
+  function refreshKitAsk() { $('kitAsk').hidden = !(instrumentChosen && !sess && MODS[mod] && MODS[mod].kit && !DB.prefs.kitAsked); } // out of the way during a session, back after it until answered
+  function answerKitAsk(type) {
+    DB.prefs.kitAsked = true;
+    if (type) { const kit = { ...(DB.prefs.kit || {}) }; delete kit.type; DB.prefs.kit = sanitizeKitPrefs(type === 'electronic' ? { ...kit, type } : kit); }
+    $('kitAsk').hidden = true; save(); renderOpts(); if (!sess) draw();
+  }
+  $('kitAskAcoustic').addEventListener('click', () => answerKitAsk('acoustic'));
+  $('kitAskElectronic').addEventListener('click', () => answerKitAsk('electronic'));
+  $('kitAskSkip').addEventListener('click', () => answerKitAsk(null));
   function renderOpts() {
-    const kitHost = $('kitSetup'); kitHost.hidden = !(MODS[mod] && MODS[mod].kit);
-    if (!kitHost.hidden) renderKitSetup(kitHost, DB.prefs.kit, prefs => { DB.prefs.kit = prefs; save(); if (panels.current() === 'fingerings') { panels.close(); openPanel('fingerings'); } }, kitLearn);
+    renderKitSetupHost(!!(MODS[mod] && MODS[mod].kit));
     const box = $('modOpts'); box.innerHTML = ''; const sel = (id, label, opts, val, on) => { const l = document.createElement('label'); l.htmlFor = id; l.textContent = label + ' '; const s = document.createElement('select'); s.id = id; (Array.isArray(opts) ? opts : Object.keys(opts).map(k => [k, opts[k]])).forEach(([k, v]) => { const o = document.createElement('option'); o.value = k; o.textContent = v[0]; s.appendChild(o); }); s.value = val; s.addEventListener('change', () => on(s.value)); l.appendChild(s); box.appendChild(l); };
     const btn = (id, text, on, primary) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'small' + (primary ? ' primary' : ''); b.textContent = text; b.addEventListener('click', () => { b.blur(); on(); }); box.appendChild(b); return b; };
     const chk = (id, text, val, on) => { const l = document.createElement('label'); l.htmlFor = id; const c = document.createElement('input'); c.type = 'checkbox'; c.id = id; c.checked = val; c.addEventListener('change', () => on(c.checked)); l.appendChild(c); l.appendChild(document.createTextNode(' ' + text)); box.appendChild(l); };
+    if (MODS[mod] && MODS[mod].kit) btn('kitSetupOpen', t('kit.setupOpen'), openKitSetup);
     const noteWithReview = (id, text, reviewId, reviewKey, revValue) => { const note = document.createElement('span'); note.id = id; note.className = 'small'; note.textContent = text; box.appendChild(note); if (!isReviewCurrent(itemReview(reviewKey, contentRev(revValue)))) { const review = document.createElement('span'); review.id = reviewId; review.setAttribute('role', 'note'); review.className = 'small'; review.textContent = t('review.unreviewed'); box.appendChild(review); } };
     // Session length E7c: 5/10/15 minutes or no limit, per DB.prefs.sessionMinutes
     // -- a change takes effect at the next Start, never a running session's
@@ -2878,7 +2911,6 @@ import { register as registerPathway } from './ui/pathway.js';
   function applyTheme(t) { if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
   $('optTheme').addEventListener('change', function () { DB.prefs.theme = this.value; applyTheme(this.value); applyAccent(); save(); });
   // The idle coach line was written in the old language; rewrite it (only it: a live session's line is left as is).
-  $('optLocale').addEventListener('change', function () { const idle = $('coach').textContent === idleCoachLine(); DB.prefs.locale = LOCALES.some(l => l.code === this.value) ? this.value : 'en'; applyLocale(DB.prefs.locale); if (idle) $('coach').textContent = idleCoachLine(); rebuildPicker(); updateNavInstrumentLabel(); renderOpts(); ioRefresh(); showAll(); save(); });
   function applyNoteNaming() { DB.prefs.noteNaming = { system: $('optNoteSystem').value, accidentals: $('optAccidentals').value }; setNoteNaming(DB.prefs.noteNaming); save(); showAll(); }
   $('optA4').addEventListener('change', function () { DB.prefs.a4 = sanitizeA4(Number(this.value)); setReferencePitch(DB.prefs.a4); this.value = DB.prefs.a4; save(); });
   $('optNoteSystem').addEventListener('change', applyNoteNaming); $('optAccidentals').addEventListener('change', applyNoteNaming);
@@ -2902,7 +2934,7 @@ import { register as registerPathway } from './ui/pathway.js';
     // are enough; #prompt stays empty until a real exercise names one.
     $('prompt').textContent = ''; $('hint').textContent = ''; $('choices').hidden = true; say(''); if (MODS[m]) coach(idleCoachLine());
     renderOpts(); ioRefresh(); showAll(); if (!booting) instrumentChosen = true; if (instrumentChosen) { revealStage(); save(); }
-    refreshTuneFirst(); refreshInputProof();
+    refreshTuneFirst(); refreshInputProof(); refreshKitAsk();
   }
   // Two visual tiers inside the one #picker container (kept as a single id
   // so every existing `#picker button` selector -- setMod's aria-pressed
@@ -2958,8 +2990,6 @@ import { register as registerPathway } from './ui/pathway.js';
   function focusNavInstrument() { const b = $('navInstrument'); if (b) b.focus(); }
   // A tool panel (Ear training / How to play it / Music theory) opened from the sheet announces itself the way the nav screens do (F2): focus lands on its heading.
   function focusPanelHeading() { const h = $('panelHost').querySelector('h2'); if (h) { if (!h.hasAttribute('tabindex')) h.tabIndex = -1; h.focus(); } else focusNavInstrument(); }
-  // Locale switch: the sheet's labels are written once by buildPicker, so redraw it and put the pressed state back (setMod/openPanel only ever set it, never rebuild).
-  function rebuildPicker() { const box = $('picker'), on = box.querySelector('button[aria-pressed="true"]'), key = on && (on.dataset.mod ? 'mod' : 'panel'), id = on && (on.dataset.mod || on.dataset.panel); box.replaceChildren(); buildPicker(); if (on) box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset[key] === id))); }
   function buildPicker() {
     const box = $('picker'), instrumentIds = MOD_IDS.filter(m => TOOL_MOD_IDS.indexOf(m) < 0), toolIds = TOOL_MOD_IDS.concat(Object.keys(TOOLS)), children = variantChildrenByParent();
     // Escape closes the sheet from anywhere inside it and puts focus back on the nav Instrument button (the other dismissible surfaces -- panels, the break card -- already do).
@@ -3066,7 +3096,7 @@ import { register as registerPathway } from './ui/pathway.js';
   function applyProfile(db) {
     const priorLatencyMs = DB && DB.latencyMs;
     modelNow = Date.now(); DB = sanitizeDB(db, undefined, modelNow); DB.latencyMs = num(priorLatencyMs, DB.latencyMs, 0, 300); if (!Array.isArray(DB.custom)) DB.custom = [];
-    $('optNames').checked = DB.prefs.names; applyStand(); $('optTheme').value = DB.prefs.theme; applyTheme(DB.prefs.theme); $('optLocale').value = DB.prefs.locale; applyLocale(DB.prefs.locale); setNoteNaming(DB.prefs.noteNaming); setReferencePitch(DB.prefs.a4); $('optNoteSystem').value = DB.prefs.noteNaming.system; $('optAccidentals').value = DB.prefs.noteNaming.accidentals; $('optA4').value = DB.prefs.a4; setMod(DB.prefs.mod);
+    $('optNames').checked = DB.prefs.names; applyStand(); $('optTheme').value = DB.prefs.theme; applyTheme(DB.prefs.theme); applyLocale(DB.prefs.locale); setNoteNaming(DB.prefs.noteNaming); setReferencePitch(DB.prefs.a4); $('optNoteSystem').value = DB.prefs.noteNaming.system; $('optAccidentals').value = DB.prefs.noteNaming.accidentals; $('optA4').value = DB.prefs.a4; setMod(DB.prefs.mod);
   }
   let restoreUndoProfile = null;
   $('restoreUndoBtn').addEventListener('click', () => {
@@ -3159,6 +3189,7 @@ import { register as registerPathway } from './ui/pathway.js';
     // opening Learn this/Record a tune/Play Along the same way a nav click
     // or a Tools-group panel button does.
     openPanel: id => openPanel(id),
+    openKitSetup: () => openKitSetup(),
     // store(id): this panel's saved data, kept in DB.panels[id] (plain JSON, 256 KB max; see sanitizePanelData)
     store: id => ({ get: () => (DB.panels && DB.panels[id]) || null, set: obj => { if (!DB.panels) DB.panels = {}; DB.panels[id] = obj; save(); } }),
     // creditNote(instrumentId): a panel-judged correct note feeds THAT
@@ -3338,7 +3369,7 @@ import { register as registerPathway } from './ui/pathway.js';
     updateNavState();
   }
   // A boot step that throws used to leave a blank or half-wired page with no word to the learner; say so, with the error text, instead (and record it, so the error log, console and release gate see the failed boot too).
-  try { loadDB(); applyLocale(DB.prefs.locale); if (!Array.isArray(DB.custom)) DB.custom = []; $('optNames').checked = DB.prefs.names; applyStand(); $('optTheme').value = DB.prefs.theme; $('optLocale').value = DB.prefs.locale; applyTheme(DB.prefs.theme); $('optNoteSystem').value = DB.prefs.noteNaming.system; $('optAccidentals').value = DB.prefs.noteNaming.accidentals; $('optA4').value = DB.prefs.a4; buildPicker(); pickerAsSheet = hasSavedMod; instrumentChosen = hasSavedMod; setInstrumentSheetOpen(!hasSavedMod); buildNav(); setMod(mod); if (loadedCorrupt) { let kept = null; try { kept = store.storage.getItem(KEY + '.corrupt'); } catch (e) {} showBackupNudge(t('side.dataUnreadable'), kept); } booting = false; requestAnimationFrame(frame);
+  try { loadDB(); applyLocale(DB.prefs.locale); if (!Array.isArray(DB.custom)) DB.custom = []; $('optNames').checked = DB.prefs.names; applyStand(); $('optTheme').value = DB.prefs.theme; applyTheme(DB.prefs.theme); $('optNoteSystem').value = DB.prefs.noteNaming.system; $('optAccidentals').value = DB.prefs.noteNaming.accidentals; $('optA4').value = DB.prefs.a4; buildPicker(); pickerAsSheet = hasSavedMod; instrumentChosen = hasSavedMod; setInstrumentSheetOpen(!hasSavedMod); buildNav(); setMod(mod); if (loadedCorrupt) { let kept = null; try { kept = store.storage.getItem(KEY + '.corrupt'); } catch (e) {} showBackupNudge(t('side.dataUnreadable'), kept); } booting = false; requestAnimationFrame(frame);
     if (store.blocked) { saveFailedShown = true; $('settingsSay').textContent = t('storage.saveFailed'); $('mainSay').textContent = t('storage.saveFailed'); }
   } catch (e) { recordError('boot', e); const p = document.createElement('div'); p.id = 'bootFailed'; p.setAttribute('role', 'alert'); p.style.cssText = 'padding:12px;margin:8px;border:2px solid #c0392b;background:#fff;color:#111'; p.textContent = t('boot.failed', { error: (e && e.message) || String(e) }); document.body.insertBefore(p, document.body.firstChild); }
   const hook = !__DEBUG_HOOK__ ? null : { state: () => S, db: () => DB, sess: () => sess, task: () => task, cur: cur, note: onNote, answer: answer, tap: onTap, bar: () => bar, playing: () => playing, setMod: setMod, testSource: testSource, heard: () => heard, yin: yin, cap: () => cap, tuner: () => tunerState, tunerLock: () => tunerLock, deaf: () => deafWindow.isDeaf(), deafUntil: () => deafWindow.until(), exportProgress: doExportProgress, importProgress: doImportProgress, audioNow: audioNow, modelNow: () => modelNow, plan: () => sessionPlan, planProgress: () => planProgress,

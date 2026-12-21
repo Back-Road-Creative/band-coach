@@ -51,7 +51,7 @@ async function addBacking(page, file) {
   await page.waitFor(`!!${BTN('Add backing track')}`);
   await page.evaluate(`${BTN('Add backing track')}.click()`);
   await page.waitFor("!!document.querySelector('.panel-songs-backing-add input[type=file]')");
-  await chooseFile(page, '.panel-songs-backing-add input[type=file]', file);
+  await chooseFile(page, '.panel-songs-backing-add label.file-button', file);
   await page.waitFor("(document.querySelector('.panel-songs-backing-add [role=status]') || {}).textContent.includes('backing track')", { timeoutMs: 60000 });
 }
 
@@ -177,7 +177,7 @@ test('a recording that is not audio is refused before anything is stored', async
   writeFileSync(txt, 'not audio');
   await openSong(page, 'kbd', 'Hot Cross Buns');
   await page.evaluate(`${BTN('Add backing track')}.click()`);
-  await chooseFile(page, '.panel-songs-backing-add input[type=file]', txt);
+  await chooseFile(page, '.panel-songs-backing-add label.file-button', txt);
   await page.waitFor("(document.querySelector('.panel-songs-backing-add [role=status]') || {}).textContent.includes('is not a recording')");
   assert.equal(await page.evaluate(`!!${BTN('Remove backing track')}`), false, 'nothing was kept');
   assert.equal(await page.evaluate(`!!${BTN('Add backing track')}`), true);

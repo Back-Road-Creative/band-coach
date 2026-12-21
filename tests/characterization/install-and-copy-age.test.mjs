@@ -62,14 +62,6 @@ test('with the clock 200 days past the build date, Settings says the copy is 200
   assert.match(got.text, /200 days old/, `got: ${JSON.stringify(got.text)}`);
 });
 
-test('the age line is in Spanish when the app is', async (t) => {
-  const page = await launchPage(HTML_PATH, { initScript: profile({ mod: 'kbd', locale: 'es' }) });
-  t.after(() => page.close());
-  await page.evaluate(stamp('2026-01-10', 200));
-  await openSettings(page);
-  assert.match((await page.evaluate(line('copyAge'))).text, /200 días/);
-});
-
 test('a copy built today says so rather than "0 days old"', async (t) => {
   const page = await launchPage(HTML_PATH, { initScript: profile({ mod: 'kbd' }) });
   t.after(() => page.close());

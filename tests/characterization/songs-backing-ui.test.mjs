@@ -36,7 +36,8 @@ test('backing track: reach, reviewed wording, no duplicate wording, accessibilit
   assert.equal(await page.evaluate(`!!${BTN('Add backing track')} && ${BTN('Add backing track')}.parentElement.classList.contains('panel-songs-song-actions')`), true);
   await page.evaluate(`${BTN('Add backing track')}.click()`);
   await page.waitFor("!!document.querySelector('.panel-songs-backing-add input[type=file]')");
-  await chooseFile(page, '.panel-songs-backing-add input[type=file]', WAV);
+  // Changed 21 Dec 2026 (screen fixes W6): the picker is the app's own button (a label holding the input).
+  await chooseFile(page, '.panel-songs-backing-add label.file-button', WAV);
   await page.waitFor("!!document.querySelector('.panel-songs-backing')", { timeoutMs: 60000 });
 
   // Every lesson control is on screen with nothing opened first (the listen step shows bar 1 tools).
