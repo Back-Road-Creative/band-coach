@@ -232,6 +232,9 @@
   .panel-songs-remove-box { display: block; margin-top: 2px; }
   .panel-songs-remove-box button { width: auto; }
   .panel-songs-song-more { margin-top: 8px; }
+  .panel-songs-step-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .panel-songs-step-count { color: var(--muted); }
+  .panel-songs-mode-note { margin: 0; color: var(--muted); }
   .panel-songs-export { display: flex; gap: 4px; margin-top: 2px; }
   .panel-songs-export button, .panel-songs-export-btn { width: auto; }
   .panel-songs-intro { color: var(--muted); }

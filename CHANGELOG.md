@@ -5,6 +5,10 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- New: every lesson step shows "Step N of M", and one line under Learn / Rehearse / Check says what
+  the chosen mode does.
+- New: **Play it through** on every song lesson: one tap to the lesson's last step, the whole piece
+  with the picture, judged by the same rule.
 - Change: an open song keeps Edit notes, Play along and Add backing track above the lesson; Export,
   Share, Save a copy, Print and Download sheet (SVG) moved below it, still one tap each, so the lesson
   starts near the top of a phone screen.

@@ -1536,6 +1536,23 @@ function mountSongsPanel(hostEl, api) {
     }
   }
 
+  // "Step N of M" on every step (a demo or a repair names the plan step it belongs to), and
+  // "Play it through": the lesson's own last step, the whole piece, judged by its usual rule.
+  function renderStepPlace() {
+    const { plan, stepIndex } = practice, last = plan.steps.length - 1;
+    const row = el('div', { class: 'panel-songs-step-row' }, [el('span', { class: 'panel-songs-step-count', text: t('songs.stepOf', { n: Math.min(stepIndex, last) + 1, m: plan.steps.length }) })]);
+    if (stepIndex < last || practice.interlude || practice.repair) row.appendChild(el('button', { type: 'button', class: 'small', text: t('songs.playThrough'), onclick: playThrough }));
+    practiceSection.appendChild(row);
+  }
+  function playThrough() {
+    stopRecording();
+    stopFollow();
+    practice.interlude = practice.repair = null;
+    practice.stepIndex = practice.plan.steps.length - 1;
+    saveLesson();
+    renderPractice();
+  }
+
   function renderStepHeading(step, stepIndex, plan) {
     if (plan.fit.unplayable.length && stepIndex === 0) {
       practiceSection.appendChild(el('p', {
@@ -1546,6 +1563,7 @@ function mountSongsPanel(hostEl, api) {
     if (plan.fit.changes.length) {
       practiceSection.appendChild(el('p', { text: 'This song was ' + plan.fit.changes.join('; ') + ' to fit your instrument.' }));
     }
+    renderStepPlace();
     const titleRow = el('h4', { text: stepTitle(step, practice.instrument.kit) + ' (bars ' + (step.bars[0] + 1) + '-' + (step.bars[1] + 1) + ')' });
     if (typeof step.difficulty === 'number') {
       titleRow.appendChild(el('span', {
@@ -1712,6 +1730,8 @@ function mountSongsPanel(hostEl, api) {
       }));
     }
     practiceSection.appendChild(modeGroup);
+    const MODE_NOTES = { learn: t('songs.mode.learnNote'), rehearse: t('songs.mode.rehearseNote'), check: t('songs.mode.checkNote') };
+    practiceSection.appendChild(el('p', { class: 'panel-songs-mode-note small', text: MODE_NOTES[practice.mode] }));
   }
 
   // "My speed" (F12): 50-100 % of the written tempo, kept per song+part.
@@ -2073,6 +2093,7 @@ function mountSongsPanel(hostEl, api) {
   // is the gesture the audio needs) and again on "Play it slowly".
   function renderInterlude(step) {
     const span = (b) => t('songs.bars', { from: b[0] + 1, to: b[1] + 1 });
+    renderStepPlace();
     if (step.kind === 'demo') {
       practiceSection.appendChild(el('h4', { text: t('songs.demo.title') + ' (' + span(step.bars) + ')' }));
       practiceSection.appendChild(el('p', { text: t('songs.demo.body') }));
@@ -2287,6 +2308,7 @@ function mountSongsPanel(hostEl, api) {
 
   function renderRepairStep(step) {
     const isLoop = step.kind === 'bar-loop';
+    renderStepPlace();
     if (isLoop) {
       practiceSection.appendChild(el('h4', { text: t('songs.loopBar.title', { bar: step.bars[0] + 1 }) }));
       practiceSection.appendChild(el('p', { text: t('songs.loopBar.body') }));

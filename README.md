@@ -670,7 +670,13 @@ your spot. **Check** hides the notation, the fingering line, the hint and "Play 
 no-help attempt — and always starts at step 1 without touching the saved place. Tries in Learn and
 Rehearse are kept as practice with help; only a Check try can count as done on your own. After a
 passed Check try, and again once the whole piece is done, a line says whether that try actually
-counted as a check or was practice only; on keyboard, only a real MIDI keyboard counts.
+counted as a check or was practice only; on keyboard, only a real MIDI keyboard counts. One line
+under the three modes says what the chosen one does.
+
+Every step shows "Step N of M" above its title (a demo or a fix-one-thing step shows the number of
+the step it belongs to), with a **Play it through** button beside it on every step but the last:
+it jumps to the lesson's own last step, the whole piece with the picture, judged by the same rule
+as when the steps lead you there (`tests/characterization/songs-lesson-steps.test.mjs`).
 
 On keyboard, a song whose notes name both hands (the two "both hands" starters, or an imported
 score with hand marks) also shows a Hands control under the lesson modes — **Both hands**,
