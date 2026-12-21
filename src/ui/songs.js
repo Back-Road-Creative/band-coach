@@ -592,7 +592,10 @@ function mountSongsPanel(hostEl, api) {
   // practiceSection.innerHTML on every render/song switch -- see those
   // functions' own comments -- so a header living inside it would be wiped
   // right along with the step it was just rendered for).
-  const songHeaderSection = el('section', { class: 'panel-songs-song-actions', hidden: 'hidden' });
+  const songHeaderSection = el('section', { class: 'panel-songs-song-actions panel-songs-song-top', hidden: 'hidden' });
+  // The song's file actions (Export, Share, Save a copy, Print, Download sheet), one tap each, BELOW
+  // the lesson, so on a phone the lesson starts near the top; shown and hidden with the row above.
+  const songMoreSection = el('section', { class: 'panel-songs-song-actions panel-songs-song-more', hidden: 'hidden', 'aria-label': t('songs.fileActions') });
 
   const practiceSection = el('section', { class: 'panel-songs-practice', hidden: 'hidden' });
   handsFreeTarget = (kind, source) => {
@@ -637,6 +640,7 @@ function mountSongsPanel(hostEl, api) {
 
   hostEl.appendChild(songHeaderSection);
   hostEl.appendChild(practiceSection);
+  hostEl.appendChild(songMoreSection);
   hostEl.appendChild(libraryDetails);
 
   function say(text, kind) {
@@ -1005,7 +1009,7 @@ function mountSongsPanel(hostEl, api) {
       onclick: () => {
         if (headerExportEl) { headerExportEl.remove(); headerExportEl = null; return; }
         headerExportEl = songExportControls(song, libraryId);
-        songHeaderSection.appendChild(headerExportEl);
+        songMoreSection.appendChild(headerExportEl);
       },
     });
   }
@@ -1108,9 +1112,9 @@ function mountSongsPanel(hostEl, api) {
     });
   }
 
-  // songHeader(song, libraryId): the one row of plain actions above a song's
-  // own practise section (P3-8) -- Edit notes, Play along, Export, Share,
-  // Save a copy, in that order. `libraryId` is null for a starter tune (not
+  // songHeader(song, libraryId): the row of plain actions above a song's
+  // own practise section (P3-8) -- Edit notes, Play along, Add backing track --
+  // and the file actions below it (songMoreSection). `libraryId` is null for a starter tune (not
   // yet saved anywhere a learner owns) and the library's own id otherwise;
   // called fresh every time a song is opened, so songHeaderSection.innerHTML
   // reset below also clears any Export toggle left open from a previous song.
@@ -1128,18 +1132,15 @@ function mountSongsPanel(hostEl, api) {
     if (!starterGrooves.includes(song)) songHeaderSection.appendChild(headerEditButton(song, libraryId));
     songHeaderSection.appendChild(headerPlayAlongButton(libraryId));
     if (FEATURES.backingTracks) songHeaderSection.appendChild(headerBackingButton(song));
-    songHeaderSection.appendChild(headerExportButton(song, libraryId));
-    songHeaderSection.appendChild(headerShareButton(song));
-    songHeaderSection.appendChild(headerSaveCopyButton(song));
-    songHeaderSection.appendChild(headerPrintButton(song));
-    songHeaderSection.appendChild(headerSheetButton(song));
+    songMoreSection.hidden = false;
+    songMoreSection.replaceChildren(headerExportButton(song, libraryId), headerShareButton(song), headerSaveCopyButton(song), headerPrintButton(song), headerSheetButton(song));
   }
 
   // A song saved before the length ceiling: say so, keep the list open. Guards openSong() and startPractice() (Carry on, hand-offs).
   function refuseIfTooLong(song) {
     const bars = songBarCount(song);
     if (bars <= MAX_SONG_BARS) return false;
-    songHeaderSection.hidden = true; practiceSection.hidden = true; practiceSection.innerHTML = ''; libraryDetails.open = true;
+    songHeaderSection.hidden = true; songMoreSection.hidden = true; practiceSection.hidden = true; practiceSection.innerHTML = ''; libraryDetails.open = true;
     say(t('songs.say.tooLong', { title: song.title, bars: bars, max: MAX_SONG_BARS }), 'no');
     return true;
   }
@@ -1999,7 +2000,7 @@ function mountSongsPanel(hostEl, api) {
     // Muting just restarted the lesson, and its backing may still be decoding: drop that restart
     // (startPractice's pendingBacking token) so the lesson cannot reopen over the review screen.
     pendingBacking = null;
-    practice = null; currentPractice = null; practiceSection.hidden = true; songHeaderSection.hidden = true; libraryDetails.open = true;
+    practice = null; currentPractice = null; practiceSection.hidden = true; songHeaderSection.hidden = true; songMoreSection.hidden = true; libraryDetails.open = true;
     if (!addSongOpen) toggleAddSong();
     renderAddReview({ ...r.song, id: storedId }, warnings, null, check.count);
     const title = resultEl.querySelector('h4');

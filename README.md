@@ -640,8 +640,9 @@ sound is recorded: the try is rebuilt from the notes it caught, each at the mome
 so a wrong or late note is heard wrong or late (a pitchless clap or tap plays as a click). Starting
 another try, or moving past a Listen step, clears it.
 
-Opening any song shows one row of plain actions directly above its practise section: **Edit
-notes**, **Play along**, **Export**, **Share**, **Save a copy**, **Print** — a starter tune's Edit
+Opening any song shows **Edit notes**, **Play along** and **Add backing track** directly above
+its lesson, and **Export**, **Share**, **Save a copy**, **Print** and **Download sheet (SVG)** in a
+row directly below it (one tap each, so on a phone the lesson starts near the top) — a starter tune's Edit
 notes saves a copy first (starter tunes are never edited in place) and opens that. Export reveals
 the MIDI/MusicXML/ABC download buttons only once pressed (they no longer sit on every song row),
 Share downloads a `.bandpack` of that one song alone, and Print sends just that song's notation to

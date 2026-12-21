@@ -5,6 +5,9 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- Change: an open song keeps Edit notes, Play along and Add backing track above the lesson; Export,
+  Share, Save a copy, Print and Download sheet (SVG) moved below it, still one tap each, so the lesson
+  starts near the top of a phone screen.
 - Fix: result words that did not fit. A clapped step's extra sound is "an extra clap", never a note
   name; a guitar is no longer told "keyboards are always in tune" (a fretted note's pitch is set by
   the fret); a drum step's Notes line says drums have no pitches instead of calling them clapped; a
