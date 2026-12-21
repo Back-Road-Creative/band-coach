@@ -171,8 +171,8 @@ test('the voices budget fails loudly if its module is renamed away', async () =>
 // question, the Play a real song line and the reworked Add a song, the result and mark wording, the
 // wider kit picture, the banjo 5th string in Practice and How to play it, English and Spanish strings;
 // the detection-figure list and its eleven strings removed) took the dev build from 1,647,099 to
-// 1,656,304 (+9,205, 4,797 over) and the release file from 951,253 to 957,443 (+6,190). 1.585MB leaves
-// about 5.7KB. (This ceiling is being replaced by one on the release file.)
+// 1,656,531 (+9,432, 5,024 over) and the release file from 951,253 to 957,637 (+6,384). 1.585MB leaves
+// about 5.4KB. (This ceiling is being replaced by one on the release file.)
 const TOTAL_BUDGET_BYTES = Math.floor(1.585 * 1024 * 1024);
 
 test('the built single-file app stays under its total size ceiling', async () => {

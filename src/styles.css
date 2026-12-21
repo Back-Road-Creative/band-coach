@@ -238,6 +238,8 @@
   .panel-songs-row button { width: 100%; text-align: left; }
   .panel-songs-remove-box { display: block; margin-top: 2px; }
   .panel-songs-remove-box button { width: auto; }
+  .panel-songs-song-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
+  .panel-songs-song-actions > :not(button) { flex: 1 1 100%; }
   .panel-songs-song-more { margin-top: 8px; }
   .panel-songs-step-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
   .panel-songs-step-count { color: var(--muted); }
