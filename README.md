@@ -756,8 +756,12 @@ step also shows a plain-word Easy/Medium/Hard difficulty (`src/song/phrase-diffi
 after a judged try the panel states the verdict ("Missed the D4", "Nice. 7 of 7 notes.") right under Your turn, where it is on screen, and draws a small bar-by-bar strip (`src/song/bar-heat.js`) naming which
 bars went well and which need another pass, plus a plain-word list (`src/ui/songs/assessed.js`)
 saying what each dimension — notes, timing, holding notes, in tune — showed, or, for one this step
-never grades (a clapped rhythm's pitch, a drum's pitch, a keyboard's fixed pitch and length, a
-fretted note's pitch, which the fret sets), Not assessed and why. A step that passed on its average
+never grades (a clapped rhythm's pitch, a keyboard's fixed pitch and length, a fretted note's pitch,
+which the fret sets), Not assessed and why. A drum step lists only what applies to drums: **Hits**
+(whether each written hit was played, with how many the marks show missed: "Hits: Miss (1 not
+played)"), Timing and Which drum (for the hits there were; "Close enough" when the step passed with
+a hit on the wrong drum), never Notes, Holding notes or In tune, so two lines never answer one
+question differently (`tests/unit/songs-assessed.test.mjs`). A step that passed on its average
 timing while some marks read Early or Late says "Timing: Close enough", not "Right". On a step that
 is not timed ("in order, any speed") and on a beat Wait for me held, a right note or drum is marked
 "Right" rather than "On time", since timing is not judged there.
@@ -765,7 +769,7 @@ The strip's "Work on bar N next" line carries a "Loop bar N" button: it repeats 
 A drum part practises the same way, on its own kit staff instead of a pitched one, "Play it"
 sounding real drum hits, and hits heard from an e-kit's MIDI or a real kit through the microphone
 both counted, except that once a real MIDI hit lands the microphone stops counting (it would only hear the pads
-again), through retries and later steps, until the e-kit is unplugged (`tests/characterization/songs-kit-mic-after-midi.test.mjs`); a fifth "Which drum" line reads Not assessed when the mic heard a hit but could not
+again), through retries and later steps, until the e-kit is unplugged (`tests/characterization/songs-kit-mic-after-midi.test.mjs`); the "Which drum" line reads Not assessed when the mic heard a hit but could not
 tell which drum (a tom, crash or ride) from another. Drums struck together (bass drum and hi-hat
 on one beat) are each checked against the hit that named them. Before any timing is asked for, each phrase of a drum part has its own
 untimed step, "Play the drums in order, any speed" (`kind: 'drum-order'`, right after Listen and before

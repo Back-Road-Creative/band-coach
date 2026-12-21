@@ -107,8 +107,8 @@ const DIM_ORDER = ['pitch', 'onset', 'hold', 'tune'];
 // instrument's own fret (family 'fretted', fretted: true) has a fixed pitch
 // and a fixed length once struck, so "not judged" would be true but less
 // helpful than saying why.
-function reasonFor(dim, step, instrument, isPercussion) {
-  if (dim === 'pitch') return isPercussion ? 'drums have no pitches; Which drum is judged instead' : 'a clapped rhythm has no pitches';
+function reasonFor(dim, step, instrument) {
+  if (dim === 'pitch') return 'a clapped rhythm has no pitches';
   if (dim === 'onset') return step && step.waited ? 'Wait for me was on' : 'an untimed step';
   if (dim === 'hold') return instrument && instrument.family === 'keys' ? "a keyboard key can't be judged for length here" : 'not judged on this step';
   if (dim === 'drum') return "the microphone can't tell toms and cymbals apart";
@@ -138,18 +138,48 @@ function reasonFor(dim, step, instrument, isPercussion) {
 // `verdicts` (the try's marks, live-marks.js judgeTry): a step passes on its average timing while
 // a single mark is late from 60 ms, so a pass that had early or late marks says "Close enough"
 // rather than "Right" under a row of "Late" marks. The judging is unchanged.
+//
+// A drum step (`drum` among the dims) reads differently: its `pitch` dim only ever says whether
+// every written hit was played (a drum has no pitch), so it is shown as "Hits", with how many the
+// marks show missed ("Hits: Miss (1 not played)"), beside "Which drum" for the hits there were; Holding
+// notes and In tune can never apply to a drum and are left out. Before, a beat with no hit read
+// "Notes: Miss" next to "Which drum: Right", which looked like two answers to one question.
 export function assessmentLines(dims, unassessed, { step, instrument, extras, verdicts } = {}) {
   if (extras) ({ dims, unassessed } = extras);
   const isPercussion = dims.drum !== undefined || unassessed.includes('drum');
-  const order = isPercussion ? DIM_ORDER.concat('drum') : DIM_ORDER;
+  if (isPercussion) return drumLines(dims, verdicts, extras, step);
   const nothingHeard = Object.keys(dims).length === 0 && DIM_ORDER.every((d) => unassessed.includes(d));
-  const lines = order.map((dim) => {
+  const lines = DIM_ORDER.map((dim) => {
     const label = DIM_LABEL[dim];
     const roughly = dim === 'onset' && (verdicts || []).some((v) => v === 'early' || v === 'late');
     if (dims[dim]) return { dim, state: dims[dim], text: label + ': ' + (dims[dim] === 'ok' ? (roughly ? 'Close enough' : 'Right') : 'Miss') };
-    const reason = nothingHeard ? 'nothing was heard this try' : reasonFor(dim, step, instrument, isPercussion);
+    const reason = nothingHeard ? 'nothing was heard this try' : reasonFor(dim, step, instrument);
     return { dim, state: 'not-assessed', text: label + ': Not assessed (' + reason + ')' };
   });
-  if (extras) lines.push({ dim: 'extras', state: 'miss', text: (isPercussion ? 'Extra hits' : 'Extra notes') + ': Miss (' + extras.over + ' more than this step allows)' });
+  if (extras) lines.push({ dim: 'extras', state: 'miss', text: 'Extra notes: Miss (' + extras.over + ' more than this step allows)' });
+  return lines;
+}
+
+// A drum step's lines (assessmentLines above): Hits, Timing, Which drum, and Extra hits when there
+// were too many. Hits comes from the marks when there are some (`verdicts`, one per written hit),
+// else from the `pitch` dim; a step that passed with a hit or two on the wrong drum (minPieceRate
+// below 1) reads "Which drum: Close enough", never "Right" under a wrong-drum mark.
+function drumLines(dims, verdicts, extras, step) {
+  const nothingHeard = Object.keys(dims).length === 0;
+  const notAssessed = (dim, label, reason) => ({ dim, state: 'not-assessed', text: label + ': Not assessed (' + (nothingHeard ? 'nothing was heard this try' : reason) + ')' });
+  const lines = [], marks = verdicts || [];
+  if (marks.length && !nothingHeard) {
+    const missed = marks.filter((v) => v === 'missed').length;
+    lines.push(missed
+      ? { dim: 'hits', state: 'miss', text: 'Hits: Miss (' + missed + ' not played)' }
+      : { dim: 'hits', state: 'ok', text: 'Hits: Right (all played)' });
+  } else if (dims.pitch) lines.push({ dim: 'hits', state: dims.pitch, text: 'Hits: ' + (dims.pitch === 'ok' ? 'Right' : 'Miss') });
+  else if (nothingHeard) lines.push(notAssessed('hits', 'Hits'));
+  const roughly = (...ids) => marks.some((v) => ids.includes(v));
+  if (dims.onset) lines.push({ dim: 'onset', state: dims.onset, text: 'Timing: ' + (dims.onset === 'ok' ? (roughly('early', 'late') ? 'Close enough' : 'Right') : 'Miss') });
+  else lines.push(notAssessed('onset', 'Timing', reasonFor('onset', step)));
+  if (dims.drum) lines.push({ dim: 'drum', state: dims.drum, text: 'Which drum: ' + (dims.drum === 'ok' ? (roughly('wrong') ? 'Close enough' : 'Right') : 'Miss') });
+  else lines.push(notAssessed('drum', 'Which drum', reasonFor('drum')));
+  if (extras) lines.push({ dim: 'extras', state: 'miss', text: 'Extra hits: Miss (' + extras.over + ' more than this step allows)' });
   return lines;
 }
