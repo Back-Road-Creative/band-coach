@@ -1,12 +1,11 @@
 // Part E: the words Practice writes on its canvas under a judged bar ("early",
-// "late") come from the locale tables through the one verdict vocabulary
-// (src/core/verdicts.js), so they follow the language like every other mark.
-// English wording is unchanged.
+// "late") come from the string table through the one verdict vocabulary
+// (src/core/verdicts.js), like every other mark. English wording is unchanged.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { launchPage } from '../helpers/browser.mjs';
 import { HTML_PATH } from '../helpers/html-path.mjs';
-import { en, es } from '../../src/core/i18n.js';
+import { en } from '../../src/core/i18n.js';
 
 const SPY = `
   window.__texts = [];
@@ -35,13 +34,6 @@ test('English: the canvas still says "early" under an early note', async () => {
   assert.equal(en['verdict.lateMark'], 'late');
   const words = await judgedBarWords(null);
   assert.ok(words.includes('early'), 'early is written: ' + JSON.stringify(words.slice(0, 30)));
-});
-
-test('Spanish: the same mark is written in Spanish, never the English word', async () => {
-  assert.ok(es['verdict.earlyMark'] && es['verdict.earlyMark'] !== 'early');
-  const words = await judgedBarWords('es');
-  assert.ok(words.includes(es['verdict.earlyMark']), 'the Spanish word is written: ' + JSON.stringify(words.slice(0, 30)));
-  assert.ok(!words.includes('early') && !words.includes('late'));
 });
 
 // Fix pass 2, item 16: on a 390 px phone the "early"/"late" word under a judged note was about 7 CSS

@@ -36,7 +36,8 @@ async function levelOf(page, mod) {
   return textOf(page, 'levelNum');
 }
 
-// What a learner who had used this device before looks like: another instrument, level 4, dark theme, Spanish.
+// What a learner who had used this device before looks like: another instrument, level 4, dark theme, and Spanish
+// picked (Spanish has since been removed: the profile loads in English).
 const PRIOR = JSON.stringify({ v: 1, mods: { gtr: { level: 4 }, kbd: { level: 5 } }, prefs: { mod: 'gtr', theme: 'dark', locale: 'es' } });
 
 test('Upgrade A: a real 1.9.0 backup restores through the Restore control, and stays after a reload', async (t) => {
@@ -44,7 +45,7 @@ test('Upgrade A: a real 1.9.0 backup restores through the Restore control, and s
     await setLocalStorageItem(page, KEY, PRIOR);
     await page.reload();
     assert.equal(await dataTheme(page), 'dark', 'control: the profile it starts from is dark');
-    assert.equal(await levelOf(page, 'gtr'), 'Nivel 4', 'control: the profile it starts from is at Level 4 on guitar, shown in its Spanish');
+    assert.equal(await levelOf(page, 'gtr'), 'Level 4', 'control: the profile it starts from is at Level 4 on guitar, shown in English');
 
     await go(page, 'settings');
     const dialogs = [];
@@ -54,7 +55,7 @@ test('Upgrade A: a real 1.9.0 backup restores through the Restore control, and s
       page.cdp.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
     });
     await chooseFile(page, 'label[for="backupRestoreInput"]', BACKUP);
-    // The page is in Spanish when the confirm opens and in English once restored, so wait on the stored profile, not on wording.
+    // Wait on the stored profile, not on wording.
     await page.waitFor(`(() => { try { const d = JSON.parse(localStorage.getItem(${JSON.stringify(KEY)})); return d.prefs.locale === 'en' && d.prefs.mod === 'kbd'; } catch (e) { return false; } })()`);
     off();
     assert.deepEqual(dialogs.map((d) => d.type), ['confirm'], 'one restore confirm was raised');
@@ -70,7 +71,6 @@ test('Upgrade A: a real 1.9.0 backup restores through the Restore control, and s
       assert.equal(await textOf(page, 'navInstrument'), 'Instrument: Keyboard', `${when}: chosen instrument shown`);
       assert.equal(await dataTheme(page), null, `${when}: theme is Match system, not the dark it had`);
       assert.equal(await valueOf(page, 'optTheme'), exported.db.prefs.theme, `${when}: theme control`);
-      assert.equal(await valueOf(page, 'optLocale'), exported.db.prefs.locale, `${when}: language control`);
       assert.equal(await valueOf(page, 'optNoteSystem'), exported.db.prefs.noteNaming.system, `${when}: note names control`);
       assert.equal(await valueOf(page, 'optAccidentals'), exported.db.prefs.noteNaming.accidentals, `${when}: accidentals control`);
       assert.equal(await levelOf(page, 'gtr'), 'Level 1', `${when}: guitar back at the backup's level, not Level 4`);

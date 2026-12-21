@@ -443,11 +443,12 @@ and the unit tests named below:
 - **J-F3** Practice, Rhythm reading on a 390 px phone: the "early" and "late" words under a judged bar
   are at least 12 CSS px.
 - **J-F4** Every preset, both hands: no ring of the kit picture runs through the hi-hat's "open" or
-  "pedal" word; in Spanish the "next" tag holds "después" (`tests/unit/play-view-tags.test.mjs`).
+  "pedal" word; the "next" tag is as wide as its word (`tests/unit/play-view-tags.test.mjs`).
 - **J-F5** A screen refresh that lands several beats late still checks each beat it jumped over, and a
   wrong drum on one of them is caught (`tests/unit/cue-follow.test.mjs`).
-- **J-F6** Spanish: "Tocarlo en…", the drum kit help, "Así funciona:", "apoyatura" and the bar lines come
-  from the tables; English reads as before (`tests/unit/i18n-drum-words.test.mjs`).
+- **J-F6** "Play it on…", the drum kit help, "How this one works:", "flam" and the bar lines come from
+  the string table; English reads as before (`tests/unit/i18n-drum-words.test.mjs`). (Spanish, which
+  this journey once checked, was removed.)
 
 ## Known gaps
 

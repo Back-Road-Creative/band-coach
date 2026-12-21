@@ -33,7 +33,6 @@ import { setNoteNaming, name as noteNameFor } from './core/note-names.js';
 import { freqToMidi, midiToFreq, sanitizeA4, setReferencePitch, referencePitch } from './core/pitch.js';
 import { t, t as tl, en, setLocale, LOCALES } from './core/i18n.js';
 import DETECTION_FIGURES from './core/detection-figures.json';
-import { levelLabel, levelNumLabel } from './core/level-names.js';
 import { micErrorMessage } from './core/mic-error.js';
 import { CLEF_PATHS } from './notation/glyphs.js';
 import { yin } from './audio/yin.js';
@@ -144,10 +143,8 @@ import { register as registerPathway } from './ui/pathway.js';
   // lives here; the English text is left in the HTML too as the pre-JS/no-JS
   // fallback, and this only overwrites it with the identical string today.
   function applyStaticLabels(root) { root.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); }); }
-  // Language pick (Settings > Language, DB.prefs.locale): switches t(), <html lang>, the static labels and the nav landmark name. Text drawn once (the options list, the instrument sheet) is redrawn by the language control's handler; the rest picks the new language up the next time it is drawn.
-  // Settings' two filled-in lines (storage kept, copy age) are set once on open, so a
-  // language switch made from Settings redoes them in the new language.
-  // Settings > How this works: the measured per-family detection scores, from the generated src/core/detection-figures.json (the same numbers docs/capabilities.md shows). Rebuilt on a language switch.
+  // The language (DB.prefs.locale; English is the only one, src/core/i18n.js LOCALES) is applied at start-up and after a restore: t(), <html lang>, the static labels and the nav landmark name.
+  // Settings > How this works: the measured per-family detection scores, from the generated src/core/detection-figures.json (the same numbers docs/capabilities.md shows).
   function renderDetectionFigures() { const ul = $('detectionFiguresList'); ul.textContent = ''; const FIGURE_NAMES = { keys: t('settings.figKeys'), fretted: t('settings.figFretted'), bowed: t('settings.figBowed'), wind: t('settings.figWind'), brass: t('settings.figBrass'), 'free-reed': t('settings.figFreeReed'), voice: t('settings.figVoice') }; DETECTION_FIGURES.families.forEach(f => { const li = document.createElement('li'); li.textContent = t('settings.figRow', { family: FIGURE_NAMES[f.family], score: f.meanF1.toFixed(3) }); ul.appendChild(li); }); }
   function applyLocale(code) { setLocale(code); document.documentElement.lang = code; applyStaticLabels(document); renderDetectionFigures(); $('mainNav').setAttribute('aria-label', t('nav.label')); $('playBtn').textContent = t(!sess ? 'stage.start' : paused ? 'stage.resume' : 'stage.pause'); if (!$('settingsView').hidden) { refreshKeepStatus(); refreshCopyAge(); } }
   const deafWindow = createDeafWindow({ now: () => performance.now() });
@@ -595,8 +592,8 @@ import { register as registerPathway } from './ui/pathway.js';
 
   // K4: "Everything, faster (k)" anchors on the last level WITHOUT a `stage`
   // (level 15/16 carry one) so appending a staged level never re-anchors it.
-  // Level names stay English in the records; shown through the active language (src/core/level-names.js).
-  const lvName = n => levelLabel(n, DB && DB.prefs && DB.prefs.locale), lvNum = n => levelNumLabel(n, DB && DB.prefs && DB.prefs.locale);
+  // A level's name is the English name in its record; its number reads "Level N".
+  const lvName = n => n, lvNum = n => 'Level ' + n;
   function levelDef(mod, L) { const T = MODS[mod].levels; if (L <= T.length) return T[L - 1]; const k = L - T.length, unstaged = T.filter(x => !x.stage), last = unstaged.length ? unstaged[unstaged.length - 1] : T[T.length - 1]; return { name: 'Everything, faster (' + k + ')', task: 'mix', limit: Math.max(2.5, (last.limit || 8) - 0.75 * k), bpm: Math.min(120, (last.bpm || 72) + 6 * k), fast: true }; }
   function activeItems(mod, L) { const T = MODS[mod].levels, out = []; for (let i = 0; i < Math.min(L, T.length); i++) (T[i].add || []).forEach(id => out.push(id)); return out; }
   // The saved setup a string item is played on, the one Songs arranges for (instrumentSetup): the tuning (an alternate
@@ -2875,7 +2872,6 @@ import { register as registerPathway } from './ui/pathway.js';
   function applyTheme(t) { if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); }
   $('optTheme').addEventListener('change', function () { DB.prefs.theme = this.value; applyTheme(this.value); applyAccent(); save(); });
   // The idle coach line was written in the old language; rewrite it (only it: a live session's line is left as is).
-  $('optLocale').addEventListener('change', function () { const idle = $('coach').textContent === idleCoachLine(); DB.prefs.locale = LOCALES.some(l => l.code === this.value) ? this.value : 'en'; applyLocale(DB.prefs.locale); if (idle) $('coach').textContent = idleCoachLine(); rebuildPicker(); updateNavInstrumentLabel(); renderOpts(); ioRefresh(); showAll(); save(); });
   function applyNoteNaming() { DB.prefs.noteNaming = { system: $('optNoteSystem').value, accidentals: $('optAccidentals').value }; setNoteNaming(DB.prefs.noteNaming); save(); showAll(); }
   $('optA4').addEventListener('change', function () { DB.prefs.a4 = sanitizeA4(Number(this.value)); setReferencePitch(DB.prefs.a4); this.value = DB.prefs.a4; save(); });
   $('optNoteSystem').addEventListener('change', applyNoteNaming); $('optAccidentals').addEventListener('change', applyNoteNaming);
@@ -2955,8 +2951,6 @@ import { register as registerPathway } from './ui/pathway.js';
   function focusNavInstrument() { const b = $('navInstrument'); if (b) b.focus(); }
   // A tool panel (Ear training / How to play it / Music theory) opened from the sheet announces itself the way the nav screens do (F2): focus lands on its heading.
   function focusPanelHeading() { const h = $('panelHost').querySelector('h2'); if (h) { if (!h.hasAttribute('tabindex')) h.tabIndex = -1; h.focus(); } else focusNavInstrument(); }
-  // Locale switch: the sheet's labels are written once by buildPicker, so redraw it and put the pressed state back (setMod/openPanel only ever set it, never rebuild).
-  function rebuildPicker() { const box = $('picker'), on = box.querySelector('button[aria-pressed="true"]'), key = on && (on.dataset.mod ? 'mod' : 'panel'), id = on && (on.dataset.mod || on.dataset.panel); box.replaceChildren(); buildPicker(); if (on) box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset[key] === id))); }
   function buildPicker() {
     const box = $('picker'), instrumentIds = MOD_IDS.filter(m => TOOL_MOD_IDS.indexOf(m) < 0), toolIds = TOOL_MOD_IDS.concat(Object.keys(TOOLS)), children = variantChildrenByParent();
     // Escape closes the sheet from anywhere inside it and puts focus back on the nav Instrument button (the other dismissible surfaces -- panels, the break card -- already do).
@@ -3063,7 +3057,7 @@ import { register as registerPathway } from './ui/pathway.js';
   function applyProfile(db) {
     const priorLatencyMs = DB && DB.latencyMs;
     modelNow = Date.now(); DB = sanitizeDB(db, undefined, modelNow); DB.latencyMs = num(priorLatencyMs, DB.latencyMs, 0, 300); if (!Array.isArray(DB.custom)) DB.custom = [];
-    $('optNames').checked = DB.prefs.names; applyStand(); $('optTheme').value = DB.prefs.theme; applyTheme(DB.prefs.theme); $('optLocale').value = DB.prefs.locale; applyLocale(DB.prefs.locale); setNoteNaming(DB.prefs.noteNaming); setReferencePitch(DB.prefs.a4); $('optNoteSystem').value = DB.prefs.noteNaming.system; $('optAccidentals').value = DB.prefs.noteNaming.accidentals; $('optA4').value = DB.prefs.a4; setMod(DB.prefs.mod);
+    $('optNames').checked = DB.prefs.names; applyStand(); $('optTheme').value = DB.prefs.theme; applyTheme(DB.prefs.theme); applyLocale(DB.prefs.locale); setNoteNaming(DB.prefs.noteNaming); setReferencePitch(DB.prefs.a4); $('optNoteSystem').value = DB.prefs.noteNaming.system; $('optAccidentals').value = DB.prefs.noteNaming.accidentals; $('optA4').value = DB.prefs.a4; setMod(DB.prefs.mod);
   }
   let restoreUndoProfile = null;
   $('restoreUndoBtn').addEventListener('click', () => {
@@ -3325,7 +3319,7 @@ import { register as registerPathway } from './ui/pathway.js';
     updateNavState();
   }
   // A boot step that throws used to leave a blank or half-wired page with no word to the learner; say so, with the error text, instead (and record it, so the error log, console and release gate see the failed boot too).
-  try { loadDB(); applyLocale(DB.prefs.locale); if (!Array.isArray(DB.custom)) DB.custom = []; $('optNames').checked = DB.prefs.names; applyStand(); $('optTheme').value = DB.prefs.theme; $('optLocale').value = DB.prefs.locale; applyTheme(DB.prefs.theme); $('optNoteSystem').value = DB.prefs.noteNaming.system; $('optAccidentals').value = DB.prefs.noteNaming.accidentals; $('optA4').value = DB.prefs.a4; buildPicker(); pickerAsSheet = hasSavedMod; instrumentChosen = hasSavedMod; setInstrumentSheetOpen(!hasSavedMod); buildNav(); setMod(mod); if (loadedCorrupt) { let kept = null; try { kept = store.storage.getItem(KEY + '.corrupt'); } catch (e) {} showBackupNudge(t('side.dataUnreadable'), kept); } booting = false; requestAnimationFrame(frame);
+  try { loadDB(); applyLocale(DB.prefs.locale); if (!Array.isArray(DB.custom)) DB.custom = []; $('optNames').checked = DB.prefs.names; applyStand(); $('optTheme').value = DB.prefs.theme; applyTheme(DB.prefs.theme); $('optNoteSystem').value = DB.prefs.noteNaming.system; $('optAccidentals').value = DB.prefs.noteNaming.accidentals; $('optA4').value = DB.prefs.a4; buildPicker(); pickerAsSheet = hasSavedMod; instrumentChosen = hasSavedMod; setInstrumentSheetOpen(!hasSavedMod); buildNav(); setMod(mod); if (loadedCorrupt) { let kept = null; try { kept = store.storage.getItem(KEY + '.corrupt'); } catch (e) {} showBackupNudge(t('side.dataUnreadable'), kept); } booting = false; requestAnimationFrame(frame);
     if (store.blocked) { saveFailedShown = true; $('settingsSay').textContent = t('storage.saveFailed'); $('mainSay').textContent = t('storage.saveFailed'); }
   } catch (e) { recordError('boot', e); const p = document.createElement('div'); p.id = 'bootFailed'; p.setAttribute('role', 'alert'); p.style.cssText = 'padding:12px;margin:8px;border:2px solid #c0392b;background:#fff;color:#111'; p.textContent = t('boot.failed', { error: (e && e.message) || String(e) }); document.body.insertBefore(p, document.body.firstChild); }
   const hook = !__DEBUG_HOOK__ ? null : { state: () => S, db: () => DB, sess: () => sess, task: () => task, cur: cur, note: onNote, answer: answer, tap: onTap, bar: () => bar, playing: () => playing, setMod: setMod, testSource: testSource, heard: () => heard, yin: yin, cap: () => cap, tuner: () => tunerState, tunerLock: () => tunerLock, deaf: () => deafWindow.isDeaf(), deafUntil: () => deafWindow.until(), exportProgress: doExportProgress, importProgress: doImportProgress, audioNow: audioNow, modelNow: () => modelNow, plan: () => sessionPlan, planProgress: () => planProgress,

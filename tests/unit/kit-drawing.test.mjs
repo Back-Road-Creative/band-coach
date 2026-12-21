@@ -4,7 +4,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { kitLayout, kitGroup, pieceIcon } from '../../src/instruments/how/drum-kit.js';
 import { PIECES } from '../../src/instruments/drum-kit.js';
-import { en, es, t, setLocale } from '../../src/core/i18n.js';
+import { en, t, setLocale } from '../../src/core/i18n.js';
 
 afterEach(() => setLocale('en'));
 
@@ -37,14 +37,9 @@ test('no two pieces overlap except the tab on the hi-hat disc, and every piece s
 });
 
 test('one name per piece: the piece list reads the same table as the set-up checklist, with no second spelling', () => {
-  for (const loc of ['en', 'es']) {
-    setLocale(loc);
-    for (const p of PIECES) assert.equal(p.name, t('kit.piece.' + p.id), loc + ' ' + p.id);
-  }
-  setLocale('en');
+  for (const p of PIECES) assert.equal(p.name, t('kit.piece.' + p.id), p.id);
   assert.deepEqual(PIECES.map(p => p.name), ['Kick', 'Snare', 'Hi-hat closed', 'Hi-hat pedal', 'Hi-hat open', 'Floor tom', 'Mid tom', 'High tom', 'Crash', 'Ride']);
   assert.deepEqual(Object.keys(en).filter(k => k.startsWith('kit.name.')), [], 'the second table of names is gone (en)');
-  assert.deepEqual(Object.keys(es).filter(k => k.startsWith('kit.name.')), [], 'the second table of names is gone (es)');
 });
 
 test('every piece has an icon, and the pedal and the open hi-hat do not share one', () => {
@@ -70,16 +65,12 @@ test('a saved layout is read as saved: a moved disc does not drag the tab or ped
   assert.ok(Math.abs(at(l, 'snare').r - at(before, 'snare').r * 1.2) < 1e-9);
 });
 
-test('one table of on-drawing words: a piece reads the same on the set-up sheet, the panel and the trainer, in both languages', async () => {
+test('one table of on-drawing words: a piece reads the same on the set-up sheet, the panel and the trainer', async () => {
   const { kitWord, kitLines } = await import('../../src/instruments/how/drum-kit.js');
-  for (const loc of ['en', 'es']) {
-    setLocale(loc);
-    for (const p of PIECES) {
-      assert.equal(kitWord(p.id), t(({ 'hihat-closed': 'kit.draw.hihat', 'hihat-open': 'kit.draw.open', 'hihat-pedal': 'kit.draw.pedal' })[p.id] || 'kit.piece.' + p.id), loc + ' ' + p.id);
-      assert.equal(kitLines(p.id).join(' '), kitWord(p.id), loc + ' ' + p.id + ' lines read as the word');
-    }
+  for (const p of PIECES) {
+    assert.equal(kitWord(p.id), t(({ 'hihat-closed': 'kit.draw.hihat', 'hihat-open': 'kit.draw.open', 'hihat-pedal': 'kit.draw.pedal' })[p.id] || 'kit.piece.' + p.id), p.id);
+    assert.equal(kitLines(p.id).join(' '), kitWord(p.id), p.id + ' lines read as the word');
   }
-  setLocale('en');
   assert.deepEqual(kitLines('tom-mid'), ['Mid', 'tom']);
   assert.deepEqual(kitLines('snare'), ['Snare']);
 });

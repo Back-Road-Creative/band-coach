@@ -16,7 +16,7 @@ import { drawIndex } from '../../src/core/strings.js';
 import { learnPad, kitNoteFor, sanitizeKitPrefs, LEARN_VERSION } from '../../src/instruments/how/kit-presets.js';
 import { kitLayout } from '../../src/instruments/how/drum-kit.js';
 import { pieceForMidi, PIECES } from '../../src/instruments/drum-kit.js';
-import { setLocale } from '../../src/core/i18n.js';
+import { setLocale, registerLocale, en as EN } from '../../src/core/i18n.js';
 import { byId } from '../../src/instruments/index.js';
 
 const song = starterSongs[0];
@@ -89,15 +89,17 @@ test('hidden drums: the cues still ask for them, and the kit picture brings each
   for (const p of pieces) assert.ok(drawn.includes(p), p + ' is drawn though hidden');
 });
 
-test('language changes the spoken labels and nothing else', () => {
+// English is the only language that ships; a registered table stands in for one added later.
+test('the string table changes the spoken labels and nothing else', () => {
   const en = cuesFor(groove, byId['drum-kit']).list, enG = cuesFor(song, byId.gtr).list;
-  setLocale('es');
+  registerLocale('xx', Object.fromEntries(Object.entries(EN).filter(([k]) => k.startsWith('cue.') || k.startsWith('kit.piece.')).map(([k, v]) => [k, 'XX ' + v])));
+  setLocale('xx');
   try {
-    const es = cuesFor(groove, byId['drum-kit']).list, esG = cuesFor(song, byId.gtr).list;
-    assert.deepEqual(strip(es), strip(en));
-    assert.deepEqual(strip(esG), strip(enG));
-    assert.notEqual(es.cues[0].label, en.cues[0].label);
-    assert.match(esG.cues.find((c) => c.targets[0].fret != null).label, /^Cuerda /);
+    const xx = cuesFor(groove, byId['drum-kit']).list, xxG = cuesFor(song, byId.gtr).list;
+    assert.deepEqual(strip(xx), strip(en));
+    assert.deepEqual(strip(xxG), strip(enG));
+    assert.notEqual(xx.cues[0].label, en.cues[0].label);
+    assert.match(xxG.cues.find((c) => c.targets[0].fret != null).label, /^XX String /);
   } finally { setLocale('en'); }
   assert.match(enG.cues.find((c) => c.targets[0].fret != null).label, /^String /);
 });

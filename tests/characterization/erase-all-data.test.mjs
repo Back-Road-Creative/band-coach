@@ -60,10 +60,3 @@ test('cancelling leaves everything exactly as it was', async (t) => {
   assert.equal(await page.evaluate(keys), before);
   assert.ok((await page.evaluate(dbs)).includes('bandcoach-songs'));
 });
-
-test('the button reads in Spanish', async (t) => {
-  const page = await launchPage(HTML_PATH, { initScript: SEED('false') });
-  t.after(() => page.close());
-  await page.evaluate("(() => { const s = document.getElementById('optLocale'); s.value = 'es'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
-  assert.equal(await page.evaluate("document.getElementById('eraseAllBtn').textContent"), 'Borrar todos mis datos');
-});

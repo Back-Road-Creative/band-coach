@@ -24,13 +24,6 @@ test('a new version taking over shows the reload notice', async (t) => {
   assert.deepEqual(await page.evaluate('window.__coach.errors ? window.__coach.errors() : []'), []);
 });
 
-test('the reload notice is in Spanish when the app is', async (t) => {
-  const page = await launchPage(HTML_PATH, { initScript: fakeSw('{}') + "localStorage.setItem('bandcoach.v1', JSON.stringify({ prefs: { locale: 'es', mod: 'kbd' } }));" });
-  t.after(() => page.close());
-  await page.evaluate('window.__swChange()');
-  assert.match((await page.evaluate(notice)).text, /nueva versi/i);
-});
-
 test('the first install is not announced as an update', async (t) => {
   const page = await launchPage(HTML_PATH, { initScript: fakeSw('null') + "localStorage.setItem('bandcoach.v1', JSON.stringify({ prefs: { mod: 'kbd' } }));" });
   t.after(() => page.close());

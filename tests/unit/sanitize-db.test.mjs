@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { sanitizeDB } from '../../src/core/sanitize-db.js';
 import { sanitizePanelData } from '../../src/ui/panels.js';
 import { EVENT_VERSION, EVENT_HISTORY_MAX } from '../../src/core/learning-events.js';
+import { LOCALES } from '../../src/core/i18n.js';
 
 const MODS = { kbd: {}, gtr: {}, voice: {}, harp: {} };
 const deps = {
@@ -18,7 +19,7 @@ const deps = {
   MOD_IDS: Object.keys(MODS),
   WIND_KINDS: { c: [], bb: [], eb: [] },
   VOICE_KINDS: { low: [], mid: [], high: [] },
-  LOCALES: [{ code: 'en' }, { code: 'es' }],
+  LOCALES, // the app's own list: English only since Spanish was removed
   NOTATE_MOD_IDS: ['kbd', 'gtr', 'voice'],
   sanitizeModel: (m) => ({ m }),
   sanitizePanelData,
@@ -52,16 +53,26 @@ test('"mine" is only a valid voice when a voice range is saved', () => {
 });
 
 test('real values still pass through', () => {
-  const d = run({ prefs: { mod: 'harp', wind: 'eb', voice: 'high', theme: 'dark', locale: 'es', kbdHands: 'left', sessionMinutes: 10, harpKey: 5, notate: { kbd: 'staff', gtr: 'both', voice: 'nope' } } });
+  const d = run({ prefs: { mod: 'harp', wind: 'eb', voice: 'high', theme: 'dark', locale: 'en', kbdHands: 'left', sessionMinutes: 10, harpKey: 5, notate: { kbd: 'staff', gtr: 'both', voice: 'nope' } } });
   assert.equal(d.prefs.mod, 'harp');
   assert.equal(d.prefs.wind, 'eb');
   assert.equal(d.prefs.voice, 'high');
   assert.equal(d.prefs.theme, 'dark');
-  assert.equal(d.prefs.locale, 'es');
+  assert.equal(d.prefs.locale, 'en');
   assert.equal(d.prefs.kbdHands, 'left');
   assert.equal(d.prefs.sessionMinutes, 10);
   assert.equal(d.prefs.harpKey, 5);
   assert.deepEqual(d.prefs.notate, { kbd: 'staff', gtr: 'both', voice: 'names' });
+});
+
+// Spanish was removed (it was half-done and unreviewed). A profile or backup an older
+// version saved with Spanish picked still loads, in English.
+test('a saved language of Spanish (es) from an older version loads as English', () => {
+  const d = run({ prefs: { mod: 'gtr', theme: 'dark', locale: 'es' } });
+  assert.equal(d.prefs.locale, 'en');
+  assert.equal(d.prefs.mod, 'gtr', 'the rest of the profile is kept');
+  assert.equal(d.prefs.theme, 'dark');
+  assert.equal(run(d).prefs.locale, 'en', 'stable on a second pass');
 });
 
 test('theme, locale, hands, session length and note naming fall back on unknown values', () => {
@@ -144,7 +155,7 @@ test('seeded sweep: never throws, always the full prefs shape, stable on a secon
     assert.ok(Object.prototype.hasOwnProperty.call(deps.WIND_KINDS, d.prefs.wind));
     assert.ok(['low', 'mid', 'high', 'mine'].includes(d.prefs.voice));
     assert.ok(['system', 'light', 'dark'].includes(d.prefs.theme));
-    assert.ok(['en', 'es'].includes(d.prefs.locale));
+    assert.equal(d.prefs.locale, 'en');
     assert.ok(['both', 'right', 'left'].includes(d.prefs.kbdHands));
     assert.ok([null, 5, 10, 15].includes(d.prefs.sessionMinutes));
     assert.equal(typeof d.prefs.names, 'boolean');

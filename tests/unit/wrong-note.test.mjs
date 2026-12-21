@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { wrongNoteHint } from '../../src/core/wrong-note.js';
 import { pcKeyFor, PCKEYS } from '../../src/core/pckeys.js';
-import { setLocale, en, es } from '../../src/core/i18n.js';
 
 // gap = target - heard. Rows: [policy, fretted, heard, target, expected, why]. Every
 // word is the one app.js already used for a wrong note before this module existed.
@@ -111,20 +110,4 @@ test('pcKeyFor is the reverse of PCKEYS and undefined off the map', () => {
   assert.equal(pcKeyFor(30), undefined);
   // a target with no computer key gets no "Press"
   assert.doesNotMatch(wrongNoteHint({ heardMidi: 82, targetMidi: 80, policy: 'exact', fretted: false, input: 'computer-key' }), /Press/);
-});
-
-test('es locale returns Spanish for the new hints', () => {
-  setLocale('es');
-  try {
-    assert.match(wrongNoteHint(ENG), /una tecla blanca a la izquierda/);
-    assert.match(wrongNoteHint({ ...ENG, heardMidi: 64 }), /dos teclas blancas/);
-    assert.match(wrongNoteHint({ ...ENG, input: 'computer-key' }), /Pulsa A\./);
-    assert.doesNotMatch(wrongNoteHint(ENG), /white|left/);
-  } finally { setLocale('en'); }
-});
-
-test('every wrongNote string exists in en and es', () => {
-  const ids = Object.keys(en).filter(k => k.startsWith('wrongNote.'));
-  assert.ok(ids.length >= 14);
-  for (const id of ids) assert.equal(typeof es[id], 'string', id);
 });

@@ -1,12 +1,12 @@
-// Play Along's own wording must go through t(), so Español shows Spanish (its older labels,
-// status lines and errors were English literals). Scans src/ui/playalong.js for string literals
-// that put English words on screen, checks every playalong.* key it uses is in en and es with the
-// same {params}, and that each call site passes exactly the params its string declares.
+// Play Along's own wording must go through t() (its older labels, status lines and errors were
+// English literals). Scans src/ui/playalong.js for string literals that put English words on
+// screen, checks every playalong.* key it uses is in the table, and that each call site passes
+// exactly the params its string declares.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { en, es } from '../../src/core/i18n.js';
+import { en } from '../../src/core/i18n.js';
 
 const SRC = readFileSync(fileURLToPath(new URL('../../src/ui/playalong.js', import.meta.url)), 'utf8');
 const CODE = SRC.replace(/\/\*[\s\S]*?\*\/|(^|[^:'"])\/\/[^\n]*/g, '$1'); // comments are not shown
@@ -55,13 +55,10 @@ test('every api.say() in Play Along passes t()', () => {
 const params = (s) => [...new Set([...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort();
 const used = new Set([...SRC.matchAll(/'(playalong\.[\w.]+)'/g)].map((m) => m[1])); // t(), tx() and t(cond ? 'a' : 'b')
 
-test('every playalong.* key is in en and es with the same {params}, Spanish, and used', () => {
+test('every playalong.* key used is in the table, and every one in the table is used', () => {
   assert.ok(used.size >= 30, 'used ' + used.size);
   for (const k of used) {
     assert.equal(typeof en[k], 'string', 'en missing ' + k);
-    assert.equal(typeof es[k], 'string', 'es missing ' + k);
-    assert.deepEqual(params(es[k]), params(en[k]), 'param mismatch ' + k);
-    assert.notEqual(es[k], en[k], 'es is still English for ' + k);
   }
   for (const k of Object.keys(en)) if (k.startsWith('playalong.')) assert.ok(used.has(k), 'unused key ' + k);
 });

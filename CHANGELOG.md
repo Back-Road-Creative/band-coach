@@ -5,6 +5,7 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- Change: Spanish is removed (English only) because it was half-done, unreviewed, and every change had to add it; a saved Spanish choice or backup loads in English.
 - Fix: under a capo, the Songs fretboard now names each string by the note it sounds with the capo on,
   as Practice does; the strip, the tab and the chord words follow the same rule.
 - Fix: chord boxes and chord shapes follow your capo and alternate tuning (before, a capo left the box
@@ -85,14 +86,10 @@ summary of that release's notes; the full list is on the release page.
   timing as "Right" and add "Extra hits: Miss (N more than this step allows)", and on drums with
   **Wait for me** off one line says the extra hits failed it. Pass and fail are unchanged.
 - Fix: a microphone sound the judge forgives no longer takes the last hit's mark off the drum picture.
-- Fix: the hi-hat's dashed "next" ring no longer runs through the "open" word, on any layout or hand;
-  the "next" tag fits "después" in Spanish.
+- Fix: the hi-hat's dashed "next" ring no longer runs through the "open" word, on any layout or hand.
 - Fix: picking the "4 drums, 3 cymbals (electronic)" layout sets the kit type to Electronic.
 - Fix: the drum view's safety check now looks at every beat, even when the browser tab stalls.
 - Fix: Practice's "early" and "late" words under a rhythm bar are at least 12 px on a phone.
-- Change: in Spanish, the "Play it on…" heading, the drum kit's help, the word "flam" and the lines
-  after a drum or rhythm bar ("2 missed", "wanted … heard …", "Clean bar. Average … ms early.") are
-  translated.
 - New (Windows app): the shell can separate a song into drums, bass, vocals and other on the
   CPU, fully offline, and give back the song without the parts you mute. It runs Deezer's
   Spleeter 4-stem models (MIT) on onnxruntime-node in a utility process; the page reaches it

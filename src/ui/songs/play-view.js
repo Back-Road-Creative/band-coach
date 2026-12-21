@@ -41,7 +41,7 @@ export function kitPicture(layout, inStep) {
   const parts = drawKit(svg, layout, { shape: {}, icon: {}, text: {} }), marks = {};
   // The play view's names are drawn a touch larger than the set-up sheet's (kit units, not CSS px).
   for (const p of layout) if (parts.text[p.id] && !(p.shape === 'tab' || p.id === 'hihat-pedal')) parts.text[p.id].setAttribute('font-size', '0.044');
-  // The "next" tag: 0.12 wide, or wider for a longer word ("después").
+  // The "next" tag: 0.12 wide, or wider for a longer word (another language).
   const TW = Math.max(0.12, t('play.nextTag').length * 0.026);
   const half = (q) => (q.r !== undefined ? [q.r, q.r] : [q.w / 2, q.h / 2]);
   // The tag goes above, below, right or left of the ring: the first spot in the frame that covers nothing the step plays.
@@ -175,7 +175,7 @@ function stampDrawn(svg, state) {
 function nextTag(x, y, word = 'play.nextTag') {
   const g = mk('g', { class: 'play-next-tag on' }), label = mk('text', { x, y: y + 5, 'text-anchor': 'middle', 'font-size': 13 });
   label.textContent = t(word);
-  // As wide as its word ("después" is wider than "next").
+  // As wide as its word (a longer word in another language).
   const w = Math.max(TAG_W, Math.ceil(label.textContent.length * 7.2) + 8);
   g.append(mk('rect', { x: x - w / 2, y: y - TAG_H / 2, width: w, height: TAG_H, rx: 4 }), label);
   return g;

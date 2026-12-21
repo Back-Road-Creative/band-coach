@@ -25,10 +25,9 @@ test('docs/capabilities.md tables and per-song line equal the figures file', () 
   assert.ok(flat.includes(songs), 'per-song line does not equal the figures file');
 });
 
-test('Settings > How this works shows every family row and the caveat, in English and Spanish', async (t) => {
-  for (const [locale, caveat, intro] of [['en', /not a real microphone/, /0 to 1/], ['es', /micrófono real/, /0 a 1/]]) {
-    const initScript = `localStorage.setItem('bandcoach.v1', JSON.stringify({ prefs: { locale: '${locale}' } }));`;
-    const page = await launchPage(HTML_PATH, { initScript });
+test('Settings > How this works shows every family row and the caveat', async (t) => {
+  for (const [locale, caveat, intro] of [['en', /not a real microphone/, /0 to 1/]]) {
+    const page = await launchPage(HTML_PATH);
     t.after(() => page.close());
     await page.evaluate("document.querySelector('#mainNav button[data-route=\"settings\"]').click()");
     const rows = await page.evaluate("[...document.querySelectorAll('#detectionFigures li')].map(l => l.textContent)");

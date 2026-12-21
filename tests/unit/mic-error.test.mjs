@@ -2,12 +2,10 @@
 // went wrong. Every failure used to say "allow it in the browser", which sends
 // a learner with no microphone, or one held by a call app, to a permission
 // setting that was never the problem.
-import { test, afterEach } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { micErrorMessage } from '../../src/core/mic-error.js';
-import { setLocale, en, es } from '../../src/core/i18n.js';
-
-afterEach(() => setLocale('en'));
+import { en } from '../../src/core/i18n.js';
 
 const named = (name) => Object.assign(new Error(name), { name });
 const CAUSES = { NotAllowedError: 'blocked', NotFoundError: 'notFound', NotReadableError: 'busy', OverconstrainedError: 'constraints', SecurityError: 'insecure', NoAudioContext: 'noAudio' };
@@ -35,10 +33,3 @@ test('the causes read differently from each other and say what to do', () => {
   assert.equal(new Set(all).size, all.length, 'seven causes, seven different sentences');
 });
 
-test('Spanish is served for every cause when that locale is on', () => {
-  setLocale('es');
-  for (const n of [...Object.keys(CAUSES), 'Whatever']) {
-    const m = micErrorMessage(named(n));
-    assert.ok(Object.values(es).includes(m) && !Object.values(en).includes(m), n + ' not in Spanish: ' + m);
-  }
-});
