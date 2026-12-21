@@ -188,10 +188,7 @@ test('with a MIDI kit connected, a microphone hit does not release a held cue', 
   const p = await pic(page);
   assert.deepEqual([p.cue, p.waiting], ['0', 'Waiting for: Hi-hat closed + Kick'], 'the room sound did not release it');
   await page.evaluate(hit('kick', 'hihat-closed'));
-  try { await page.waitFor(`${KIT}.dataset.cue === '1'`, 3000); } catch (e) {
-    console.log('DIAG after', JSON.stringify(await page.evaluate(`({ d: window.__songsDiag(), cue: ${KIT}.dataset.cue, now: ${KIT}.dataset.now, waiting: (document.querySelector('.panel-songs-waiting') || {}).textContent, ex: null })`)), JSON.stringify(page.exceptions));
-    throw e;
-  }
+  await page.waitFor(`${KIT}.dataset.cue === '1'`, 3000);
   assert.deepEqual(page.exceptions, []);
 });
 
