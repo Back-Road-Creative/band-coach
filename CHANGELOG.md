@@ -5,6 +5,82 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- Fix: a try's result shows once, in the lesson. The line above the panel still carries it for screen
+  readers, but no longer repeats it on screen or pushes the page down.
+- Fix: on a phone, Practice's fret numbers and the note name inside a dot are at least 10 px (they were
+  about 6.5), and the dot grows to hold its name.
+- Fix: text that used a typed double hyphen ("your first sitting here -- play what the screen asks", the
+  kit's "heard -- start an exercise" line, the range test and theory and pathway lines) uses a real dash.
+- New: a preview of `main` at `/band-coach/preview/`, published on every push to `main` that passes
+  CI, so the next version can be tried on a phone before release. It says PREVIEW on every screen,
+  keeps its own progress and songs apart from the released app (neither one's Erase all touches the
+  other), and never offers an update. A push to `main` leaves the live copy exactly as released.
+  `docs/real-use-run-sheet.md` runs the release's nine real-use rows on it in one sitting.
+- Fix: a Songs try's marks row ("How each note went") and Wait for me's line keep their place from
+  the start (an empty row at rest, the try's marks after it, with the result line on top), so pressing
+  Your turn, the marks coming in and the try ending no longer push the Learn / Rehearse / Check row
+  and the buttons under it down.
+- Change: Check draws no strip during a try; the count-in is heard and "Counting in…" shows under
+  Your turn (the strip used to show the count-in and then disappear).
+- Fix: a drum step's result no longer reads "Notes: Miss" beside "Which drum: Right". It lists
+  **Hits** with how many were not played ("Hits: Miss (1 not played)"), Timing and Which drum ("Close enough" when
+  it passed with a hit on the wrong drum), and drops Notes, Holding notes and In tune, which never
+  apply to drums.
+- Fix: on a phone the fixed Play it / Your turn / Next bar no longer covers Export, Share, Save a
+  copy, Print, Download sheet or the song library at the bottom of the page, and the blank band it
+  left inside the lesson is gone.
+- Fix: changing the kit in Set up my kit (layout, type, left-handed, pieces) redraws an open Songs
+  lesson's kit picture at once.
+- Fix: Practice's fretboard string names are readable on a phone (at least 11 px, they were about 7),
+  still clear of the open-string dot.
+- Change: Add a song's box reads "Recording file has more than one note at a time": it only changes
+  how a recording file is written down.
+- Change: left-handed guitar, bass, ukulele, mandolin, banjo and bowed strings now show the usual left-handed view, flipped left to right (nut and first fret on the right, string 1 still on top), in Practice, Songs, the chord boxes (low string on the right) and How to play it; the Songs strip keeps string 1 on top.
+- Change: Spanish is removed (English only) because it was half-done, unreviewed, and every change had to add it; a saved Spanish choice or backup loads in English.
+- Fix: the banjo's short 5th string is drawn the same way everywhere: Practice's fretboard starts it
+  at the 5th fret (and never shows a fretted note on it), and How to play it gives it no cells for
+  frets 1 to 4, as Songs already did.
+- Fix: in Practice the open-string dot no longer crowds the end of its string's label on a phone.
+- Fix: on a wide screen the Songs kit picture uses the panel's width (up to 860 px, held to the
+  screen's height) instead of 560 px; High tom, Mid tom and Floor tom are written on two lines inside
+  their rims instead of running over them.
+- Fix: the Songs kit picture's hidden "next" tags no longer carry the word; only the tags on show do.
+- Fix: Practice on drums no longer has an empty dark band above the kit on a phone.
+- Change: the instrument cards and the "How this one works" line no longer show "Chart not yet
+  checked" or "Not yet checked by a player".
+- Change: Settings > How this works says in one sentence what note detection was measured on,
+  instead of a list of raw scores (the figures stay in docs/capabilities.md).
+- Change: guitar, bass and the other fretted instruments no longer show "Written for Guitar: an
+  octave higher than it sounds." on every lesson (they read the picture and the tab, by fret). A
+  capo or tuning still has its line, and a B flat clarinet still says it is written a tone higher.
+- New: a short **Play a real song** line under Add a song: a real song comes in as its tab or sheet
+  music file (Guitar Pro, MusicXML, MIDI or ABC).
+- Change: Add a song says its name once, starts with one **Choose a file** button and a plain line
+  naming the kinds of file, then the recorder ("Sing, hum or play into the mic") with no empty bar or
+  gap before Record. The backing-track picker is the same kind of button (no unstyled browser control,
+  which looked broken in dark mode).
+- Change: the two "both hands" starter pieces are listed on keyboards only (they are keyboard pieces).
+- New: **Set up my kit** under the kit in Practice and beside the kit picture in a Songs lesson opens
+  the kit set-up in one tap. The first time you choose the drum kit, "What kind of kit?" is asked once
+  (it can be skipped and blocks nothing).
+- Fix: picking the "Compact electronic kit" layout sets the kit type to Electronic.
+- New: every lesson step shows "Step N of M", and one line under Learn / Rehearse / Check says what
+  the chosen mode does.
+- New: **Play it through** on every song lesson: one tap to the lesson's last step, the whole piece
+  with the picture, judged by the same rule.
+- Change: an open song keeps Edit notes, Play along and Add backing track above the lesson; Export,
+  Share, Save a copy, Print and Download sheet (SVG) moved below it, still one tap each, so the lesson
+  starts near the top of a phone screen.
+- Fix: result words that did not fit. A clapped step's extra sound is "an extra clap", never a note
+  name; a guitar is no longer told "keyboards are always in tune" (a fretted note's pitch is set by
+  the fret); a drum step's Notes line says drums have no pitches instead of calling them clapped; a
+  passing timing with Early or Late marks reads "Timing: Close enough".
+- Fix: on a step that is not timed, and on a beat Wait for me held, a right note or drum is marked
+  "Right" (in the row, its key and the line above it), not "On time".
+- Fix: an untimed step ("in order, any speed", drums and chord shapes) no longer shows an empty black
+  strip during a try; the count-in is heard only.
+- Fix: a timed step shows its strip, still, from the start, so pressing Play it or Your turn no longer
+  pushes the buttons below it down (and they no longer jump back when playback ends).
 - Fix: under a capo, the Songs fretboard now names each string by the note it sounds with the capo on,
   as Practice does; the strip, the tab and the chord words follow the same rule.
 - Fix: chord boxes and chord shapes follow your capo and alternate tuning (before, a capo left the box
@@ -85,14 +161,10 @@ summary of that release's notes; the full list is on the release page.
   timing as "Right" and add "Extra hits: Miss (N more than this step allows)", and on drums with
   **Wait for me** off one line says the extra hits failed it. Pass and fail are unchanged.
 - Fix: a microphone sound the judge forgives no longer takes the last hit's mark off the drum picture.
-- Fix: the hi-hat's dashed "next" ring no longer runs through the "open" word, on any layout or hand;
-  the "next" tag fits "después" in Spanish.
+- Fix: the hi-hat's dashed "next" ring no longer runs through the "open" word, on any layout or hand.
 - Fix: picking the "4 drums, 3 cymbals (electronic)" layout sets the kit type to Electronic.
 - Fix: the drum view's safety check now looks at every beat, even when the browser tab stalls.
 - Fix: Practice's "early" and "late" words under a rhythm bar are at least 12 px on a phone.
-- Change: in Spanish, the "Play it on…" heading, the drum kit's help, the word "flam" and the lines
-  after a drum or rhythm bar ("2 missed", "wanted … heard …", "Clean bar. Average … ms early.") are
-  translated.
 - New (Windows app): the shell can separate a song into drums, bass, vocals and other on the
   CPU, fully offline, and give back the song without the parts you mute. It runs Deezer's
   Spleeter 4-stem models (MIT) on onnxruntime-node in a utility process; the page reaches it
@@ -100,6 +172,22 @@ summary of that release's notes; the full list is on the release page.
   separately.
 - CI: a known-answer separation check with the real models, and the packaged app's launch check
   now separates a short synthetic song. The throwaway separation spike is removed.
+- Fix (Songs, drum kit): with a MIDI drum kit connected, a sound the microphone hears but cannot
+  name (room noise, the kit's own speaker) is no longer counted before your first MIDI hit, so it can
+  no longer fail a try as extra hits (Wait for me included) or take a beat's place in "Play the drums
+  in order". The app takes a port for a drum kit once its pads are learned (Hit each pad) or it sends
+  a note on MIDI channel 10; a MIDI keyboard beside an acoustic kit leaves the microphone as the kit,
+  and the screen says so. A drum kit played through the microphone alone is heard as before (#638).
+- Fix (Songs, Wait for me): the picture no longer stays on the previous beat while the try waits on
+  this one. Held song time read back a rounding error before the beat's start, about one try in
+  fifteen.
+- CI: the development tests run in three parallel jobs, split by how long each test file took
+  (26 minutes in one job before, against a 30-minute limit); the weekly current-browser run uses the
+  same split on stable Chrome and Chrome beta, and a run that is cancelled or runs out of time now
+  opens its issue too. Every CI job, the release run included, fails with a plain message once it
+  uses 80% of its time limit.
+- The one size limit is now on the file you download: 1 MB (it is 951,253 bytes). The separate
+  limit on the development build is gone.
 
 ## 1.11.0 - 2026-10-26
 

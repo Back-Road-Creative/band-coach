@@ -92,8 +92,10 @@ test('live marks per hit equal the result; a timed try ends by itself at the end
   await toTimedStep(page);
   await page.evaluate(`${btn('Your turn')}.click()`);
   await countedIn(page);
-  // Each cue on its time, one wrong drum on cue 3 and nothing on cue 5.
-  const plan = CUES.map((pieces, i) => (i === 3 ? ['snare'] : i === 5 ? [] : pieces));
+  // Each cue on its time, one wrong drum on cue 3 and nothing on cues 5 and 6: 8 of 12 hits, under
+  // the step's 80%, so the try fails and its final marks show. (It used to leave out cue 5 alone and
+  // fail only on the fake microphone's beeps, counted as extra hits with a MIDI kit connected: #638.)
+  const plan = CUES.map((pieces, i) => (i === 3 ? ['snare'] : i === 5 || i === 6 ? [] : pieces));
   const out = await page.evaluate(`(async () => {
     const start = window.__coach.songsRecordStart(), plan = ${JSON.stringify(plan.map((ps) => ps.map((p) => GM_NOTE[p])))};
     const seen = [];
@@ -114,6 +116,7 @@ test('live marks per hit equal the result; a timed try ends by itself at the end
   const final = await page.evaluate(finalMarks);
   assert.equal(final[3], 'wrong');
   assert.equal(final[5], 'missed');
+  assert.equal(final[6], 'missed');
   assert.deepEqual(final, out.last, 'the result shows the marks the try showed at its end');
   assert.deepEqual(page.exceptions, []);
 });

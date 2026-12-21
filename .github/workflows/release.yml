@@ -41,6 +41,10 @@ jobs:
     # (6 min 50 s in ci.yml on the same commit) ran out of time.
     timeout-minutes: 60
     steps:
+      # The time alarm (build/ci-time-alarm.mjs): fails the run past 80% of the
+      # limit above, as every CI job does (tests/unit/ci-time-alarm.test.mjs).
+      - name: start the time alarm
+        run: echo "ALARM_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The record check below walks from the recorded candidate to the tag.
@@ -95,6 +99,16 @@ jobs:
       # T3 pins it). Do not add a second `npm run gate`: it only repeats the lane.
       - name: record the hash of the file the release lane tested
         run: sha256sum dist/release/band-coach.html > "$RUNNER_TEMP/tested.sha256"
+      # Past 80% of the 60-minute limit so far, the run fails here, before
+      # anything is published. It reads the clock and writes nothing, so it may
+      # sit between the hash record and publish (T3 in
+      # tests/unit/release-workflow-budget-evidence.test.mjs).
+      - name: time alarm
+        if: always()
+        env:
+          ALARM_JOB: release
+          ALARM_LIMIT_MINUTES: 60
+        run: node build/ci-time-alarm.mjs
       - name: publish GitHub release
         if: github.event_name == 'push' && github.ref_type == 'tag'
         env:
@@ -170,6 +184,17 @@ jobs:
             -f event_type=product-release \
             -F 'client_payload[product]=band-coach' \
             -F "client_payload[tag]=$TAG"
+      # After publishing the time is only reported: failing here would hold back
+      # pages.yml and store-package.yml (they wait for this run) with the release
+      # already out. The alarm that fails the run is just before publishing.
+      - name: time check after publishing
+        if: always()
+        continue-on-error: true
+        env:
+          ALARM_JOB: release
+          ALARM_LIMIT_MINUTES: 60
+          ALARM_WARN_ONLY: 1
+        run: node build/ci-time-alarm.mjs
       - name: keep failure evidence
         if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

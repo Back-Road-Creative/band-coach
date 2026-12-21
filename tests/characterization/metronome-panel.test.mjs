@@ -61,13 +61,3 @@ test('metronome: closing the panel stops the clock', async (t) => {
   assert.equal(await page.evaluate(`!!${root}`), false);
   assert.deepEqual(page.exceptions, []);
 });
-
-test('metronome: Spanish locale shows Spanish labels', async (t) => {
-  const page = await launchPage(HTML_PATH, { initScript: init('es') });
-  t.after(() => page.close());
-  await page.evaluate("window.__coach.openPanel('metronome')");
-  await page.waitFor(`!!${root}`);
-  assert.equal(await page.evaluate(`${root}.querySelector('h2').textContent`), 'Metrónomo');
-  assert.match(await page.evaluate(`${root}.querySelector('button.metronome-toggle').textContent`), /Iniciar/);
-  assert.deepEqual(page.exceptions, []);
-});

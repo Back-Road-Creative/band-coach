@@ -11,7 +11,7 @@ import { buildChordLessonPlan } from '../../src/song/chord-lesson.js';
 import { parseChordChart, chartToSong } from '../../src/song/chord-chart.js';
 import { starterSongs } from '../../src/song/starter/index.js';
 import { byId } from '../../src/instruments/index.js';
-import { en, es } from '../../src/core/i18n.js';
+import { en } from '../../src/core/i18n.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -52,13 +52,13 @@ test('timingVerdict: on time inside 60 ms, early or late inside the window, miss
   assert.equal(timingVerdict(null), 'missed');
 });
 
-test('verdicts: every id has words in both languages, its own colour token and its own shape', () => {
+test('verdicts: every id has words in the string table, its own colour token and its own shape', () => {
   assert.deepEqual(VERDICT_IDS, ['on-time', 'early', 'late', 'missed', 'wrong', 'extra']);
   const css = read('../../src/styles.css');
   const shapes = new Set();
   for (const id of VERDICT_IDS) {
     const v = VERDICTS[id];
-    assert.ok(en[v.key] && es[v.key] && en[v.key] !== es[v.key], v.key);
+    assert.ok(en[v.key], v.key);
     const ref = new RegExp(v.token + ': var\\((--[a-z]+)\\)').exec(css);
     assert.ok(ref, v.token + ' is defined in styles.css from a meaning colour');
     assert.equal(new RegExp(ref[1] + ': (#[0-9a-f]+)').exec(css)[1], v.ink, v.id + ': the canvas ink is the dark theme\'s ' + ref[1]);

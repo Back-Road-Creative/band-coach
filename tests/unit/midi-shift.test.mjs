@@ -30,7 +30,4 @@ test('the hint names the direction and the distance', () => {
   assert.match(midiShiftHint(2), /2 semitones too high/);
   assert.match(midiShiftHint(-1), /a semitone too low/);
   for (const d of [12, -12, 2, -1]) assert.match(midiShiftHint(d), /octave or transpose|transpose/);
-  setLocale('es');
-  assert.match(midiShiftHint(12), /una octava más agudas/);
-  setLocale('en');
 });

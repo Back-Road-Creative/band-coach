@@ -1,12 +1,14 @@
 name: weekly-current-browser
 
-# The same steps as ci.yml's test job, run once a week on whatever Chrome
-# ubuntu-latest ships by then, so a browser update that breaks the app shows up
-# without waiting for the next PR. Deliberately a separate file: bin/autoland.py
-# counts every ci.yml run on a commit whatever its event, so a `schedule` trigger
-# inside ci.yml would feed the merge barrier.
-# tests/unit/ci-workflow-artifacts-weekly.test.mjs pins that the steps below stay
-# identical to ci.yml's.
+# The same lanes as ci.yml (the same plan, the same split of the development
+# files, the same .github/workflows/test-lane.yml), run once a week on whatever
+# Chrome ubuntu-latest ships by then and on Chrome beta, so a browser update that
+# breaks the app shows up without waiting for the next PR. It used to run the
+# whole suite in one 30-minute job and was cancelled by that limit six weeks
+# running (2026-11-09 to 2026-12-15). Deliberately a separate file:
+# bin/autoland.py counts every ci.yml run on a commit whatever its event, so a
+# `schedule` trigger inside ci.yml would feed the merge barrier.
+# tests/unit/ci-workflow-artifacts-weekly.test.mjs pins it.
 on:
   schedule:
     - cron: '17 6 * * 1'
@@ -20,185 +22,76 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
+  # A scheduled or manual run selects every family: the full development split
+  # plus release acceptance.
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
+    outputs:
+      plan: ${{ steps.select.outputs.plan }}
     steps:
-      # Depth 2: on a pull_request run HEAD is GitHub's merge commit, and HEAD^1
-      # (the base) is what build/ci-select.mjs diffs against.
+      - name: start the time alarm
+        run: echo "ALARM_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      # One commit, one candidate: the release footer's date is the commit's, not
-      # the wall clock (build/build.mjs reads SOURCE_DATE_EPOCH). On a pull_request
-      # run the checked-out commit is GitHub's merge commit.
-      - name: pin the build date to the commit
-        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
-      - name: locate Chrome
-        run: echo "CHROME_BIN=$(which google-chrome)" >> "$GITHUB_ENV"
-      - name: record Chrome version
-        run: '"$CHROME_BIN" --version >> "$GITHUB_STEP_SUMMARY"'
-      - run: npm ci
-      # Cheap and decisive first (about 5 s): the size budget and the smoke checks
-      # must not wait behind the browser suite. Only gate.test.mjs runs here; the
-      # whole release lane runs once, as the suite step's posttest. Each of the two
-      # steps keeps its exact exit code and log in $RUNNER_TEMP (outside dist/,
-      # which pretest's dev build deletes) for build/ci-summary.mjs.
-      - id: gate
-        name: release size budget and smoke checks
-        shell: bash
-        env:
-          CI: true
-        run: |
-          set +e
-          { node build/build.mjs --release && node --test tests/release/gate.test.mjs; } 2>&1 | tee "$RUNNER_TEMP/gate.log"
-          rc=${PIPESTATUS[0]}; echo "$rc" > "$RUNNER_TEMP/gate.rc"; exit "$rc"
-      # A pull_request runs only the test families its changed files select
-      # (build/ci-select.mjs + tests/families.json; unknown or empty selects
-      # everything) and records the selection in $RUNNER_TEMP/selection.txt so
-      # build/ci-summary.mjs can tell "release lane intentionally not run" from
-      # "release lane missing". A push to main always runs the full `npm test`.
-      - id: suite
-        name: test families, then the release lane when selected
-        shell: bash
-        env:
-          CI: true
-        run: |
-          set +e
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            sel=$(node build/ci-select.mjs --base HEAD^1)
-            echo "$sel" > "$RUNNER_TEMP/selection.txt"
-            {
-              echo "selected test families: $sel"
-              npm run build || exit 1
-              fail=0
-              for s in $sel; do npm run "$s" || fail=1; done
-              exit "$fail"
-            } 2>&1 | tee "$RUNNER_TEMP/suite.log"
-            rc=${PIPESTATUS[0]}
-          else
-            npm test 2>&1 | tee "$RUNNER_TEMP/suite.log"
-            rc=${PIPESTATUS[0]}
-          fi
-          echo "$rc" > "$RUNNER_TEMP/suite.rc"; exit "$rc"
-      # NOT READY (a retry, skip, cancel or passing todo with a reason in the
-      # release lane, or no release block at all) fails this step even when the
-      # suite step went green.
-      - name: summarise the run
+      - id: select
+        run: node build/ci-plan.mjs plan
+      - name: time alarm
         if: always()
         env:
-          GATE_OUTCOME: ${{ steps.gate.outcome }}
-          SUITE_OUTCOME: ${{ steps.suite.outcome }}
-        run: node build/ci-summary.mjs
-      - name: keep the run summary
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: run-summary-${{ github.run_id }}-${{ github.run_attempt }}
-          path: dist/test-artifacts/run-summary.json
-          if-no-files-found: error
-          retention-days: 7
-      - name: keep failure evidence
-        if: failure() || cancelled()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: test-artifacts-${{ github.run_id }}-${{ github.run_attempt }}
-          path: dist/test-artifacts/
-          if-no-files-found: ignore
-          retention-days: 7
+          ALARM_JOB: plan
+          ALARM_LIMIT_MINUTES: 5
+        run: node build/ci-time-alarm.mjs
 
-  # The same steps on Chrome beta, so a break in the next Chrome shows up weeks
-  # before it reaches everyone. Its artifacts carry `beta` in their names:
-  # upload-artifact v4 rejects a second upload of one name within a run.
+  # Every lane of the plan on stable Chrome. Each lane uploads its run summary
+  # as run-summary-stable-<lane>-<run>-<attempt>.
+  test:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: ${{ fromJSON(needs.plan.outputs.plan).lanes }}
+    uses: ./.github/workflows/test-lane.yml
+    with:
+      lane: ${{ matrix.lane.lane }}
+      name: stable-${{ matrix.lane.name }}
+      families: ${{ join(fromJSON(needs.plan.outputs.plan).development, ' ') }}
+      shard: ${{ matrix.lane.shard }}
+      shards: ${{ fromJSON(needs.plan.outputs.plan).shards }}
+      timeout-minutes: ${{ matrix.lane.timeout }}
+      keep-summary: true
+      evidence-days: 7
+
+  # The same lanes on Chrome beta, so a break in the next Chrome shows up weeks
+  # before it reaches everyone. Artifacts carry `beta-` in their names:
+  # upload-artifact rejects a second upload of one name within a run.
   test-beta:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      # Chrome beta, installed from Google's .deb so the apt sources the runner
-      # image ships do not matter. google-chrome is put first on PATH so the
-      # unchanged `locate Chrome` step below finds the beta. The job fails here
-      # unless the browser reports itself a beta: a leg that quietly tested stable
-      # would be a second copy of the first job.
-      - name: install Chrome beta
-        run: |
-          curl -fsSLo "$RUNNER_TEMP/chrome-beta.deb" https://dl.google.com/linux/direct/google-chrome-beta_current_amd64.deb
-          sudo apt-get install -y "$RUNNER_TEMP/chrome-beta.deb"
-          sudo ln -sf /usr/bin/google-chrome-beta /usr/local/bin/google-chrome
-          /usr/local/bin/google-chrome --version | tee -a "$GITHUB_STEP_SUMMARY" | /bin/grep -qi beta
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - name: pin the build date to the commit
-        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
-      - name: locate Chrome
-        run: echo "CHROME_BIN=$(which google-chrome)" >> "$GITHUB_ENV"
-      - name: record Chrome version
-        run: '"$CHROME_BIN" --version >> "$GITHUB_STEP_SUMMARY"'
-      - run: npm ci
-      - id: gate
-        name: release size budget and smoke checks
-        shell: bash
-        env:
-          CI: true
-        run: |
-          set +e
-          { node build/build.mjs --release && node --test tests/release/gate.test.mjs; } 2>&1 | tee "$RUNNER_TEMP/gate.log"
-          rc=${PIPESTATUS[0]}; echo "$rc" > "$RUNNER_TEMP/gate.rc"; exit "$rc"
-      - id: suite
-        name: test families, then the release lane when selected
-        shell: bash
-        env:
-          CI: true
-        run: |
-          set +e
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            sel=$(node build/ci-select.mjs --base HEAD^1)
-            echo "$sel" > "$RUNNER_TEMP/selection.txt"
-            {
-              echo "selected test families: $sel"
-              npm run build || exit 1
-              fail=0
-              for s in $sel; do npm run "$s" || fail=1; done
-              exit "$fail"
-            } 2>&1 | tee "$RUNNER_TEMP/suite.log"
-            rc=${PIPESTATUS[0]}
-          else
-            npm test 2>&1 | tee "$RUNNER_TEMP/suite.log"
-            rc=${PIPESTATUS[0]}
-          fi
-          echo "$rc" > "$RUNNER_TEMP/suite.rc"; exit "$rc"
-      - name: summarise the run
-        if: always()
-        env:
-          GATE_OUTCOME: ${{ steps.gate.outcome }}
-          SUITE_OUTCOME: ${{ steps.suite.outcome }}
-        run: node build/ci-summary.mjs
-      - name: keep the run summary
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: run-summary-beta-${{ github.run_id }}-${{ github.run_attempt }}
-          path: dist/test-artifacts/run-summary.json
-          if-no-files-found: error
-          retention-days: 7
-      - name: keep failure evidence
-        if: failure() || cancelled()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: test-artifacts-beta-${{ github.run_id }}-${{ github.run_attempt }}
-          path: dist/test-artifacts/
-          if-no-files-found: ignore
-          retention-days: 7
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: ${{ fromJSON(needs.plan.outputs.plan).lanes }}
+    uses: ./.github/workflows/test-lane.yml
+    with:
+      lane: ${{ matrix.lane.lane }}
+      name: beta-${{ matrix.lane.name }}
+      families: ${{ join(fromJSON(needs.plan.outputs.plan).development, ' ') }}
+      shard: ${{ matrix.lane.shard }}
+      shards: ${{ fromJSON(needs.plan.outputs.plan).shards }}
+      timeout-minutes: ${{ matrix.lane.timeout }}
+      chrome: beta
+      keep-summary: true
+      evidence-days: 7
 
   # One issue, not one per red week. needs.*.result, not failure(): this job's own
-  # steps do not fail when a test job did. A cancelled run opens and closes nothing.
-  # The Chrome version is read from the run summary each test job uploads.
+  # steps do not fail when a test job did. Anything but success opens or updates
+  # the issue: a failed lane, a cancelled one and one that ran out of time (which
+  # GitHub reports as cancelled). The Chrome version is read from the run
+  # summaries the lanes upload.
   report:
     needs: [test, test-beta]
     if: always()
@@ -209,8 +102,11 @@ jobs:
       issues: write
       actions: read
     steps:
+      - name: start the time alarm
+        run: echo "ALARM_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: open or update the failing-run issue
-        if: needs.test.result == 'failure' || needs.test-beta.result == 'failure'
+        if: needs.test.result != 'success' || needs.test-beta.result != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -220,16 +116,14 @@ jobs:
           title='weekly browser run failing'
           chrome() {
             d="$(mktemp -d)"
-            if gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n "$1-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -D "$d" >/dev/null 2>&1; then
-              jq -r '.facts.chrome // "unknown"' "$d/run-summary.json" 2>/dev/null || echo unknown
-            else
-              echo "unknown (no run summary was uploaded)"
-            fi
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -p "$1-*-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -D "$d" >/dev/null 2>&1
+            v="$(cat "$d"/*/run-summary.json 2>/dev/null | jq -r '.facts.chrome // empty' 2>/dev/null | head -n1)"
+            echo "${v:-unknown (no run summary was uploaded)}"
           }
-          body="The weekly current-browser run failed, so a Chrome release may be breaking Band Coach for people whose browser updates itself.
+          body="The weekly current-browser run did not pass (failed, cancelled or out of time), so a Chrome release may be breaking Band Coach for people whose browser updates itself.
 
           Run: $RUN_URL
-          Stable Chrome ($STABLE_RESULT): $(chrome run-summary)
+          Stable Chrome ($STABLE_RESULT): $(chrome run-summary-stable)
           Chrome beta ($BETA_RESULT): $(chrome run-summary-beta)
 
           Open the run for the summary, and download its test-artifacts for the screenshots and logs. This issue closes itself when a weekly run passes on both."
@@ -249,3 +143,9 @@ jobs:
           for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,title -q ".[] | select(.title == \"$title\") | .number"); do
             gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "The weekly current-browser run passed on stable Chrome and Chrome beta: $RUN_URL"
           done
+      - name: time alarm
+        if: always()
+        env:
+          ALARM_JOB: report
+          ALARM_LIMIT_MINUTES: 10
+        run: node build/ci-time-alarm.mjs

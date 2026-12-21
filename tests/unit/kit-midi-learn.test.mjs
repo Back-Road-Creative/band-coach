@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { pieceForMidi, canonicalMidi, PIECES } from '../../src/instruments/drum-kit.js';
 import { sanitizeKitPrefs, learnPad, kitNoteFor, LEARN_VERSION } from '../../src/instruments/how/kit-presets.js';
 import { sanitizeDB } from '../../src/core/sanitize-db.js';
-import { en, es } from '../../src/core/i18n.js';
+import { en } from '../../src/core/i18n.js';
 
 test('a learned map overrides the General MIDI note; notes it has not seen keep the GM reading', () => {
   const map = { 60: 'snare', 38: 'tom-high' };
@@ -76,14 +76,14 @@ test('learned maps survive profile restore beside the other kit preferences', ()
   assert.deepEqual(sanitizeDB({ prefs: { kit: JSON.parse(JSON.stringify(kit)) } }, 0, 0, deps).prefs.kit, kit);
 });
 
-test('every piece can be learned and the set-up sheet strings exist in both languages', () => {
+test('every piece can be learned and the set-up sheet strings exist', () => {
   const keys = ['kit.learn', 'kit.learnHint', 'kit.learnPrompt', 'kit.learnSkip', 'kit.learnStop', 'kit.learnDone', 'kit.learnForget'];
-  for (const k of keys) { assert.ok(en[k], 'en ' + k); assert.ok(es[k], 'es ' + k); }
+  for (const k of keys) assert.ok(en[k], 'en ' + k);
   assert.ok(PIECES.every(p => en['kit.piece.' + p.id]));
 });
 
-test('the finish line has a singular form in both languages', () => {
-  for (const [lang, table] of [['en', en], ['es', es]]) {
+test('the finish line has a singular form', () => {
+  for (const [lang, table] of [['en', en]]) {
     assert.ok(table['kit.learnDone.one'], lang + ' kit.learnDone.one');
     assert.ok(!table['kit.learnDone.one'].includes('{count}'), lang + ' singular names no count');
     assert.ok(table['kit.learnDone.one'].includes('{device}'), lang + ' singular names the device');

@@ -74,21 +74,30 @@ test('pull_request still triggers ci, so a PR head is still proven', () => {
 // treats as stuck-red, so every timeout cost an empty-commit re-run that could
 // time out again. The job budget must leave headroom over the measured
 // duration, not sit on top of it.
-test('worker jobs retain 30 minute budgets', () => {
-  for (const name of ['development', 'release']) {
-    assert.match(workflow(), new RegExp(`  ${name}:\\n[\\s\\S]*?timeout-minutes: 30`));
+// Since 2026-12 the lanes run in .github/workflows/test-lane.yml, each with the
+// budget build/ci-plan.mjs gives it; the time alarm (build/ci-time-alarm.mjs)
+// fails a lane past 80% of that budget, well before it can time out.
+test('lane budgets come from the plan and leave headroom over the measured times', async () => {
+  const { LANE_TIMEOUT, DEVELOPMENT_SHARDS } = await import('../../build/ci-plan.mjs');
+  const text = workflow();
+  for (let k = 1; k <= DEVELOPMENT_SHARDS; k++) {
+    assert.match(text, new RegExp(`  development-${k}:\\n[\\s\\S]*?timeout-minutes: ${LANE_TIMEOUT.development}\\n`));
   }
+  assert.match(text, new RegExp(`  release:\\n[\\s\\S]*?timeout-minutes: ${LANE_TIMEOUT.release}\\n`));
+  // release measured 6m02s on 2026-12-20; its alarm sits at 80% of the limit.
+  assert.ok(0.8 * LANE_TIMEOUT.release >= 1.5 * 6.05, 'release keeps half its measured time again under the alarm');
 });
 
 test('CI selects the release lane once and keeps a cheap gate before each suite', () => {
-  const text = workflow().split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
-  assert.equal((text.match(/npm run test:release/g) || []).length, 1);
-  assert.doesNotMatch(text, /npm test\b|npm run test:all\b|npm run gate\b/);
-  for (const name of ['development', 'release']) {
-    const body = new RegExp(`^  ${name}:\\n([\\s\\S]*?)(?=^  [a-z][\\w-]*:|$(?![\\s\\S]))`, 'm').exec(text)[1];
-    assert.ok(body.indexOf('node build/build.mjs --release') < body.indexOf('node --test tests/release/gate.test.mjs'));
-    assert.ok(body.indexOf('node --test tests/release/gate.test.mjs') < body.indexOf('- id: suite'));
+  const lane = readFileSync(fileURLToPath(new URL('../../.github/workflows/test-lane.yml', import.meta.url)), 'utf8');
+  for (const text of [workflow(), lane].map((t) => t.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n'))) {
+    assert.doesNotMatch(text, /npm test\b|npm run test:all\b|npm run gate\b/);
   }
+  const text = lane.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+  assert.equal((text.match(/npm run test:release/g) || []).length, 1);
+  assert.equal((workflow().match(/^ {6}lane: release$/gm) || []).length, 1, 'one release lane in ci.yml');
+  assert.ok(text.indexOf('node build/build.mjs --release') < text.indexOf('node --test tests/release/gate.test.mjs'));
+  assert.ok(text.indexOf('node --test tests/release/gate.test.mjs') < text.indexOf('- id: suite'));
   const pkg = JSON.parse(readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8'));
   assert.equal(pkg.scripts.posttest, 'npm run gate', 'local npm test keeps release coverage');
   assert.equal(pkg.scripts.gate, 'npm run test:release');

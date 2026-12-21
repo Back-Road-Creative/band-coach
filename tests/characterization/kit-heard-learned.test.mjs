@@ -29,11 +29,11 @@ test('a bad learned list is named on the heard line and in MIDI details', async 
   await click(page, 'kitRelearn-ride'); await midiNoteOn(page, 'p1', 48);
   await pause();
   await midiNoteOn(page, 'p1', 38);
-  assert.match(await coach(page), /^High tom heard \(note 38, learned as High tom; General MIDI says Snare\) -- start an exercise/);
+  assert.match(await coach(page), /^High tom heard \(note 38, learned as High tom; General MIDI says Snare\) — start an exercise/);
   await midiNoteOn(page, 'p1', 48);
   assert.match(await coach(page), /^Ride heard \(note 48, learned as Ride; General MIDI says High tom\)/);
   await midiNoteOn(page, 'p1', 36);
-  assert.match(await coach(page), /^Kick heard -- start an exercise/);
+  assert.match(await coach(page), /^Kick heard — start an exercise/);
   await click(page, 'midiDetailsBtn');
   const d = await details(page);
   assert.match(d, /-> High tom \(learned, GM Snare\)/);
@@ -44,7 +44,7 @@ test('a bad learned list is named on the heard line and in MIDI details', async 
 test('with no learned list the heard line and details stay plain', async t => {
   const page = await start(t);
   await midiNoteOn(page, 'p1', 38);
-  assert.match(await coach(page), /^Snare heard -- start an exercise/);
+  assert.match(await coach(page), /^Snare heard — start an exercise/);
   await click(page, 'midiDetailsBtn');
   assert.doesNotMatch(await details(page), /learned/i);
 });

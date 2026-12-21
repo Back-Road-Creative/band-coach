@@ -99,8 +99,8 @@ export const PLAN_PHRASES = {
   'plan.songReview': 'review {title}, bars {bars}',
   'plan.joiner': ', then ',
   'plan.today': 'Today: {parts}.',
-  'plan.first': "Today: your first sitting here -- play what the screen asks, and tomorrow's plan builds from it.",
-  'plan.free': 'Today: nothing new due -- free practice.',
+  'plan.first': "Today: your first sitting here — play what the screen asks, and tomorrow's plan builds from it.",
+  'plan.free': 'Today: nothing new due — free practice.',
 };
 function englishPhrase(id, params) {
   return PLAN_PHRASES[id].replace(/\{(\w+)\}/g, (m, k) => (params && k in params ? String(params[k]) : m));

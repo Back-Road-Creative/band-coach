@@ -13,8 +13,11 @@ const mdFiles = (dir) => readdirSync(dir).flatMap((n) => {
   return statSync(p).isDirectory() ? mdFiles(p) : p.endsWith('.md') ? [p] : [];
 });
 
-test('README states what is translated exactly once', () => {
-  assert.equal(read('README.md').split('What is translated').length - 1, 1);
+// Spanish was removed: the README says once, in its string-table section, that English is the only
+// language, and no longer carries a "What is translated" scope.
+test('README states once that English is the only language, and no translation scope', () => {
+  assert.equal(read('README.md').split('English is the only language').length - 1, 1);
+  assert.equal(read('README.md').split('What is translated').length - 1, 0);
 });
 
 test('no maintainer initials or personal drive path in README, CONTRIBUTING or docs', () => {

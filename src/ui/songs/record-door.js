@@ -129,7 +129,7 @@ export function createRecordDoor(api, { onTake, say, onStart } = {}) {
   debugRecorder = recorder;
   debugIsRecording = () => recording;
   const micSection = el('div', { class: 'panel-songs-mic' });
-  micSection.appendChild(el('h4', { text: 'Or sing, hum or play into the mic' }));
+  micSection.appendChild(el('h4', { text: 'Sing, hum or play into the mic' }));
   const bpmId = 'songsBpm';
   const bpmInput = el('input', {
     type: 'number', id: bpmId, min: '40', max: '200', value: String(DEFAULT_BPM),
@@ -141,7 +141,7 @@ export function createRecordDoor(api, { onTake, say, onStart } = {}) {
   const meterFill = el('div', { class: 'panel-songs-meter-fill' });
   const meterBox = el('div', {
     class: 'panel-songs-meter', role: 'progressbar', 'aria-label': 'Microphone level',
-    'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0',
+    'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0', hidden: 'hidden',
   }, [meterFill]);
   const beatEl = el('p', { class: 'panel-songs-beat', 'aria-live': 'polite' });
   const recordBtn = el('button', { type: 'button', class: 'panel-songs-record-btn', text: 'Record' });
@@ -159,7 +159,9 @@ export function createRecordDoor(api, { onTake, say, onStart } = {}) {
     meterFill.style.width = pct + '%';
     meterBox.setAttribute('aria-valuenow', String(pct));
   }
+  // The level bar shows only while the mic is listening: at rest it was an empty grey bar.
   function startMeterLoop() {
+    meterBox.hidden = false;
     function loop() {
       const analysers = typeof api.analysers === 'function' ? api.analysers() : null;
       const time = analysers && analysers.time;
@@ -176,6 +178,7 @@ export function createRecordDoor(api, { onTake, say, onStart } = {}) {
     if (meterRaf !== null) cancelAnimationFrame(meterRaf);
     meterRaf = null;
     setLevel(0);
+    meterBox.hidden = true;
   }
 
   let counting = false;

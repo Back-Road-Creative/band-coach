@@ -61,10 +61,3 @@ test('an instrument already practised gets no offer, and Start hides it', async 
   await fresh.evaluate('window.__coach.startWithoutMic()');
   assert.equal((await fresh.evaluate(offer)).hidden, true, 'starting a session puts the offer away');
 });
-
-test('the offer is in Spanish when the app is', async (t) => {
-  const page = await launchPage(HTML_PATH, { initScript: profile({ mod: 'violin', locale: 'es' }) });
-  t.after(() => page.close());
-  assert.match((await page.evaluate(offer)).text, /afinar primero/i);
-  assert.equal(await page.evaluate("document.getElementById('tuneFirstGo').textContent"), 'Afinar primero');
-});

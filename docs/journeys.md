@@ -363,8 +363,9 @@ Real clicks through the built page on the built-in songs and a typed chord chart
 - **J-S6** "Clap the rhythm": nothing that names a string, fret, finger or key.
 - **J-S7** A fretboard forced to disagree with the cue list (test hook): its targets come off, the staff
   and tab show with "This screen could not be drawn reliably.", and the warning is logged.
-- **J-S8** Left-handed, capo 2 and drop D: every view keeps the same strings and frets; the fretboard and
-  the strip mirror, the tab does not; the capo is drawn and the frets behind it dimmed.
+- **J-S8** Left-handed, capo 2 and drop D: every view keeps the same strings and frets; the fretboard is
+  flipped left to right (nut on the right, string 1 still on top), the strip and the tab are not; the
+  capo is drawn and the frets behind it dimmed.
 - **J-S9** Every cue of every built-in song on guitar, bass, ukulele and keyboard (test hook lights each
   in turn): the fretboard or keyboard, the tab and the strip name the cue list's targets, one mark per note.
 - **J-S10** On a phone: tab numbers at least 14 px, dots at least 28 px, every lit fret on screen,
@@ -420,7 +421,8 @@ Real clicks through the built page, proof
   only fault is an extra drum hit while it waited fails with the line "The extra notes you played while
   it waited are what failed this one. Play only what it is waiting for."
 - **J-W8** The marks row has a key (each mark in use with its word: "On time", "Wrong one", "Heard"
-  on a keyboard), and after a pass the next step shows no marks row from the try before
+  on a keyboard; "Right" instead of "On time" on an untimed step and on a beat Wait for me held,
+  `tests/characterization/songs-marks-words.test.mjs`), and after a pass the next step shows no marks row from the try before
   (`tests/characterization/songs-drum-play-view.test.mjs`).
 - **J-W9** Wait for me off, every beat right and on time, one extra tom hit: the step is not passed,
   the line says "The extra hits you played are what failed this one. Play only the written hits.",
@@ -443,11 +445,12 @@ and the unit tests named below:
 - **J-F3** Practice, Rhythm reading on a 390 px phone: the "early" and "late" words under a judged bar
   are at least 12 CSS px.
 - **J-F4** Every preset, both hands: no ring of the kit picture runs through the hi-hat's "open" or
-  "pedal" word; in Spanish the "next" tag holds "después" (`tests/unit/play-view-tags.test.mjs`).
+  "pedal" word; the "next" tag is as wide as its word (`tests/unit/play-view-tags.test.mjs`).
 - **J-F5** A screen refresh that lands several beats late still checks each beat it jumped over, and a
   wrong drum on one of them is caught (`tests/unit/cue-follow.test.mjs`).
-- **J-F6** Spanish: "Tocarlo en…", the drum kit help, "Así funciona:", "apoyatura" and the bar lines come
-  from the tables; English reads as before (`tests/unit/i18n-drum-words.test.mjs`).
+- **J-F6** "Play it on…", the drum kit help, "How this one works:", "flam" and the bar lines come from
+  the string table; English reads as before (`tests/unit/i18n-drum-words.test.mjs`). (Spanish, which
+  this journey once checked, was removed.)
 
 ## Known gaps
 

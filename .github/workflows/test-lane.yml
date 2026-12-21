@@ -1,0 +1,162 @@
+name: test-lane
+
+# One test lane: a development shard (a slice of the development files, picked
+# by build/ci-plan.mjs from the seconds each file took, tests/ci-timings.json)
+# or release acceptance. ci.yml calls it once per lane of its plan, and
+# weekly-current-browser.yml calls the same lanes on stable Chrome and on Chrome
+# beta, so both run the same split. Callable only; it has no trigger of its own.
+on:
+  workflow_call:
+    inputs:
+      lane:
+        description: development or release
+        type: string
+        required: true
+      name:
+        description: the lane's name in artifacts and the time alarm, e.g. development-2 or beta-release
+        type: string
+        required: true
+      families:
+        description: development family scripts, space separated (development lanes)
+        type: string
+        default: ''
+      shard:
+        type: number
+        default: 0
+      shards:
+        type: number
+        default: 0
+      chrome:
+        description: stable, or beta to install and prove Chrome beta first
+        type: string
+        default: stable
+      timeout-minutes:
+        type: number
+        required: true
+      keep-summary:
+        description: upload this lane's run summary (the weekly run; ci.yml keeps one aggregate)
+        type: boolean
+        default: false
+      evidence-days:
+        description: how long failure screenshots and logs are kept
+        type: number
+        default: 1
+    outputs:
+      report:
+        description: the lane's compact report for ci.yml's final test check
+        value: ${{ jobs.lane.outputs.report }}
+
+permissions:
+  contents: read
+
+jobs:
+  lane:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    outputs:
+      report: ${{ steps.report.outputs.report }}
+    steps:
+      - name: start the time alarm
+        run: echo "ALARM_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
+      # Chrome beta, installed from Google's .deb so the apt sources the runner
+      # image ships do not matter. google-chrome is put first on PATH so the
+      # unchanged `locate Chrome` step below finds the beta. The job fails here
+      # unless the browser reports itself a beta: a leg that quietly tested stable
+      # would be a second copy of the stable leg.
+      - name: install Chrome beta
+        if: inputs.chrome == 'beta'
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/chrome-beta.deb" https://dl.google.com/linux/direct/google-chrome-beta_current_amd64.deb
+          sudo apt-get install -y "$RUNNER_TEMP/chrome-beta.deb"
+          sudo ln -sf /usr/bin/google-chrome-beta /usr/local/bin/google-chrome
+          /usr/local/bin/google-chrome --version | tee -a "$GITHUB_STEP_SUMMARY" | /bin/grep -qi beta
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # One commit, one candidate: the release footer's date is the commit's, not
+      # the wall clock (build/build.mjs reads SOURCE_DATE_EPOCH). On a pull_request
+      # run the checked-out commit is GitHub's merge commit.
+      - name: pin the build date to the commit
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - name: locate Chrome
+        run: echo "CHROME_BIN=$(which google-chrome)" >> "$GITHUB_ENV"
+      - name: record Chrome version
+        run: '"$CHROME_BIN" --version >> "$GITHUB_STEP_SUMMARY"'
+      - run: npm ci
+      # Cheap size/smoke gate first; each lane owns its own dist/ and logs, kept
+      # in $RUNNER_TEMP (outside dist/, which the dev build deletes) for
+      # build/ci-summary.mjs.
+      - id: gate
+        name: release size budget and smoke checks
+        shell: bash
+        env:
+          CI: true
+        run: |
+          set +e
+          { node build/build.mjs --release && node --test tests/release/gate.test.mjs; } 2>&1 | tee "$RUNNER_TEMP/gate.log"
+          rc=${PIPESTATUS[0]}; echo "$rc" > "$RUNNER_TEMP/gate.rc"; exit "$rc"
+      # A development shard runs exactly the files build/ci-plan.mjs gives it
+      # (the plan's count must match this tree, and an empty list is refused:
+      # `node --test` with no file would run everything). Release acceptance also
+      # opens the development HTML, so it builds that in its own checkout.
+      - id: suite
+        name: selected tests
+        shell: bash
+        env:
+          CI: true
+          LANE: ${{ inputs.lane }}
+          FAMILIES: ${{ inputs.families }}
+          SHARD: ${{ inputs.shard }}
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          set +e
+          if [ "$LANE" = release ]; then
+            echo test:release > "$RUNNER_TEMP/selection.txt"
+            { npm run build && npm run test:release; } 2>&1 | tee "$RUNNER_TEMP/suite.log"
+          else
+            echo "$FAMILIES" > "$RUNNER_TEMP/selection.txt"
+            {
+              npm run build || exit 1
+              node build/ci-plan.mjs files > "$RUNNER_TEMP/shard-files.txt" || exit 1
+              mapfile -t files < "$RUNNER_TEMP/shard-files.txt"
+              [ "${#files[@]}" -gt 0 ] || exit 1
+              echo "development shard $SHARD of $SHARDS: ${#files[@]} files"
+              npm run test:files -- "${files[@]}"
+            } 2>&1 | tee "$RUNNER_TEMP/suite.log"
+          fi
+          rc=${PIPESTATUS[0]}; echo "$rc" > "$RUNNER_TEMP/suite.rc"; exit "$rc"
+      - name: summarise the job
+        if: always()
+        env:
+          GATE_OUTCOME: ${{ steps.gate.outcome }}
+          SUITE_OUTCOME: ${{ steps.suite.outcome }}
+        run: node build/ci-summary.mjs
+      - id: report
+        if: always()
+        run: node build/ci-plan.mjs report
+      - name: keep the run summary
+        if: always() && inputs.keep-summary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: run-summary-${{ inputs.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/test-artifacts/run-summary.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: time alarm
+        if: always()
+        env:
+          ALARM_JOB: ${{ inputs.name }}
+          ALARM_LIMIT_MINUTES: ${{ inputs.timeout-minutes }}
+        run: node build/ci-time-alarm.mjs
+      - name: keep failure evidence
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-artifacts-${{ inputs.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/test-artifacts/
+          if-no-files-found: ignore
+          retention-days: ${{ inputs.evidence-days }}

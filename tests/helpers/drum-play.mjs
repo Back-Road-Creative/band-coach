@@ -23,8 +23,12 @@ export const GUIDE = "document.querySelector('.panel-songs-beat-guide')";
 export const H4 = "(document.querySelector('.panel-songs-practice h4') || {}).textContent || ''";
 export const btn = (text) => `Array.from(document.querySelectorAll('.panel-songs-practice button')).find(b => b.textContent === ${JSON.stringify(text)})`;
 
-// `midi: true` connects a fake e-kit first, so the step's cue list is built for
-// MIDI (every pad named); without it the kit listens through the microphone.
+// `midi: true` connects a fake e-kit first, with a learned pad list (as Hit each
+// pad saves it), so the app knows the port is a drum kit and the step's cue list
+// is built for MIDI (every pad named); without it the kit listens through the
+// microphone. `midi: 'unknown'` connects a port that is neither learned nor heard
+// on MIDI channel 10 (a MIDI keyboard, as far as the app can tell): the
+// microphone stays the kit (#638).
 // `fakeAudioFile`: what the fake microphone plays (the default beeps are heard as hits).
 export async function openDrumSong(t, { prefs, viewport, mode, initScript, reducedMotion, midi, fakeAudioFile } = {}) {
   const init = (midi ? FAKE_MIDI_INIT : '') + (initScript || '');
@@ -37,6 +41,7 @@ export async function openDrumSong(t, { prefs, viewport, mode, initScript, reduc
     await page.waitFor("/Test Kit found/.test(document.getElementById('ioText').textContent)");
   }
   await page.evaluate(`window.__coach.setMod('drum-kit')${prefs ? `; Object.assign(window.__coach.db().prefs, ${JSON.stringify(prefs)})` : ''}`);
+  if (midi === true) await page.evaluate("(() => { const p = window.__coach.db().prefs; p.kit = { ...p.kit, midiMaps: { ...(p.kit && p.kit.midiMaps), 'Test Kit': { 36: 'kick' } }, learnVersion: 2 }; })()");
   const dir = mkdtempSync(join(tmpdir(), 'band-coach-pv-'));
   const file = join(dir, 'challenge.json');
   writeFileSync(file, CHALLENGE);

@@ -111,7 +111,7 @@ test('A01: first visit on computer keys -- choose, start, play, pause, play, end
     await page.clickSelector('#playBtn');
     await page.waitFor("document.getElementById('playBtn').textContent.trim() === 'Pause'");
     const coach = await text(page, 'coach');
-    assert.match(coach, /^Level 1: C, D and E\. Today: your first sitting here -- play what the screen asks/, `first-sitting line: ${coach}`);
+    assert.match(coach, /^Level 1: C, D and E\. Today: your first sitting here — play what the screen asks/, `first-sitting line: ${coach}`);
     await page.waitFor('window.__q3bTargets.length > 0');
     assert.match(await text(page, 'prompt'), /^Play [CDE]$/);
     assert.equal(await text(page, 'playBtn'), 'Pause');

@@ -1,5 +1,16 @@
 name: pages
 
+# Publishes the whole GitHub Pages site in one upload:
+#   /band-coach/          the live phone copy: always a published release, never a build of main
+#   /band-coach/preview/  the preview of main (npm run preview), for trying main on a phone before
+#                         it is released; its storage names, cache and label are its own
+#                         (src/core/app-names.js), so it never touches the live copy's data.
+#
+# A v* tag push makes that tag the live part, as before. A push to main republishes the release
+# that is live now, rebuilt from its tag and checked byte for byte against the published
+# band-coach.html and against every file the live site serves now, so a push to main can never
+# change the live site; only the preview moves. tests/unit/pages-preview-workflow.test.mjs pins it.
+#
 # Triggered by the TAG PUSH, not by `release: published`. release.yml creates
 # the release with GITHUB_TOKEN, and GitHub deliberately does not fire
 # workflow triggers for events created with that token — so a
@@ -8,37 +19,13 @@ on:
   push:
     tags:
       - 'v*'
+    branches: [main]
   workflow_dispatch: {}
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      # The same check release.yml runs: on 2026-09-23 a v1.8.0 tag pushed at
-      # a 1.7.0 commit deployed Pages live with version.json saying 1.7.0
-      # while release.yml alone failed. A manual run has no tag to compare.
-      - name: tag must match package.json version
-        if: github.ref_type == 'tag'
-        run: |
-          pkg_version="v$(node -p "require('./package.json').version")"
-          if [ "$GITHUB_REF_NAME" != "$pkg_version" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match package.json version $pkg_version" >&2
-            exit 1
-          fi
-      - run: npm ci
-      - run: npm run pages
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        with:
-          path: dist/pages
-
   # release.yml is the only tag workflow that runs the test suite and the
   # release gate. Without this job a tag on a red commit still deploys the live Pages build,
   # because the build here only proves it built. This waits for release.yml's
@@ -46,9 +33,10 @@ jobs:
   # that has not appeared yet is given time to (all three workflows start on
   # the same tag push) and is matched by tag name as well as commit, so an
   # older green tag on the same commit does not stand in for this one. The
-  # budget matches release.yml's 30 minute job limit plus its queue time. A
-  # manual run on a branch has no tag run to wait for, so the deploy below is
-  # tag-only: a branch run builds the site but never publishes it.
+  # budget matches release.yml's 30 minute job limit plus its queue time.
+  # On a push to main it waits the same way for ci.yml's push run on that
+  # commit, so a red commit never reaches the preview. A manual run on a
+  # branch has nothing to wait for and never deploys (the deploy job's if).
   release-gate:
     runs-on: ubuntu-latest
     timeout-minutes: 70
@@ -75,19 +63,197 @@ jobs:
           done
           echo "release.yml never finished for $GITHUB_SHA within the wait, so the Pages deploy is blocked. Once release.yml passes for this tag, re-run this workflow's failed jobs, or push a fixed commit and a new tag." >&2
           exit 1
+      - name: wait for ci.yml to pass for this commit on main
+        if: github.event_name == 'push' && github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 130); do
+            if runs="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --branch main --event push --limit 20 --json status,conclusion)"; then
+              verdict="$(printf '%s' "$runs" | jq -r 'if any(.[]; .conclusion == "success") then "pass" elif length == 0 or any(.[]; .status != "completed") then "wait" else "fail" end')" || verdict=wait
+            else
+              verdict=wait
+            fi
+            case "$verdict" in
+              pass) echo "ci.yml passed for $GITHUB_SHA"; exit 0 ;;
+              fail) echo "ci.yml did not pass for $GITHUB_SHA, so the preview is not published. Once ci.yml passes for this commit, re-run this workflow's failed jobs, or push a fix." >&2; exit 1 ;;
+            esac
+            echo "waiting for ci.yml for $GITHUB_SHA (attempt $attempt)"
+            sleep 30
+          done
+          echo "ci.yml never finished for $GITHUB_SHA within the wait, so the preview is not published. Re-run this workflow's failed jobs once it passes." >&2
+          exit 1
 
+  # Builds both parts, checks them and deploys, in one job so that a tag deploy and a main deploy
+  # can never interleave: the concurrency group lets one deploy run at a time and never cancels a
+  # running one. (GitHub does replace a deploy still WAITING in the group with a newer one. A main
+  # run rebuilds whatever release is live, so a replaced tag deploy is not done by it: re-run the
+  # tag's pages run. release-consistency.yml fails on the tag if that happens.)
   deploy:
-    needs: [build, release-gate]
-    if: github.ref_type == 'tag'
+    needs: [release-gate]
+    if: github.ref_type == 'tag' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     permissions:
+      contents: read
+      actions: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # This workflow's own commit, for build/live-site.mjs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # A tag push: that tag. A push to main: the release the live site serves now, which must be
+      # the tag of the last successful tag run of this workflow (Pages sits behind a CDN that can
+      # serve the old version.json for minutes after a tag deploy; read alone, it would make this
+      # push put the old release back), a published release, and one whose release.yml run passed.
+      # A newer release goes live only through its own tag run. While a tag run is still going,
+      # this push publishes nothing: that run publishes the newest preview as well.
+      - name: choose the live release
+        id: live
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          runs="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pages.yml --limit 50 --json databaseId,headBranch,status,conclusion,event)" || { echo "::error::could not list this workflow's runs" >&2; exit 1; }
+          tagruns="$(printf '%s' "$runs" | jq -c --arg me "${GITHUB_RUN_ID:-0}" '[.[] | select((.headBranch | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")) and ((.databaseId | tostring) != $me))]')"
+          going="$(printf '%s' "$tagruns" | jq -r '[.[] | select(.status != "completed")] | .[0].headBranch // empty')"
+          if [ -n "$going" ]; then
+            echo "::warning::a pages run for $going is still going. It publishes the live part and the newest preview of main, so this push publishes nothing."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          deployed="$(printf '%s' "$tagruns" | jq -r '[.[] | select(.conclusion == "success")] | .[0].headBranch // empty')"
+          if [ -z "$deployed" ]; then echo "::error::no successful tag run of pages was found, so which release is live is not known" >&2; exit 1; fi
+          body="$(curl -sf --retry 5 --retry-all-errors --retry-delay 10 "https://back-road-creative.github.io/band-coach/version.json")" || { echo "::error::could not read the live version.json, so nothing is published over a live site that cannot be checked" >&2; exit 1; }
+          version="$(printf '%s' "$body" | jq -r .version)"
+          tag="v$version"
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::the live version.json reads '$version', not a release version" >&2; exit 1; fi
+          if [ "$tag" != "$deployed" ]; then
+            echo "::error::the live site reads $tag, but the last successful tag deploy was $deployed. The Pages CDN may still be serving the old copy: re-run this run's failed jobs in a few minutes." >&2
+            exit 1
+          fi
+          draft="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft)" || draft=missing
+          if [ "$draft" != "false" ]; then
+            echo "::error::the live site serves $tag, which is not a published release (draft: $draft). Put the last good release live first: Actions, pages, Run workflow, choose its tag (docs/release-recovery.md section 2)." >&2
+            exit 1
+          fi
+          passed="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --branch "$tag" --event push --limit 20 --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')" || passed=0
+          if [ "${passed:-0}" -lt 1 ]; then echo "::error::no successful release.yml run for $tag, so it is not republished" >&2; exit 1; fi
+          latest="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)" || latest=unknown
+          if [ "$latest" != "$tag" ]; then
+            echo "::warning::the live site serves $tag but the latest release is $latest. This push keeps $tag live; $latest goes live through its own tag run of pages."
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      # The newest commit on main whose ci.yml push run passed (so a slower, older run never puts
+      # an older preview back). A push to main already saw its own commit pass in release-gate. A
+      # tag run that finds none publishes the live part alone, with a warning.
+      - name: choose the preview commit
+        id: preview
+        if: steps.live.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          green="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --status success --limit 100 --json headSha --jq '.[].headSha')" || green=""
+          git fetch --no-tags --depth=300 origin main
+          sha=""
+          for c in $(git rev-list --first-parent -n 300 FETCH_HEAD); do
+            if printf '%s\n' "$green" | grep -qx "$c"; then sha="$c"; break; fi
+          done
+          if [ -z "$sha" ] && [ "$GITHUB_REF_TYPE" != "tag" ]; then sha="$GITHUB_SHA"; fi
+          if [ -z "$sha" ]; then echo "::warning::no commit on main with a passing ci.yml run was found, so this deploy has no preview"; exit 0; fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.live.outputs.skip != 'true'
+        with:
+          ref: ${{ steps.live.outputs.tag }}
+          path: live-src
+      # The same check release.yml runs: on 2026-09-23 a v1.8.0 tag pushed at
+      # a 1.7.0 commit deployed Pages live with version.json saying 1.7.0
+      # while release.yml alone failed. A manual run has no tag to compare.
+      - name: tag must match package.json version
+        if: github.ref_type == 'tag' && steps.live.outputs.skip != 'true'
+        working-directory: live-src
+        run: |
+          pkg_version="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$pkg_version" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $pkg_version" >&2
+            exit 1
+          fi
+      # The tag's own build, with the build date pinned to its commit as release.yml pins it, so
+      # its band-coach.html is the published one byte for byte (checked below).
+      - name: build the live part from the release tag
+        if: steps.live.outputs.skip != 'true'
+        working-directory: live-src
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          npm ci
+          npm run pages
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.live.outputs.skip != 'true' && steps.preview.outputs.sha != ''
+        with:
+          ref: ${{ steps.preview.outputs.sha }}
+          path: preview-src
+      - name: build the preview of main
+        if: steps.live.outputs.skip != 'true' && steps.preview.outputs.sha != ''
+        working-directory: preview-src
+        env:
+          BAND_COACH_PREVIEW_COMMIT: ${{ steps.preview.outputs.sha }}
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          if npm ci && npm run preview; then exit 0; fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "::warning::the preview of $BAND_COACH_PREVIEW_COMMIT did not build, so this tag deploy publishes the live part alone"
+            rm -rf dist/preview
+            exit 0
+          fi
+          exit 1
+      # Live at the root, the preview under preview/. The live part must be the release (its
+      # index.html is the published band-coach.html plus the phone-copy additions, its version.json
+      # and sw.js name the release); on a push to main it must also equal the live site file for
+      # file, and the live version.json is kept as served.
+      - name: assemble and check the site
+        if: steps.live.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.live.outputs.tag }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern band-coach.html --dir "$RUNNER_TEMP/asset"
+          mkdir -p dist/site
+          cp -R live-src/dist/pages/. dist/site/
+          preview_args=""
+          if [ -d preview-src/dist/preview ]; then
+            cp -R preview-src/dist/preview dist/site/preview
+            preview_args="--preview dist/site/preview"
+          elif [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            echo "::error::the preview of main was not built" >&2
+            exit 1
+          fi
+          node build/live-site.mjs check --site dist/site --asset "$RUNNER_TEMP/asset/band-coach.html" --tag "$TAG" $preview_args
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            node build/live-site.mjs same-as-live --site dist/site --tag "$TAG"
+          fi
+          {
+            echo "### Pages site"
+            echo "Live: $TAG (published band-coach.html, sha256 $(sha256sum "$RUNNER_TEMP/asset/band-coach.html" | cut -d' ' -f1))"
+            if [ -d dist/site/preview ]; then echo "Preview: main at $(grep -o 'band-coach-preview" content="[0-9a-f]*' dist/site/preview/index.html | cut -d'"' -f3)"; else echo "Preview: none in this deploy"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: steps.live.outputs.skip != 'true'
+        with:
+          path: dist/site
       - name: deploy to GitHub Pages
+        if: steps.live.outputs.skip != 'true'
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

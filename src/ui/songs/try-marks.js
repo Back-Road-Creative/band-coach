@@ -16,17 +16,21 @@ const SHAPE = {
   cross: 'M2 2L8 8M8 2L2 8', diamond: 'M5 1L9 5L5 9L1 5Z', plus: 'M5 1.5V8.5M1.5 5H8.5', ring: 'M5 1.5A3.5 3.5 0 1 1 4.99 1.5',
 };
 const NEUTRAL = '#c4d0e6';
-const KEY = ['on-time', 'early', 'late', 'missed', 'wrong', 'heard'];
+const KEY = ['on-time', 'right', 'early', 'late', 'missed', 'wrong', 'heard'];
 const NS = 'http://www.w3.org/2000/svg';
 
-// What a mark looks like: { id (a verdict id or 'heard'), shape, ink, token, word } or null (nothing yet).
-function markStyle(verdict, settled, pitched) {
+// What a mark looks like: { id (a verdict id, 'right' or 'heard'), shape, ink, token, word } or null (nothing yet).
+// `right`: the cue is not judged on timing (an untimed step, a cue Wait for me held), so its good
+// mark says "Right" (right drum or note, in the right order), never "On time".
+function markStyle(verdict, settled, pitched, right = false) {
   if (!verdict) return null;
-  if (pitched && !settled) return { id: 'heard', shape: 'ring', ink: NEUTRAL, token: null, word: t('marks.heard') };
+  if (pitched && !settled) return { id: 'heard', keyId: 'heard', shape: 'ring', ink: NEUTRAL, token: null, word: t('marks.heard') };
   const v = VERDICTS[verdict];
-  return { id: verdict, shape: v.shape, ink: v.ink, token: v.token, word: t(v.key) };
+  // data-verdict stays the judge's verdict ('on-time'); only the word and the key entry change.
+  if (right && verdict === 'on-time') return { id: verdict, keyId: 'right', shape: v.shape, ink: v.ink, token: v.token, word: t('marks.right') };
+  return { id: verdict, keyId: verdict, shape: v.shape, ink: v.ink, token: v.token, word: t(v.key) };
 }
-const cueMark = (c, pitched) => markStyle(c.verdict, c.targets.every((x) => x.settled), pitched);
+const cueMark = (c, pitched, right) => markStyle(c.verdict, c.targets.every((x) => x.settled), pitched, right);
 
 function glyph(style, size) {
   const svg = document.createElementNS(NS, 'svg');
@@ -45,8 +49,8 @@ function glyph(style, size) {
 // The row: one mark per cue (chords excluded), and in words the mark of the
 // newest input (`last`: { verdict, settled }, or null for none yet). Its state
 // is on data-* for tests: each li's data-verdict ('' none yet, 'heard'
-// unsettled pitched) and data-settled.
-export function marksRow(cues, pitched) {
+// unsettled pitched) and data-settled. `right(cue)`: the cue is judged on order, not timing (markStyle).
+export function marksRow(cues, pitched, right = () => false) {
   const shown = cues.filter((c) => c.kind !== 'chord');
   const last = el('p', { class: 'panel-songs-mark-last', 'aria-live': 'polite' });
   const list = el('ol', { class: 'panel-songs-marks' });
@@ -59,24 +63,62 @@ export function marksRow(cues, pitched) {
     el: box,
     update(marks, newest = null) {
       shown.forEach((c, k) => {
-        const m = marks.cues[c.i], style = cueMark(m, pitched), id = style ? style.id : '', settled = String(m.targets.every((x) => x.settled));
-        const li = items[k];
-        if (li.dataset.verdict === id && li.dataset.settled === settled) return;
-        li.dataset.verdict = id; li.dataset.settled = settled;
+        const m = marks.cues[c.i], style = cueMark(m, pitched, right(c)), id = style ? style.id : '', settled = String(m.targets.every((x) => x.settled));
+        const li = items[k], word = style ? style.keyId : '';
+        if (li.dataset.verdict === id && li.dataset.settled === settled && li.dataset.word === word) return;
+        li.dataset.verdict = id; li.dataset.settled = settled; li.dataset.word = word;
         li.replaceChildren(...(style ? [glyph(style, 18)] : []));
         li.setAttribute('aria-label', t('marks.note', { n: k + 1, verdict: style ? style.word : t('marks.pending') }));
       });
-      const used = KEY.filter((k) => items.some((li) => li.dataset.verdict === k)), ids = used.join(' ');
+      const used = KEY.filter((k) => items.some((li) => li.dataset.word === k)), ids = used.join(' ');
       if (key.dataset.ids !== ids) {
         key.dataset.ids = ids;
-        key.replaceChildren(...used.map((k) => { const st = k === 'heard' ? markStyle(k, false, true) : markStyle(k, true, false); return el('span', { 'data-key': k }, [glyph(st, 14), el('span', { text: st.word })]); }));
+        key.replaceChildren(...used.map(keyEntry));
       }
-      const style = newest && markStyle(newest.verdict, newest.settled, pitched), id = style ? style.id : '';
-      if (last.dataset.verdict === id) return;
-      last.dataset.verdict = id;
+      const style = newest && markStyle(newest.verdict, newest.settled, pitched, !!newest.cue && right(newest.cue)), id = style ? style.id : '', word = style ? style.word : '';
+      if (last.dataset.verdict === id && last.dataset.word === word) return;
+      last.dataset.verdict = id; last.dataset.word = word;
       last.replaceChildren(...(style ? [glyph(style, 26), el('span', { text: style.word })] : []));
     },
   };
+}
+
+// One word of the key, with its mark.
+function keyEntry(k) {
+  const st = k === 'heard' ? markStyle(k, false, true) : k === 'right' ? markStyle('on-time', true, false, true) : markStyle(k, true, false);
+  return el('span', { 'data-key': k }, [glyph(st, 14), el('span', { text: st.word })]);
+}
+
+// The row before a try (songs.js, in its reserved place): a dashed box per note, and every word the
+// key can show, so the room kept for the key says what each mark means instead of standing empty.
+export function marksRest(cues, keys) {
+  const box = marksRow(cues, false).el;
+  box.classList.replace('panel-songs-marks-box', 'panel-songs-marks-rest');
+  box.querySelector('.panel-songs-marks-key').replaceChildren(...keys.map((k) => { const e = keyEntry(k); e.removeAttribute('data-key'); return e; }));
+  // Hidden from a screen reader but for the line on top, where songs.js puts the last result.
+  box.removeAttribute('role'); box.removeAttribute('aria-label');
+  for (const e of box.children) if (!e.classList.contains('panel-songs-mark-last')) e.setAttribute('aria-hidden', 'true');
+  box.querySelector('.panel-songs-mark-last').removeAttribute('aria-live');
+  return box;
+}
+
+// The room the row takes at its fullest, never seen (songs.js reserves it on a step that will show
+// marks, so the row coming, filling in and going moves nothing below it): a mark in every place, the
+// newest mark's line, and every word of the key in `keys`. Its classes are its own, so nothing that
+// reads the real row can find it; `.panel-songs-space` shares the row's rules in styles.css.
+const SPACE = { 'panel-songs-marks-box': 'panel-songs-space', 'panel-songs-mark-last': 'panel-songs-space-last', 'panel-songs-marks': 'panel-songs-space-marks', 'panel-songs-marks-key': 'panel-songs-space-key' };
+export function marksSpace(cues, keys) {
+  const row = marksRow(cues, false), marks = [];
+  cues.forEach((c) => { marks[c.i] = { verdict: 'missed', targets: c.targets.map(() => ({ settled: true })) }; });
+  row.update({ cues: marks }, { verdict: 'early', settled: true });
+  const box = row.el;
+  box.querySelector('.panel-songs-marks-key').replaceChildren(...keys.map(keyEntry));
+  for (const e of [box, ...box.querySelectorAll('*')]) {
+    for (const [from, to] of Object.entries(SPACE)) if (e.classList && e.classList.contains(from)) e.classList.replace(from, to);
+    for (const a of ['role', 'aria-label', 'aria-live', 'data-cue', 'data-verdict', 'data-settled', 'data-word', 'data-key', 'data-ids']) e.removeAttribute(a);
+  }
+  box.setAttribute('aria-hidden', 'true');
+  return box;
 }
 
 // The strip's hook (createBeatGuide's `decorate`): a glyph over every block whose

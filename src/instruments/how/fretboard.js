@@ -7,10 +7,10 @@
 // 55,59,64]) or one of the named tunings below. Returns positions ranked
 // lowest-fret first: `{ stringIndex, displayIndex, fret }`. `stringIndex`
 // always counts from the lowest-pitched string (0); `displayIndex` is the
-// same unless `opts.leftHanded` is set, in which case it is mirrored
-// (string order reversed) for drawing — the pitches and frets themselves
-// never change for a left-handed player, only which side of the diagram
-// each string is drawn on.
+// string's column from the left when the strings stand upright (a chord box),
+// reversed when `opts.leftHanded` is set (src/core/strings.js drawIndex): a
+// left-handed player sees every picture flipped left to right. The pitches,
+// strings and frets themselves never change for a left-handed player.
 //
 // --- Capo ---
 // A capo shifts every open string up by its fret number and becomes the new

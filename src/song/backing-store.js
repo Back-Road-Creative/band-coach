@@ -7,7 +7,8 @@
 // (indexedDbStore(indexedDB, BACKING_DB) in the browser, memoryStore() in tests).
 // Pure apart from that store: no DOM, no clock reads.
 
-export const BACKING_DB = 'bandcoach-backings';
+import { APP_NAMES } from '../core/app-names.js';
+export const BACKING_DB = APP_NAMES.backingsDb;
 export const MAX_BACKING_BYTES = 60 * 1024 * 1024;
 export const MAX_BACKING_SECONDS = 12 * 60;
 const KEY_PREFIX = 'backing:';

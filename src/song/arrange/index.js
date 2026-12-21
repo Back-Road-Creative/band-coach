@@ -79,12 +79,14 @@ function lowerFirst(text) {
 // placements): a fretted setup clause (capo/tuning), then, for any
 // instrument written differently to how it sounds, transposing.js's
 // writtenNote sentence.
+// A fretted instrument's octave note is left out: its player reads the picture and the tab, by
+// fret, where "written an octave higher" tells a beginner nothing.
 function buildSummary(instrument, capo, tuningName) {
   const clauses = [];
   if (capo) clauses.push('capo ' + capo);
   if (tuningName) clauses.push(humanizeTuning(tuningName) + ' tuning');
   const setupText = clauses.length ? clauses.join(', ') : null;
-  const written = writtenNote(instrument);
+  const written = instrument.family === 'fretted' ? null : writtenNote(instrument);
   if (setupText && written) return 'Arranged for ' + instrument.name + ': ' + setupText + '. ' + written + '.';
   if (setupText) return 'Arranged for ' + instrument.name + ': ' + setupText + '.';
   if (written) return 'Written for ' + instrument.name + ': ' + lowerFirst(written.replace(/^Written /, '')) + '.';

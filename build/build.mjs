@@ -37,6 +37,14 @@ const JS_PLACEHOLDER = '/*__BAND_COACH_JS__*/';
 const VERSION_META_PLACEHOLDER = '<meta name="band-coach-version" content="">';
 const BUILT_META_PLACEHOLDER = '<meta name="band-coach-built" content="">';
 const VERSION_FOOTER_PLACEHOLDER = '<footer id="verFooter" aria-hidden="true"></footer>';
+const TITLE = '<title>Band Coach</title>';
+const builtMeta = (date) => `<meta name="band-coach-built" content="${date}">`;
+// The commit a preview is of: short hex only, since it lands in the page as text and an attribute.
+function previewCommit(preview) {
+  const c = String(preview && preview.commit || '');
+  if (!/^[0-9a-f]{7,40}$/.test(c)) throw new Error('a preview build needs the commit it is of (7 to 40 hex characters), got ' + JSON.stringify(c));
+  return c.slice(0, 7);
+}
 
 // The release footer's UTC YYYY-MM-DD, resolved in this order:
 //   a. SOURCE_DATE_EPOCH (seconds since epoch) when set and non-empty, so a
@@ -105,7 +113,7 @@ function buildDate() {
 // One source of truth for how the app is bundled. `bundleStats()` below
 // measures with these EXACT options, so a size budget can never drift away
 // from the build it claims to be measuring.
-function esbuildOptions(release) {
+function esbuildOptions(release, preview = false) {
   return {
     entryPoints: [SRC_JS],
     bundle: true,
@@ -114,7 +122,8 @@ function esbuildOptions(release) {
     minify: release,
     sourcemap: false,
     write: false,
-    define: { __DEBUG_HOOK__: release ? 'false' : 'true' },
+    // __PREVIEW__: the preview of main (src/core/app-names.js), off in every other build.
+    define: { __DEBUG_HOOK__: release ? 'false' : 'true', __PREVIEW__: preview ? 'true' : 'false' },
   };
 }
 
@@ -172,11 +181,17 @@ export async function bundleBreakdown({ release = false } = {}) {
   return { modules, total, byDirectory };
 }
 
-export async function build({ release = false, outDir = OUT_DIR } = {}) {
+// `preview` ({ commit }) builds the preview of main: a release build with __PREVIEW__ on (its own
+// storage names, a "Preview" label, no update check; src/core/app-names.js), titled and footed as a
+// preview of that commit. It is published only under /band-coach/preview/ (build/pages.mjs), never
+// as the download. Release only; its caller passes its own outDir so it never replaces
+// dist/release/band-coach.html.
+export async function build({ release = false, outDir = OUT_DIR, preview = null } = {}) {
+  if (preview && !release) throw new Error('a preview build is a release build: pass release: true');
   const outFile = join(outDir, 'band-coach.html');
   const releaseDir = join(outDir, 'release');
   const releaseFile = join(releaseDir, 'band-coach.html');
-  const result = await esbuildBuild(esbuildOptions(release));
+  const result = await esbuildBuild(esbuildOptions(release, !!preview));
 
   const [out] = result.outputFiles;
   if (!out) {
@@ -215,7 +230,15 @@ export async function build({ release = false, outDir = OUT_DIR } = {}) {
     html = html
       .replace(VERSION_META_PLACEHOLDER, `<meta name="band-coach-version" content="${PKG.version}">`)
       .replace(BUILT_META_PLACEHOLDER, `<meta name="band-coach-built" content="${date}">`)
-      .replace(VERSION_FOOTER_PLACEHOLDER, `<footer id="verFooter" aria-hidden="true">Band Coach v${PKG.version} · built ${date}</footer>`);
+      .replace(VERSION_FOOTER_PLACEHOLDER, preview
+        ? `<footer id="verFooter" aria-hidden="true">Band Coach preview of main at ${previewCommit(preview)} · built ${date}</footer>`
+        : `<footer id="verFooter" aria-hidden="true">Band Coach v${PKG.version} · built ${date}</footer>`);
+    if (preview) {
+      if (!html.includes(TITLE)) throw new Error('src/index.html is missing ' + TITLE);
+      html = html
+        .replace(TITLE, '<title>Band Coach Preview</title>')
+        .replace(builtMeta(date), (m) => m + `<meta name="band-coach-preview" content="${previewCommit(preview)}">`);
+    }
 
     mkdirSync(releaseDir, { recursive: true });
     writeFileSync(releaseFile, html, 'utf8');
@@ -230,12 +253,29 @@ export async function build({ release = false, outDir = OUT_DIR } = {}) {
   return outFile;
 }
 
+function gitHead() {
+  const r = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', timeout: GIT_LOOKUP_TIMEOUT_MS });
+  const sha = String(r.stdout || '').trim();
+  if (r.status !== 0 || !/^[0-9a-f]{40}$/.test(sha)) throw new Error('could not read the commit for the preview label; set BAND_COACH_PREVIEW_COMMIT');
+  return sha;
+}
+
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
   const release = process.argv.includes('--release');
   const pages = process.argv.includes('--pages');
+  const preview = process.argv.includes('--preview');
   try {
-    if (pages) {
+    if (preview) {
+      // The preview of main: dist/preview/ (published under /band-coach/preview/). Built in its own
+      // dist/preview-build/ so it never replaces the download in dist/release/.
+      const commit = process.env.BAND_COACH_PREVIEW_COMMIT || gitHead();
+      const releaseFile = await build({ release: true, outDir: join(OUT_DIR, 'preview-build'), preview: { commit } });
+      const releaseHtml = readFileSync(releaseFile, 'utf8');
+      const { writePagesFiles, PREVIEW_DIR } = await import('./pages.mjs');
+      const outDir = await writePagesFiles({ releaseHtml, version: PKG.version, outDir: PREVIEW_DIR, preview: true });
+      console.log('built ' + outDir);
+    } else if (pages) {
       // Build the release file ourselves and hand pages.mjs the finished
       // HTML, rather than letting it import `build` from this module: this
       // module is mid-evaluation of its own top-level await right now (we

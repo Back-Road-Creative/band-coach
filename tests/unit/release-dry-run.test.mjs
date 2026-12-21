@@ -58,9 +58,9 @@ test('a dispatch run builds, tests and records the tested-file hash, and says wh
   assert.match(sum, /tested\.sha256/);
 });
 
-test('SOURCE_DATE_EPOCH is pinned to the commit before the build, as ci.yml does', () => {
+test('SOURCE_DATE_EPOCH is pinned to the commit before the build, as ci.yml\'s lanes do', () => {
   const line = 'echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"';
-  assert.ok(wf('ci.yml').includes(line));
+  assert.ok(wf('test-lane.yml').includes(line));
   const at = release.indexOf(line);
   assert.notEqual(at, -1, 'release.yml does not set SOURCE_DATE_EPOCH');
   assert.ok(at < release.indexOf('run: npm test'), 'it must precede the build (npm test builds in posttest)');

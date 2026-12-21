@@ -1,4 +1,4 @@
-// The "More than one note at a time" checkbox next to Songs' Add-a-song file
+// The "Recording file has more than one note at a time" checkbox next to Songs' Add-a-song file
 // picker. Off (the default), file import behaves exactly as
 // tests/characterization/editor-audio-file.test.mjs already proves; on, a
 // two-voice recording comes back as two parts, each shown as its own
@@ -67,7 +67,7 @@ async function openAddSongSection(page) {
   await page.waitFor("!!document.getElementById('songsFileInput')");
 }
 
-test('the "More than one note at a time" checkbox is off by default and offered next to the file input', async (t) => {
+test('the "Recording file has more than one note at a time" checkbox is off by default and offered next to the file input', async (t) => {
   const page = await launchPage(HTML_PATH);
   t.after(() => page.close());
   await openAddSongSection(page);

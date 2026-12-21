@@ -6,6 +6,9 @@ README: [Before announcing a release: a five-minute human check](../README.md#be
 Run them on the file the record's "Candidate artifact" row names. Fill in every row you can; write
 `not run: <why>` for a row you could not do, never leave it blank.
 
+For the nine every-release rows (sections 2b, 2c and "Mute a part"), [real-use-run-sheet.md](real-use-run-sheet.md)
+puts them in one 15-minute order on the preview of main.
+
 ## 1. Person-only README steps
 
 The README holds the wording and what failure looks like. Write Pass or Fail, with one line on
@@ -39,16 +42,16 @@ shows.
 
 | Pad | Expected heard line | Heard | Pass/Fail |
 |---|---|---|---|
-| Kick | Kick heard -- start an exercise to see it judged. | | |
-| Snare | Snare heard -- start an exercise to see it judged. | | |
-| Hi-hat closed | Hi-hat closed heard -- start an exercise to see it judged. | | |
-| Hi-hat pedal | Hi-hat pedal heard -- start an exercise to see it judged. | | |
-| Hi-hat open | Hi-hat open heard -- start an exercise to see it judged. | | |
-| Floor tom | Floor tom heard -- start an exercise to see it judged. | | |
-| Mid tom | Mid tom heard -- start an exercise to see it judged. | | |
-| High tom | High tom heard -- start an exercise to see it judged. | | |
-| Crash | Crash heard -- start an exercise to see it judged. | | |
-| Ride | Ride heard -- start an exercise to see it judged. | | |
+| Kick | Kick heard — start an exercise to see it judged. | | |
+| Snare | Snare heard — start an exercise to see it judged. | | |
+| Hi-hat closed | Hi-hat closed heard — start an exercise to see it judged. | | |
+| Hi-hat pedal | Hi-hat pedal heard — start an exercise to see it judged. | | |
+| Hi-hat open | Hi-hat open heard — start an exercise to see it judged. | | |
+| Floor tom | Floor tom heard — start an exercise to see it judged. | | |
+| Mid tom | Mid tom heard — start an exercise to see it judged. | | |
+| High tom | High tom heard — start an exercise to see it judged. | | |
+| Crash | Crash heard — start an exercise to see it judged. | | |
+| Ride | Ride heard — start an exercise to see it judged. | | |
 
 A row passes only when the heard line names the piece you hit. A snare that reads "High tom" is a
 fail, even if every other pad is right. If the line says "learned", a saved pad list overrode the

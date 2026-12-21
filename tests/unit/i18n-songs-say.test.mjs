@@ -1,12 +1,11 @@
-// Every status line the Songs panel puts through say() must be a t() call, so Español shows Spanish
-// (the cause: 50 of 51 say() calls carried English literals). Scans the three files that call say(),
-// and checks the songs.say.* keys exist in en and es with the same {params} and that each call site
-// passes exactly the params its string declares.
+// Every status line the Songs panel puts through say() must be a t() call (50 of 51 say() calls
+// once carried English literals). Scans the three files that call say(), and checks the songs.say.*
+// keys exist in the table and that each call site passes exactly the params its string declares.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { en, es } from '../../src/core/i18n.js';
+import { en } from '../../src/core/i18n.js';
 
 const FILES = ['../../src/ui/songs.js', '../../src/ui/songs/record-door.js', '../../src/ui/songs/review.js'];
 
@@ -58,14 +57,12 @@ test('every say() text goes through t() (or is allowlisted with a reason)', () =
 
 const params = (s) => [...new Set([...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort();
 
-test('every songs.say.* key is in en and es with the same {params}', () => {
+test('every songs.say.* key used is in the table, and every one in the table is used', () => {
   const used = new Set();
   for (const rel of FILES) for (const m of read(rel).matchAll(/'(songs\.say\.\w+)'/g)) used.add(m[1]);
   assert.ok(used.size >= 30, 'used ' + used.size);
   for (const k of used) {
     assert.equal(typeof en[k], 'string', 'en missing ' + k);
-    assert.equal(typeof es[k], 'string', 'es missing ' + k);
-    assert.deepEqual(params(es[k]), params(en[k]), 'param mismatch ' + k);
   }
   for (const k of Object.keys(en)) if (k.startsWith('songs.say.')) assert.ok(used.has(k), 'unused key ' + k);
 });

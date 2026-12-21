@@ -56,17 +56,21 @@ test('T0 the parser sees the release workflow', () => {
   assert.ok(all.length >= 9, `expected at least 9 steps, parsed ${all.length}`);
 });
 
-test('T1 the tag run budget covers both ci.yml lanes, which it runs one after the other', () => {
+// ci.yml now splits the development suite across parallel lanes, but release.yml
+// still runs all of it and then the release lane in one job, one after the
+// other. Its budget must hold both, estimated from the measurements the lanes
+// are split by (tests/ci-timings.json: every development file's seconds at the
+// runner's file concurrency, plus setup, and the release lane), with the same
+// 20% headroom the CI time alarm keeps.
+test('T1 the tag run budget covers the whole measured suite, which it runs in one job', async () => {
+  const { SETUP_SECONDS } = await import('../../build/ci-plan.mjs');
   const rel = timeouts(release);
-  const ci = workflow('ci.yml');
   assert.equal(rel.length, 1, `release.yml should have exactly one timeout-minutes, found ${rel.length}`);
-  const lane = (name) => {
-    const m = ci.match(new RegExp(`^  ${name}:\\n[\\s\\S]*?timeout-minutes: (\\d+)`, 'm'));
-    assert.ok(m, `ci.yml has no timeout-minutes for ${name}`);
-    return Number(m[1]);
-  };
-  const need = lane('development') + lane('release');
-  assert.ok(rel[0] >= need, `release.yml allows ${rel[0]} min but runs ci.yml's development and release lanes back to back, which ci.yml allows ${need} min; v1.12.0 was cancelled at 30 min with no test failed`);
+  const { measured, seconds } = JSON.parse(readFileSync(new URL('../ci-timings.json', import.meta.url), 'utf8'));
+  const development = (Object.values(seconds).reduce((a, b) => a + b, 0) / measured.testConcurrency + SETUP_SECONDS) / 60;
+  const need = development + measured.releaseJobMinutes;
+  assert.ok(need > 30, `the estimate is the whole development suite plus the release lane (${need.toFixed(1)} min)`);
+  assert.ok(rel[0] * 0.8 >= need, `release.yml allows ${rel[0]} min but runs the development suite (about ${development.toFixed(1)} min) and the release lane (${measured.releaseJobMinutes} min) back to back; v1.12.0 was cancelled at 30 min with no test failed`);
 });
 
 test('T2 the workflow keeps its name and tag trigger; its manual trigger is a dry run (release-dry-run.test.mjs pins the guards)', () => {
@@ -88,7 +92,11 @@ test('T3 the release lane runs once, as npm test\'s posttest, and the file it te
   const rec = tests[0][1] + 1;
   assert.match(all[rec].run, /sha256sum dist\/release\/band-coach\.html > "\$RUNNER_TEMP\/tested\.sha256"/, 'the step right after npm test records the hash of the file the lane tested');
   const pubAt = named('publish GitHub release');
-  assert.equal(pubAt, rec + 1, `publish is step ${pubAt}, the record is step ${rec}: no step may run between them`);
+  // Only the time alarm may run between them: it reads the clock and writes nothing
+  // (tests/unit/ci-time-alarm.test.mjs), and publish re-checks the hash anyway.
+  assert.equal(pubAt, rec + 2, `publish is step ${pubAt}, the record is step ${rec}: only the time alarm may run between them`);
+  assert.equal(all[rec + 1].name, 'time alarm');
+  assert.equal(all[rec + 1].run, 'node build/ci-time-alarm.mjs', 'the alarm runs nothing else');
   const pub = all[pubAt].run;
   const check = pub.indexOf('sha256sum -c "$RUNNER_TEMP/tested.sha256"');
   assert.ok(check >= 0 && check < pub.indexOf('gh release create'), 'publish verifies the recorded hash before gh release create');

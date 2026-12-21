@@ -64,3 +64,32 @@ test('works with every store undefined, null or throwing', async () => {
   const r = await eraseAll({ storage: { getItem: boom, setItem: boom, removeItem: boom, length: 1, key: boom }, indexedDB: { deleteDatabase: boom }, caches: { keys: boom, delete: boom } });
   assert.equal(r.ok, false);
 });
+
+// The preview of main shares the live copy's origin (src/core/app-names.js). Its Erase all is
+// eraseAll with the preview's names: it must take the preview's data and leave every live key,
+// database and cache in place.
+test("the preview's Erase all removes only the preview's keys, databases and caches", async () => {
+  const { appNames } = await import('../../src/core/app-names.js');
+  const names = appNames(true);
+  const storage = fakeStorage({ ...SEED, 'bcpreview.v1': '{}', 'bcpreview.v1.backupAt': '5', 'bcpreview.v1.tuneAsked': '[]' });
+  const session = fakeStorage({ 'bandcoach.v1.errors': '[]', 'bcpreview.v1.errors': '[]' });
+  const askedDb = [];
+  const indexedDB = { deleteDatabase: (name) => { const req = {}; askedDb.push(name); setTimeout(() => req.onsuccess(), 0); return req; } };
+  const deleted = [];
+  const caches = { keys: async () => ['band-coach-pages-v1.12.4', 'bcpreview-pages-abc123'], delete: async (k) => { deleted.push(k); return true; } };
+  const r = await eraseAll({ storage, session, indexedDB, caches }, { names });
+  assert.equal(r.ok, true);
+  assert.deepEqual(Object.keys(storage._data).sort(), Object.keys(SEED).sort(), 'every live key (and the unrelated one) is still there');
+  assert.deepEqual(Object.keys(session._data), ['bandcoach.v1.errors']);
+  assert.deepEqual(askedDb.sort(), ['bcpreview-backings', 'bcpreview-songs']);
+  assert.deepEqual(deleted, ['bcpreview-pages-abc123']);
+});
+
+test('the live Erase all leaves the preview alone', async () => {
+  const storage = fakeStorage({ 'bandcoach.v1': '{}', 'bcpreview.v1': '{}' });
+  const deleted = [];
+  const caches = { keys: async () => ['band-coach-pages-v1.12.4', 'bcpreview-pages-abc123'], delete: async (k) => { deleted.push(k); return true; } };
+  await eraseAll({ storage, caches });
+  assert.deepEqual(Object.keys(storage._data), ['bcpreview.v1']);
+  assert.deepEqual(deleted, ['band-coach-pages-v1.12.4']);
+});

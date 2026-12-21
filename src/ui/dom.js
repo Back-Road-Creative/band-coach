@@ -9,3 +9,12 @@ export function el(tag, attrs = {}, children = []) {
   (Array.isArray(children) ? children : [children]).forEach((c) => c && node.appendChild(c));
   return node;
 }
+
+// A file picker drawn as the app's own button: the real <input type="file"> sits inside its label,
+// visually hidden but still focusable, so it keeps its own keyboard and screen-reader behaviour
+// (the label names it, Enter or Space opens the chooser) without the browser's unstyled control.
+export function fileButton({ id, text, accept, cls = '' }) {
+  const input = el('input', { type: 'file', class: 'visually-hidden', ...(id ? { id } : {}), ...(accept ? { accept } : {}) });
+  const label = el('label', { class: 'file-button' + (cls ? ' ' + cls : ''), ...(id ? { for: id } : {}) }, [input, document.createTextNode(text)]);
+  return { label, input };
+}

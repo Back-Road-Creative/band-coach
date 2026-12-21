@@ -89,14 +89,3 @@ test('End after a right answer ends at once, offer or not', async (t) => {
   await page.waitFor('window.__coach.sess() === null');
   assert.equal((await page.evaluate(card)).up, false);
 });
-
-test('the offer is in Spanish when the app is', async (t) => {
-  const page = await launchPage(HTML_PATH, { initScript: profile({ mod: 'kbd', locale: 'es' }) });
-  t.after(() => page.close());
-  await start(page);
-  await page.evaluate(masterCurrent);
-  await page.evaluate(makeTired);
-  await playRight(page);
-  await page.waitFor("!document.getElementById('breakCard').hidden");
-  assert.match((await page.evaluate(card)).winText, /acierto/);
-});

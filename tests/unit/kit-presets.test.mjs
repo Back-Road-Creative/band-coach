@@ -5,7 +5,7 @@ import { computeHow } from '../../src/ui/fingerings/how.js';
 import { instrumentSetup } from '../../src/ui/fingerings/setup.js';
 import drumKit from '../../src/instruments/drum-kit.js';
 import { sanitizeDB } from '../../src/core/sanitize-db.js';
-import { sanitizeKitPrefs, learnPad, LEARN_VERSION } from '../../src/instruments/how/kit-presets.js';
+import { sanitizeKitPrefs, learnPad, LEARN_VERSION, isMidiKit } from '../../src/instruments/how/kit-presets.js';
 
 test('left-handed kits mirror every hit region and the teaching directions', () => {
   const right = kitLayout(), left = kitLayout({ leftHanded: true });
@@ -111,9 +111,25 @@ test('a saved pad list counts only with the current learn stamp; older or unstam
 test('picking a layout: the electronic one sets the kit type, an acoustic one leaves it alone', async () => {
   const { KIT_PRESETS, presetChoice } = await import('../../src/instruments/how/kit-presets.js');
   assert.equal(KIT_PRESETS['electronic-4-3'].type, 'electronic');
-  assert.deepEqual(Object.keys(KIT_PRESETS).filter((id) => KIT_PRESETS[id].type), ['electronic-4-3'], 'only that row says a type');
+  // Changed 21 Dec 2026 (screen fixes C3): "Compact electronic kit" is an electronic kit too, so picking it sets the type.
+  assert.deepEqual(Object.keys(KIT_PRESETS).filter((id) => KIT_PRESETS[id].type), ['compact', 'electronic-4-3'], 'the two electronic rows say a type');
   assert.deepEqual(presetChoice('electronic-4-3'), { preset: 'electronic-4-3', type: 'electronic' });
   assert.deepEqual(presetChoice('standard'), { preset: 'standard' });
-  assert.deepEqual(presetChoice('compact'), { preset: 'compact' });
+  assert.deepEqual(presetChoice('compact'), { preset: 'compact', type: 'electronic' });
   assert.deepEqual(sanitizeKitPrefs({ type: 'electronic', ...presetChoice('standard') }), { preset: 'standard', leftHanded: false, hiddenPieces: [], type: 'electronic' });
+});
+
+// #638: a MIDI port is a drum kit (so Songs stops counting the microphone's
+// unnamed onsets as hits) only when its pads were learned (Hit each pad saves a
+// list per device name) or it has sent a note on the GM drum channel (10). A
+// MIDI keyboard beside an acoustic kit is not one.
+test('a connected MIDI port counts as a drum kit only when learned or heard on channel 10', () => {
+  const kit = { midiMaps: { 'Roland TD-07': { 38: 'snare' } }, learnVersion: LEARN_VERSION };
+  assert.equal(isMidiKit(kit, { name: 'Roland TD-07', drumChannel: false }), true, 'learned by name');
+  assert.equal(isMidiKit(kit, { name: '  Roland TD-07  ', drumChannel: false }), true, 'names are trimmed as when learned');
+  assert.equal(isMidiKit(kit, { name: 'Digital Piano', drumChannel: false }), false, 'a keyboard with no learned pads');
+  assert.equal(isMidiKit(kit, { name: 'Digital Piano', drumChannel: true }), true, 'it sent a drum-channel note');
+  assert.equal(isMidiKit(undefined, { name: 'Roland TD-07' }), false);
+  assert.equal(isMidiKit({ midiMaps: { __proto__: null } }, { name: '__proto__' }), false);
+  assert.equal(isMidiKit(kit, null), false);
 });

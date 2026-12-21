@@ -37,12 +37,14 @@ test('the file input accepts the supported song and challenge extensions', async
   // help line grew a .wav mention alongside the existing extensions.
   const accept = await page.evaluate("document.getElementById('songsFileInput').getAttribute('accept')");
   assert.equal(accept, '.mid,.midi,.abc,.xml,.musicxml,.mxl,.gp,.gp5,.gp3,.gp4,.gpx,.bandpack,.json,.wav,.mp3,.ogg,.m4a,.flac,.webm');
-  const label = await page.evaluate("document.querySelector('label[for=\"songsFileInput\"]').textContent");
-  assert.ok(label.includes('.mid'));
-  assert.ok(label.includes('.mxl'), 'label mentions compressed MusicXML: ' + label);
-  assert.ok(label.includes('.gp'), 'label mentions Guitar Pro: ' + label);
-  assert.ok(label.includes('.bandpack'), 'label mentions band packs: ' + label);
-  assert.ok(label.includes('.wav'), 'label mentions recordings: ' + label);
+  // Changed 21 Dec 2026 (screen fixes W5): the label is now one "Choose a file" button with the kinds
+  // named in words under it, not a list of extensions inside the sentence.
+  const label = await page.evaluate("document.querySelector('label[for=\"songsFileInput\"]').textContent.trim()");
+  assert.equal(label, 'Choose a file');
+  const kinds = await page.evaluate("document.querySelector('.panel-songs-file-kinds').textContent");
+  assert.match(kinds, /sheet music or tab/i);
+  assert.match(kinds, /recording/);
+  assert.match(kinds, /band pack/);
 });
 
 test('choosing a one-part starter song opens a practice lesson, starting with a listen step', async (t) => {

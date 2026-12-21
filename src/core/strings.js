@@ -3,12 +3,24 @@
 //   standard instrument; src/instruments/how/fretboard.js, the arrangers);
 // - display number: 1 = the last string in the tuning (the highest), as on a
 //   tab and in every "string N" the learner reads;
-// - draw order: left-handed players see the strings mirrored, nothing else.
+// - left-handed: every picture is flipped left to right (flipX below); string
+//   order top to bottom never changes.
 import { name } from './note-names.js';
 
 export const displayNumber = (stringIndex, count) => count - stringIndex;
 export const stringIndexOf = (display, count) => count - display;
+// A string's column from the left when the strings stand upright (a chord box):
+// the low string on the left, on the right for a left-handed player.
 export const drawIndex = (stringIndex, count, leftHanded) => (leftHanded ? count - 1 - stringIndex : stringIndex);
+
+// The ONE left-handed rule: a left-handed player sees every picture of the
+// instrument flipped left to right, the usual left-handed view. On a sideways
+// fretboard (Practice, the Songs fretboard, How to play it) the nut and the
+// first fret are on the RIGHT and higher frets go left; on a chord box the low
+// string is on the right. String order top to bottom stays as right-handed, and
+// text is never mirrored: a label moves to the other side and still reads left
+// to right. `x` is where a thing sits on a `width`-wide right-handed picture.
+export const flipX = (x, width, leftHanded) => (leftHanded ? width - x : x);
 
 // The ONE naming rule (Songs and Practice): a string is named by the note it
 // sounds with the capo on. stringLabel: "6 E"; stringName: a letter used twice
@@ -23,8 +35,8 @@ export function stringName(tuning, stringIndex, capo = 0) {
 }
 
 // Rows drawn top to bottom: string 1 (the highest) on top, as on a tab and in
-// the How panel's diagram; a left-handed player sees them mirrored.
-export const rowFromTop = (stringIndex, count, leftHanded) => count - 1 - drawIndex(stringIndex, count, leftHanded);
+// the How panel's diagram, for either hand (left-handed flips left to right only).
+export const rowFromTop = (stringIndex, count) => count - 1 - stringIndex;
 
 // The ONE place a string and a fret become a note: the cue list's placements
 // and Practice's string items both call it. `fret` counts from the capo (the

@@ -18,7 +18,15 @@ import { FAKE_MIDI_INIT, midiAddPort, midiNoteOn } from '../helpers/fake-midi.mj
 
 const RELEASE_HTML = acceptanceHtmlPath();
 const PKG = JSON.parse(readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8'));
-const SIZE_BUDGET_BYTES = 1.5 * 1024 * 1024;
+// The one size ceiling: the file a learner downloads and double-clicks. It was
+// 1.5 MB, with a second, separate ceiling on the development build
+// (tests/build/voice-size-budget.test.mjs) that had to be raised by hand a dozen
+// times as features landed. That one is gone; this one is set from the release
+// file: 951,253 bytes on 2026-12-21 (main 3f9a0b1), and 1 MB (1,048,576 bytes)
+// is about 10% over that, which leaves room for features and none for an
+// embedded media library. Raise it only from a fresh measurement of this file.
+// When it fails, bundleBreakdown() in build/build.mjs lists the biggest modules.
+const SIZE_BUDGET_BYTES = 1024 * 1024;
 
 // Pure-Node WAV writer: 16-bit PCM mono, a sharp attack that decays
 // exponentially to true silence, then real silence for the rest of the
@@ -83,10 +91,10 @@ async function readLevel1TargetMidi(page) {
   return midi;
 }
 
-test('release file size stays within the 1.5 MB download budget', () => {
+test('release file size stays within the 1 MB download budget', () => {
   const bytes = statSync(RELEASE_HTML).size;
-  console.log(`release file size: ${bytes} bytes (${(bytes / (1024 * 1024)).toFixed(3)} MB)`);
-  assert.ok(bytes <= SIZE_BUDGET_BYTES, `release file is ${bytes} bytes, budget is ${SIZE_BUDGET_BYTES}`);
+  console.log(`release file size: ${bytes} bytes (${(bytes / (1024 * 1024)).toFixed(3)} MB, headroom ${SIZE_BUDGET_BYTES - bytes} bytes)`);
+  assert.ok(bytes <= SIZE_BUDGET_BYTES, `release file is ${bytes} bytes, budget is ${SIZE_BUDGET_BYTES}; bundleBreakdown() in build/build.mjs lists the biggest modules`);
 });
 
 test('release build: no network beyond the page, no console errors, debug hook removed, version stamped', async (t) => {

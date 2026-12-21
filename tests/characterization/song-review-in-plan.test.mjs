@@ -32,9 +32,3 @@ test('a review queued for another instrument, or queued this session, is not off
   t.after(() => fresh.close());
   assert.equal(await fresh.evaluate(button), null, 'not due until a later session');
 });
-
-test('the button is in Spanish when the app is', async (t) => {
-  const page = await launchPage(HTML_PATH, { initScript: `localStorage.setItem('bandcoach.v1', JSON.stringify({ prefs: { mod: 'kbd', locale: 'es' }, panels: { 'songs-review': { v: 1, items: [${JSON.stringify(review())}] } } }));` });
-  t.after(() => page.close());
-  assert.equal(await page.evaluate(button), 'Repasar Hot Cross Buns, compases 3-4');
-});

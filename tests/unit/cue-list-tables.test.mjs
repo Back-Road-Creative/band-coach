@@ -9,7 +9,7 @@ import { PERCUSSION_SLOTS } from '../../src/notation/percussion.js';
 import { MIC_UNNAMEABLE } from '../../src/ui/songs/practice.js';
 import { hatPartner } from '../../src/instruments/how/kit-presets.js';
 import { kitLayout } from '../../src/instruments/how/drum-kit.js';
-import { en, es } from '../../src/core/i18n.js';
+import { en } from '../../src/core/i18n.js';
 import { displayNumber, stringIndexOf, stringName, drawIndex } from '../../src/core/strings.js';
 import { TUNINGS, positionsFor } from '../../src/instruments/how/fretboard.js';
 import { INSTRUMENTS } from '../../src/instruments/index.js';
@@ -22,7 +22,7 @@ test('drum table ids == PIECES ids (same order) == DRUM_ROWS set == notation key
   assert.deepEqual(sorted(DRUM_ROWS), sorted(ids));
   assert.deepEqual(sorted(Object.keys(PERCUSSION_SLOTS)), sorted(ids));
   assert.deepEqual(sorted(kitLayout({}).map((p) => p.id)), sorted(DRUMS.map((d) => d.slot)));
-  for (const table of [en, es]) {
+  for (const table of [en]) {
     const keys = Object.keys(table).filter((k) => k.startsWith('kit.piece.'));
     assert.deepEqual(sorted(keys), sorted(DRUMS.map((d) => d.key)));
   }

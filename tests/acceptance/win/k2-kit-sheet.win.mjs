@@ -36,7 +36,7 @@ const POLL_MS = 100;
 // Past the walk-through's 250 ms quiet wait, so a rehearsed hit is never ignored as a repeat.
 const REHEARSE_GAP_MS = 400;
 
-const expectedLine = (name) => `${name} heard -- start an exercise to see it judged.`;
+const expectedLine = (name) => `${name} heard — start an exercise to see it judged.`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Pure: the lines one prompt set off and the hits the kit sent, in; a sheet row out. A row passes

@@ -34,6 +34,7 @@ import { starterById } from '../song/starter/index.js';
 import { sanitizeStatusLedger, markDraft, markChecked } from './songs/song-status.js';
 import { requestOpenSong } from './songs/open-request.js';
 import { el } from './dom.js';
+import { APP_NAMES } from '../core/app-names.js';
 
 // A cross-panel "load this saved song for editing next time Record a tune is
 // shown" request (used by src/ui/learn.js's "Fix it up" button, the same
@@ -67,7 +68,7 @@ const EDITOR_WORKING_STORE_ID = 'editor-working';
 // different example name, 'band-coach-songs'; that file is not this unit's
 // to change, so this deliberately follows the brief's literal string rather
 // than the comment.)
-const LIBRARY_DB_NAME = 'bandcoach-songs';
+const LIBRARY_DB_NAME = APP_NAMES.songsDb;
 
 // transcribe() produces exactly one part, 'melody', UNLESS the "More than
 // one note at a time" checkbox sent it opts.polyphonic (src/song/
