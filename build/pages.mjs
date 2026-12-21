@@ -36,10 +36,13 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { encodePng } from './pages/png.mjs';
+import { appNames } from '../src/core/app-names.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = dirname(here);
 const PAGES_DIR = join(root, 'dist', 'pages');
+// The preview of main (build/build.mjs --preview), published under /band-coach/preview/.
+const PREVIEW_DIR = join(root, 'dist', 'preview');
 const PKG = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 
 const THEME_COLOR = '#2563eb';
@@ -80,10 +83,10 @@ function drawIcon(size, { maskable }) {
   });
 }
 
-export function buildManifest() {
+export function buildManifest({ preview = false } = {}) {
   return {
-    name: 'Band Coach',
-    short_name: 'Band Coach',
+    name: preview ? 'Band Coach Preview' : 'Band Coach',
+    short_name: preview ? 'BC Preview' : 'Band Coach',
     description: PKG.description,
     start_url: './',
     scope: './',
@@ -137,6 +140,71 @@ self.addEventListener('fetch', (event) => {
   if (!PRECACHE.includes(rel)) return; // nothing else is ours to serve
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) => cache.match(rel).then((cached) => cached || fetch(event.request)))
+  );
+});
+`;
+}
+
+// The preview of main's worker, served at /band-coach/preview/sw.js on the same origin as the
+// live copy. Unlike the live worker above:
+//   - its cache is named after the page's content (the caller passes it), not the version: main
+//     changes without a version bump, and the cache name has to change with it;
+//   - it asks the network first (revalidating, cache: 'no-cache') and falls back to its cache only
+//     when the network fails, so a tester always gets the newest preview while online;
+//   - on activate it deletes only older caches under its own prefix. The live worker and the live
+//     Erase all match 'band-coach-pages-v'; this prefix (src/core/app-names.js) shares no start
+//     with it, so neither can delete the other's cache.
+// tests/unit/pages-preview-sw.test.mjs runs it against a fake worker scope.
+export function buildPreviewServiceWorkerSource(cacheName) {
+  const prefix = appNames(true).cachePrefix;
+  if (typeof cacheName !== 'string' || !cacheName.startsWith(prefix)) {
+    throw new Error(`the preview worker's cache must be named under ${prefix}, got ${JSON.stringify(cacheName)}`);
+  }
+  return `// Generated at build time by build/pages.mjs. Do not edit by hand.
+// The preview of main: network first, its own cache only when offline.
+const CACHE_NAME = ${JSON.stringify(cacheName)};
+const CACHE_PREFIX = ${JSON.stringify(prefix)};
+const PRECACHE = ${JSON.stringify(PRECACHE_FILES)};
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return; // never handle cross-origin
+  const scope = new URL(self.registration.scope);
+  if (!url.pathname.startsWith(scope.pathname)) return;
+  let rel = url.pathname.slice(scope.pathname.length);
+  if (rel === '') rel = 'index.html'; // the app's start_url, "./"
+  if (!PRECACHE.includes(rel)) return; // nothing else is ours to serve
+  event.respondWith(
+    fetch(url.href, { cache: 'no-cache' })
+      .then((response) => {
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(rel, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.open(CACHE_NAME).then((cache) => cache.match(rel)))
   );
 });
 `;
@@ -262,16 +330,24 @@ function releaseNoteFor(version, notesFile) {
   try { const n = JSON.parse(readFileSync(notesFile, 'utf8'))[version]; return typeof n === 'string' && n.trim() ? n.trim() : null; } catch (e) { return null; }
 }
 
-export async function writePagesFiles({ releaseHtml, version, outDir = PAGES_DIR, notesFile = NOTES_FILE }) {
+// `preview: true` writes the preview of main instead (its releaseHtml comes from
+// build({ release: true, preview })): the preview manifest and worker, and no version.json, since
+// the preview never checks for updates and the update check reads only the live one.
+export async function writePagesFiles({ releaseHtml, version, outDir = PAGES_DIR, notesFile = NOTES_FILE, preview = false }) {
   const pagesHtml = injectCsp(injectPwaHead(releaseHtml));
 
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
 
   writeFileSync(join(outDir, 'index.html'), pagesHtml, 'utf8');
-  writeFileSync(join(outDir, 'manifest.webmanifest'), JSON.stringify(buildManifest(), null, 2) + '\n', 'utf8');
-  writeFileSync(join(outDir, 'sw.js'), buildServiceWorkerSource(version), 'utf8');
-  writeFileSync(
+  writeFileSync(join(outDir, 'manifest.webmanifest'), JSON.stringify(buildManifest({ preview }), null, 2) + '\n', 'utf8');
+  if (preview) {
+    const pageHash = createHash('sha256').update(pagesHtml, 'utf8').digest('hex').slice(0, 16);
+    writeFileSync(join(outDir, 'sw.js'), buildPreviewServiceWorkerSource(appNames(true).cachePrefix + pageHash), 'utf8');
+  } else {
+    writeFileSync(join(outDir, 'sw.js'), buildServiceWorkerSource(version), 'utf8');
+  }
+  if (!preview) writeFileSync(
     join(outDir, 'version.json'),
     JSON.stringify(
       Object.assign({ version, released: new Date().toISOString(), download: DOWNLOAD_URL }, releaseNoteFor(version, notesFile) ? { notes: releaseNoteFor(version, notesFile) } : {}),
@@ -299,11 +375,12 @@ export async function writePagesFiles({ releaseHtml, version, outDir = PAGES_DIR
 // `buildDir` is forwarded to build() as ITS output directory — a caller that
 // passes its own `outDir` almost always wants its own build directory too,
 // or it is still sharing `dist/release/` with every other concurrent build.
-export async function buildPages({ outDir, buildDir } = {}) {
+// `preview` ({ commit }) builds the preview of main instead; pass an outDir and buildDir.
+export async function buildPages({ outDir, buildDir, preview = null } = {}) {
   const { build } = await import('./build.mjs');
-  const releaseFile = await build({ release: true, outDir: buildDir });
+  const releaseFile = await build({ release: true, outDir: buildDir, preview });
   const releaseHtml = readFileSync(releaseFile, 'utf8');
-  return writePagesFiles({ releaseHtml, version: PKG.version, outDir });
+  return writePagesFiles({ releaseHtml, version: PKG.version, outDir, preview: !!preview });
 }
 
-export { PAGES_DIR };
+export { PAGES_DIR, PREVIEW_DIR };

@@ -5,6 +5,11 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- New: a preview of `main` at `/band-coach/preview/`, published on every push to `main` that passes
+  CI, so the next version can be tried on a phone before release. It says PREVIEW on every screen,
+  keeps its own progress and songs apart from the released app (neither one's Erase all touches the
+  other), and never offers an update. A push to `main` leaves the live copy exactly as released.
+  `docs/real-use-run-sheet.md` runs the release's nine real-use rows on it in one sitting.
 - Fix: under a capo, the Songs fretboard now names each string by the note it sounds with the capo on,
   as Practice does; the strip, the tab and the chord words follow the same rule.
 - Fix: chord boxes and chord shapes follow your capo and alternate tuning (before, a capo left the box

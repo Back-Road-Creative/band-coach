@@ -116,6 +116,7 @@ import { chroma as chordChroma } from '../audio/chords.js';
 // --- end Strum-along ---
 
 import { playedEventFrom, extendHeldEvent, countInFor, pushMidiEvent, closeOpenMidiEvents, withStoredIds, alreadyInLibraryNote, difficultyLabel, fidelityNoticeText, applyMasteryCredit, summarizePracticeSession, songLatencyMs, latencyAdjusted } from './songs/session-helpers.js';
+import { APP_NAMES } from '../core/app-names.js';
 
 // Families the Play view draws a picture for (src/ui/songs/play-view.js), beside
 // the drum kit: a fretboard for the guitar family, a keyboard for keys.
@@ -353,7 +354,7 @@ function mountSongsPanel(hostEl, api) {
   const kitMicOff = () => { if (kitMidiHit && !api.midiConnected()) kitMidiHit = false; return kitMidiHit; }; // the e-kit is gone: an acoustic kit's mic counts again
   let library;
   try {
-    library = createLibrary(indexedDbStore(indexedDB, 'bandcoach-songs'));
+    library = createLibrary(indexedDbStore(indexedDB, APP_NAMES.songsDb));
   } catch (e) {
     library = createLibrary(memoryStore());
   }

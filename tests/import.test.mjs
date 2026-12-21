@@ -18,6 +18,8 @@ test('the app is one self-contained page', () => {
 });
 
 test('saved progress keeps its storage key', () => {
-  assert.match(appJs, /const KEY = 'bandcoach\.v1'/);
+  // The names live in src/core/app-names.js (the preview of main has its own set).
+  assert.match(appJs, /const KEY = APP_NAMES\.progressKey;/);
+  assert.match(readFileSync(new URL('../src/core/app-names.js', import.meta.url), 'utf8'), /progressKey: 'bandcoach\.v1',/);
   assert.match(html, /bandcoach\.v1/, 'the built file still carries the storage key literal');
 });

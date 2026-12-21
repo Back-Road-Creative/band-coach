@@ -25,6 +25,7 @@ import { createTeardown } from './core/session-teardown.js';
 import { recordError, getErrors, persistErrors } from './core/error-log.js';
 import { resolveAppVersion, DEV_VERSION } from './core/version.js';
 import { eraseAll } from './core/erase-all.js';
+import { APP_NAMES, PREVIEW } from './core/app-names.js';
 import { checkForUpdate, FALLBACK_DOWNLOAD_URL } from './core/update-check.js';
 import { requestKeep, readKeep } from './core/storage-keep.js';
 import { copyAgeDays } from './core/copy-age.js';
@@ -130,7 +131,7 @@ import { register as registerPathway } from './ui/pathway.js';
   const $ = id => document.getElementById(id);
   const errorGate = createNoticeGate();
   // Same-tab only: the error notice asks for a reload, and Copy diagnostics after it must still list what went wrong.
-  try { persistErrors(window.sessionStorage, 'bandcoach.v1.errors'); } catch (e) {}
+  try { persistErrors(window.sessionStorage, APP_NAMES.errorsKey); } catch (e) {}
   function noteFault(where, err) { try {
     recordError(where, err); if (!errorGate.allow(Date.now()) || $('errorNotice')) return;
     document.body.insertAdjacentHTML('afterbegin', '<div id="errorNotice" class="backup-nudge" role="alert"><span>' + t('error.generic') + '</span><button class="small">' + t('side.backupDismiss') + '</button></div>');
@@ -732,7 +733,7 @@ import { register as registerPathway } from './ui/pathway.js';
   // sessionStartedAt (src/core/teaching.js dueReviews).
   const APP_STARTED_AT = Date.now();
   // ---------- saved state: one learner model per instrument, shared session log ----------
-  const KEY = 'bandcoach.v1';
+  const KEY = APP_NAMES.progressKey;
   // Read once at startup, not on every export: the build (build/build.mjs)
   // stamps the real package.json version into this meta tag's content
   // attribute; an unbuilt dev page leaves it empty, and resolveAppVersion()
@@ -740,10 +741,10 @@ import { register as registerPathway } from './ui/pathway.js';
   // release version it isn't.
   const versionMeta = document.querySelector('meta[name="band-coach-version"]');
   const APP_VERSION = resolveAppVersion(versionMeta && versionMeta.content);
-  const BACKUP_AT_KEY = 'bandcoach.v1.backupAt';
+  const BACKUP_AT_KEY = APP_NAMES.backupAtKey;
   let lastBackupAt = 0; try { lastBackupAt = +localStorage.getItem(BACKUP_AT_KEY) || 0; } catch (e) {}
   // F2: string instruments whose tune-first offer was answered on this device (per device, like the backup date).
-  const TUNE_ASKED_KEY = 'bandcoach.v1.tuneAsked';
+  const TUNE_ASKED_KEY = APP_NAMES.tuneAskedKey;
   let tuneAsked = []; try { const a = JSON.parse(localStorage.getItem(TUNE_ASKED_KEY)); if (Array.isArray(a)) tuneAsked = a.filter(x => typeof x === 'string'); } catch (e) {}
   let DB, mod = 'kbd', S = null;
   // U5: whether a REAL prior choice exists, sampled from the raw saved
@@ -3035,7 +3036,7 @@ import { register as registerPathway } from './ui/pathway.js';
     coach(t('backup.unreadableSaved'));
   }
   function noteBackupMade(t) { lastBackupAt = t; try { localStorage.setItem(BACKUP_AT_KEY, String(t)); } catch (e) {} }
-  function backupLibrary() { try { return createLibrary(indexedDbStore(indexedDB, 'bandcoach-songs')); } catch (e) { return createLibrary(memoryStore()); } }
+  function backupLibrary() { try { return createLibrary(indexedDbStore(indexedDB, APP_NAMES.songsDb)); } catch (e) { return createLibrary(memoryStore()); } }
   // Songs' backing recordings (src/song/backing-store.js), in a backup only when the learner ticks the box.
   function backupBackings() { try { return createBackingStore(indexedDbStore(indexedDB, BACKING_DB)); } catch (e) { return createBackingStore(memoryStore()); } }
   async function doExportProgress() {
@@ -3094,7 +3095,16 @@ import { register as registerPathway } from './ui/pathway.js';
   $('backupNudgeSaveCopy').addEventListener('click', saveUnreadableCopy);
   $('backupNudgeDismiss').addEventListener('click', () => { $('backupNudge').hidden = true; });
   $('updateReload').addEventListener('click', () => location.reload());
-  try { watchForUpdate(navigator.serviceWorker, () => { updateWaiting = true; showUpdateIfIdle(); }); } catch (e) { /* no service worker here */ }
+  // The preview of main (src/core/app-names.js) never offers an update: its worker serves the
+  // newest preview on each load, and the released copy is not an update to it.
+  if (!PREVIEW) { try { watchForUpdate(navigator.serviceWorker, () => { updateWaiting = true; showUpdateIfIdle(); }); } catch (e) { /* no service worker here */ } }
+  // The preview says so on every screen: a fixed label that takes no taps, first in the page for a screen reader.
+  if (PREVIEW) {
+    const badge = document.createElement('div'); badge.id = 'previewBadge'; badge.className = 'preview-badge'; badge.setAttribute('role', 'note');
+    badge.textContent = 'PREVIEW: test copy, not the release';
+    document.body.insertBefore(badge, document.body.firstChild); document.body.classList.add('is-preview');
+    $('updateCheckBtn').hidden = true; $('updateCheckResult').hidden = true;
+  }
   // F16: the hosted copy offers Install when the browser allows it (src/core/install-offer.js); the button sits at the foot of Settings so appearing moves no other control.
   const installOffer = watchForInstall(window, (ready) => { $('installBtn').hidden = !ready; });
   $('installBtn').addEventListener('click', () => { if (installOffer) installOffer.install().then(() => {}, () => {}); });

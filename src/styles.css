@@ -670,6 +670,9 @@
   /* a file picker is a <label>, so the button look (button, button.small) never reached it */
   label.small.file-label { font: 600 0.8125rem var(--body); color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
   label.small.file-label:hover { border-color: var(--muted); }
+  /* The preview of main only (src/app.js, PREVIEW): on top of every screen, never in the way of a tap. */
+  .preview-badge { position: fixed; top: 0; left: 0; right: 0; z-index: 1000; pointer-events: none; background: #b45309; color: #fff; font-size: 0.75rem; font-weight: 600; line-height: 1.25rem; height: 1.25rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.is-preview { padding-top: 1.25rem; }
   .backup-nudge { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; font-size: 0.8125rem; color: var(--muted); }
   button.danger { border-color: var(--bad); color: var(--bad); }
   button.danger:hover { background: var(--bad); color: #1a0a08; }

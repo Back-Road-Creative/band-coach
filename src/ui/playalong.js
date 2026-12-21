@@ -36,6 +36,7 @@ import { createBackingStore, BACKING_DB } from '../song/backing-store.js';
 import { attachBacking } from '../song/backing-attach.js';
 import { encodeWavMono } from '../audio/wav-encode.js';
 import { requestOpenSong } from './songs/open-request.js';
+import { APP_NAMES } from '../core/app-names.js';
 
 // How often the mic-capture timer reads the analyser during "Record a take"
 // (src/ui/editor/record.js polls the same AnalyserNode on the same kind of
@@ -483,7 +484,7 @@ function mountPlayalong(el, api) {
     return backingStore;
   }
   function songLibrary() {
-    try { return createLibrary(indexedDbStore(indexedDB, 'bandcoach-songs')); } catch (e) { return createLibrary(memoryStore()); }
+    try { return createLibrary(indexedDbStore(indexedDB, APP_NAMES.songsDb)); } catch (e) { return createLibrary(memoryStore()); }
   }
   async function showBackingPick() {
     if (!backingPickEl.hidden) { backingPickEl.hidden = true; useBackingBtn.setAttribute('aria-expanded', 'false'); return; }

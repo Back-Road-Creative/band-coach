@@ -253,3 +253,10 @@ test('htmlTarget makes a Windows path a file URL and leaves linux paths alone', 
     assert.deepEqual(driver.htmlTarget(p, { windows: false }), { url: 'file://' + p, file: p });
   }
 });
+
+// The preview-isolation test serves the live and preview copies from one loopback server, so the
+// driver also opens a loopback http:// page. It has no file to check, and boot is matched on its origin.
+test('htmlTarget passes a loopback http URL through, with no file', () => {
+  assert.deepEqual(driver.htmlTarget('http://127.0.0.1:4321/preview/'), { url: 'http://127.0.0.1:4321/preview/', file: null, origin: 'http://127.0.0.1:4321' });
+  assert.throws(() => driver.htmlTarget('http://example.com/'), /loopback/);
+});
