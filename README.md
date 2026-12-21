@@ -644,7 +644,10 @@ another try, or moving past a Listen step, clears it.
 
 Opening any song shows **Edit notes**, **Play along** and **Add backing track** directly above
 its lesson, and **Export**, **Share**, **Save a copy**, **Print** and **Download sheet (SVG)** in a
-row directly below it (one tap each, so on a phone the lesson starts near the top) — a starter tune's Edit
+row directly below it (one tap each, so on a phone the lesson starts near the top; the phone's fixed
+Play it / Your turn / Next bar keeps its room at the very end of the page, so scrolled to the bottom
+it covers none of them and leaves no blank band in the lesson,
+`tests/characterization/songs-transport-fixed.test.mjs`) — a starter tune's Edit
 notes saves a copy first (starter tunes are never edited in place) and opens that. Export reveals
 the MIDI/MusicXML/ABC download buttons only once pressed (they no longer sit on every song row),
 Share downloads a `.bandpack` of that one song alone, and Print sends just that song's notation to

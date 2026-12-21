@@ -286,10 +286,10 @@
   #songsChordChart { display: block; width: 100%; max-width: 30em; }
   .panel-songs-practice button { align-self: flex-start; }
   .panel-songs-transport { display: flex; flex-wrap: wrap; gap: 5px; }
-  /* F14: on a phone the transport (Play it / Your turn / Next) is fixed to the bottom of the screen while a lesson is open (it only exists inside the lesson section); the section's bottom padding leaves room so nothing hides under it, and the inset keeps it clear of a home bar or notch. */
+  /* F14: on a phone the transport (Play it / Your turn / Next) is fixed to the bottom of the screen while a lesson is open (it only exists inside the lesson section), and the inset keeps it clear of a home bar or notch. The room that lets the page's last controls scroll clear of it (the bar is at most 92 px) is at the very end of the panel, under the file actions and the library, not a blank band inside the lesson. */
   @media (max-width: 600px) {
     .panel-songs-transport { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; box-sizing: border-box; min-height: 56px; max-height: 92px; overflow: auto; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
-    .panel-songs-practice { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+    .panel-host:has(.panel-songs-practice:not([hidden]) .panel-songs-transport) { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
   }
   .panel-songs-count { color: var(--muted); }
   .panel-songs-beat-guide, .panel-songs-strip-rest { display: block; box-sizing: border-box; width: 100%; max-width: 640px; height: auto; aspect-ratio: auto; margin: 8px 0; scroll-margin: 8px 0 130px; background: #10141f; border-radius: 6px; }
