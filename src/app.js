@@ -1159,7 +1159,7 @@ import { register as registerPathway } from './ui/pathway.js';
       const stage = handsStageFromId(e.id);
       if (stage === 'held') {
         const mel = heldBassMelody(i.ex);
-        return 'Left hand: finger ' + i.ex.lh.finger + ', ' + nname(i.ex.lh.midi) + ' -- hold it down. Right hand plays ' + mel.map(n => nname(n.midi) + ' (finger ' + n.finger + ')').join(', ') + ' over it, while the left hand keeps holding. Screen taps: practice only -- held notes need a MIDI keyboard or computer keys.';
+        return 'Left hand: finger ' + i.ex.lh.finger + ', ' + nname(i.ex.lh.midi) + ' — hold it down. Right hand plays ' + mel.map(n => nname(n.midi) + ' (finger ' + n.finger + ')').join(', ') + ' over it, while the left hand keeps holding. Screen taps: practice only — held notes need a MIDI keyboard or computer keys.';
       }
       if (stage === 'split') {
         return 'Right hand: two even notes, ' + nname(i.ex.rh.midi) + ' then ' + nname(i.ex.rh.midi) + ' again. Left hand: one long note, ' + nname(i.ex.lh.midi) + ', held under both. Screen taps: practice only -- held notes need a MIDI keyboard or computer keys.';
@@ -1273,9 +1273,9 @@ import { register as registerPathway } from './ui/pathway.js';
     // is a tap source like the space bar: route the hit to onTap() before
     // the drum-kit branch and the not-judging message below can call it a stray note.
     if (calRun) { onTap(); return; }
-    if (MODS[mod] && MODS[mod].kit) { const p = pieceForMidi(midi); if (p === null) coach('MIDI note ' + midi + ' is not one of the drums on this kit' + (playing ? ', so it counts as an extra hit.' : '.')); else if (!playing) coach(kitName(p) + ' heard' + (kitRawNote === null ? '' : ' (note ' + kitRawNote + ', learned as ' + kitName(p) + '; General MIDI says ' + gmDrumName(kitRawNote) + ')') + ' -- start an exercise to see it judged.'); onHit(p, tapAudioTime(), source, kitHatShared ? hatPartner(p) : null); return; }
+    if (MODS[mod] && MODS[mod].kit) { const p = pieceForMidi(midi); if (p === null) coach('MIDI note ' + midi + ' is not one of the drums on this kit' + (playing ? ', so it counts as an extra hit.' : '.')); else if (!playing) coach(kitName(p) + ' heard' + (kitRawNote === null ? '' : ' (note ' + kitRawNote + ', learned as ' + kitName(p) + '; General MIDI says ' + gmDrumName(kitRawNote) + ')') + ' — start an exercise to see it judged.'); onHit(p, tapAudioTime(), source, kitHatShared ? hatPartner(p) : null); return; }
     lastInputAt = now(); pressed[midi] = performance.now();
-    if (source === 'midi') { const notJudging = !playing || !task || task.done; const outOfView = !notJudging && mod === 'kbd' && (midi < kbdRange()[0] || midi > kbdRange()[1]); if (notJudging) coach(nname(midi) + ' heard' + (playing ? '.' : ' -- start an exercise to see it judged.')); else if (outOfView) coach(nname(midi) + ' heard, but that key is not drawn on screen right now.'); }
+    if (source === 'midi') { const notJudging = !playing || !task || task.done; const outOfView = !notJudging && mod === 'kbd' && (midi < kbdRange()[0] || midi > kbdRange()[1]); if (notJudging) coach(nname(midi) + ' heard' + (playing ? '.' : ' — start an exercise to see it judged.')); else if (outOfView) coach(nname(midi) + ' heard, but that key is not drawn on screen right now.'); }
     if (!playing || !task || task.done) return; const e = cur(); if (!e) return; const i = e.info;
     if (MODS[mod].input === 'tap') { onTap(); return; }
     if (task.kind === 'groove') { grooveOnset(midi); return; }
@@ -1819,9 +1819,10 @@ import { register as registerPathway } from './ui/pathway.js';
     // The banjo's short 5th string starts at its fret and is played open only, as Songs draws it (play-view.js fretPicture).
     const short = (instrumentById[mod] || {}).shortString, isShort = s => !!short && stringIndexOf(s, ns) === short.stringIndex, shortX = mx(x0 + (x1 - x0) * (short ? short.from : 0) / nf);
     // String labels end clear of the open-string dot (which is H * 0.05 across from fx(0)), on the nut's side for either hand.
-    const labelGap = H * 0.05 + W * 0.02 + 2, labelX = lh ? fx(0) + labelGap : fx(0) - labelGap, labelAlign = lh ? 'left' : 'right';
+    // A dot is at least 8 CSS px across its radius on a phone (H * 0.05 alone came to about 6.5), never more than half the gap between two strings.
+    const dotR = Math.min(Math.max(H * 0.05, 8 * cssK()), (y1 - y0) / Math.max(1, ns - 1) * 0.5 * 0.95), labelGap = dotR + W * 0.02 + 2, labelX = lh ? fx(0) + labelGap : fx(0) - labelGap, labelAlign = lh ? 'left' : 'right';
     const fv = fretViewLast = { leftHanded: lh, capo: capo, nutX: mx(x0), W: W, dots: [], labels: [], labelY: [], labelX: labelX, labelAlign: labelAlign, frets: nf, fretEndX: mx(x1) };
-    fv.labelRight = labelX; fv.openLeft = fx(0) - H * 0.05; fv.openRight = fx(0) + H * 0.05;
+    fv.labelRight = labelX; fv.openLeft = fx(0) - dotR; fv.openRight = fx(0) + dotR;
     // String names: at least 11 CSS px (on a phone the canvas is drawn at twice its size on a short
     // board, where H * 0.055 alone came to about 7 px), but never wider than the room on the nut's
     // side of the label line, nor taller than the gap between two strings.
@@ -1834,16 +1835,18 @@ import { register as registerPathway } from './ui/pathway.js';
     // wires that do not exist: the dot() calls below still place notes at
     // the same fx(f) x-coordinates (f is a semitone position, not a real
     // fret), just with nothing drawn under them to claim a fret is there.
+    // Fret numbers: at least 10 CSS px on a phone, never wider than the space between two fret wires.
+    const fretPx = Math.min(Math.max(H * 0.05, 10 * cssK()), (x1 - x0) / nf * 0.8 / (rootK * 1.2));
     if (M.fretless) { const x = mx(x0); g.strokeStyle = '#e9edf6'; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); }
-    else for (let f = 0; f <= nf; f++) { const x = mx(x0 + (x1 - x0) * f / nf); g.strokeStyle = f === 0 ? '#e9edf6' : '#8a8f99'; g.lineWidth = f === 0 ? 6 : 2; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); if (f > capo) { g.fillStyle = '#93a0bd'; font(H * 0.05, 600); g.textAlign = 'center'; g.fillText(String(f - capo), fx(f), H * 0.97); } } // numbered from the capo, as the words and the tab count
+    else for (let f = 0; f <= nf; f++) { const x = mx(x0 + (x1 - x0) * f / nf); g.strokeStyle = f === 0 ? '#e9edf6' : '#8a8f99'; g.lineWidth = f === 0 ? 6 : 2; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); if (f > capo) { g.fillStyle = '#93a0bd'; font(fretPx, 600); g.textAlign = 'center'; g.fillText(String(f - capo), fx(f), H * 0.97); } } // numbered from the capo, as the words and the tab count
     for (let s = 1; s <= ns; s++) { g.strokeStyle = '#c9ced9'; g.lineWidth = 1 + (s / ns) * 3; g.beginPath(); g.moveTo(isShort(s) ? shortX : mx(x0 - W * 0.06), sy(s)); g.lineTo(mx(x1), sy(s)); g.stroke(); g.fillStyle = '#93a0bd'; font(namePx, 600); g.textAlign = labelAlign; const lb = names[s - 1]; fv.labels.push(lb); fv.labelY.push(sy(s)); if (!lh) fv.labelLeft = Math.min(fv.labelLeft ?? labelX, labelX - g.measureText(lb).width); g.fillText(lb, labelX, sy(s) + namePx * rootK * 0.36); } // the one string-label rule (src/core/strings.js), as Songs
     if (short) { const s = [...Array(ns)].map((_, i) => i + 1).find(isShort), y = sy(s); fv.short = { string: s, fret: short.from, x: shortX }; g.save(); g.strokeStyle = '#c9ced999'; g.lineWidth = 1; g.setLineDash([3, 6]); g.beginPath(); g.moveTo(mx(x0 - W * 0.06), y); g.lineTo(shortX, y); g.stroke(); g.restore(); g.fillStyle = '#c9ced9'; g.beginPath(); g.arc(shortX, y, H * 0.014, 0, 7); g.fill(); }
     // capo: frets behind it (nut side) are dimmed and unplayable; the bar sits at fret `capo`
     if (capo > 0) { const cx = fx(capo), nx = mx(x0 - W * 0.06); g.fillStyle = '#05070c99'; g.fillRect(Math.min(nx, cx), y0 - H * 0.05, Math.abs(cx - nx), y1 - y0 + H * 0.1); g.strokeStyle = '#f3c52f'; g.lineWidth = H * 0.035; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, y0 - H * 0.04); g.lineTo(cx, y1 + H * 0.04); g.stroke(); g.lineCap = 'butt'; }
-    const dot = (s, f, col, txt, a, kind) => { fv.dots.push({ string: s, fret: f, x: fx(f), y: sy(s), kind: kind }); g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.arc(fx(f), sy(s), H * 0.05, 0, 7); g.fill(); g.globalAlpha = 1; if (txt) { g.fillStyle = '#06101d'; font(H * 0.05); g.textAlign = 'center'; g.fillText(txt, fx(f), sy(s) + H * 0.018); } };
+    const dot = (s, f, col, txt, a, kind) => { fv.dots.push({ string: s, fret: f, x: fx(f), y: sy(s), r: dotR, kind: kind }); g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.arc(fx(f), sy(s), dotR, 0, 7); g.fill(); g.globalAlpha = 1; if (txt) { g.fillStyle = '#06101d'; let px = Math.max(H * 0.05, 10 * cssK()); font(px); const tw = g.measureText(txt).width; if (tw > dotR * 2 * 0.88) { px *= dotR * 2 * 0.88 / tw; font(px); } g.textAlign = 'center'; g.fillText(txt, fx(f), sy(s) + px * rootK * 0.36); } };
     if (e && e.info.kind === 'note' && (e.reveal || e.failed)) { if (e.info.string && (!capo || capo + e.info.fret <= nf)) dot(e.info.string, capo + e.info.fret, accent(), DB.prefs.names ? nname(e.info.midi) : '', 1, 'target'); else for (let s = 1; s <= ns; s++) for (let f = capo; f <= nf; f++) if (pc(open(s) + f) === pc(e.info.midi) && !(isShort(s) && f > capo)) dot(s, f, accent(), '', 0.85, 'target'); } // a string item's fret counts from the capo; the board is drawn from the nut
     // Hollow, and only at the octave heard, so what the mic hears never looks like the note being asked for.
-    if (heard && heard.freq && MODS[mod].input === 'pluck') { const hm = Math.round(heard.midi); for (let s = 1; s <= ns; s++) for (let f = capo; f <= nf; f++) if (open(s) + f === hm) { fv.dots.push({ string: s, fret: f, x: fx(f), y: sy(s), kind: 'hint' }); g.strokeStyle = '#9fb4d8'; g.lineWidth = H * 0.012; g.beginPath(); g.arc(fx(f), sy(s), H * 0.05, 0, 7); g.stroke(); } }
+    if (heard && heard.freq && MODS[mod].input === 'pluck') { const hm = Math.round(heard.midi); for (let s = 1; s <= ns; s++) for (let f = capo; f <= nf; f++) if (open(s) + f === hm) { fv.dots.push({ string: s, fret: f, x: fx(f), y: sy(s), kind: 'hint' }); g.strokeStyle = '#9fb4d8'; g.lineWidth = H * 0.012; g.beginPath(); g.arc(fx(f), sy(s), dotR, 0, 7); g.stroke(); } }
     fv.caption = [e && e.info.kind === 'note' && !fv.dots.some(d => d.kind === 'target') ? t('stage.fromMemory') : '', fv.dots.some(d => d.kind === 'hint') ? t('stage.heardRing') : ''].filter(Boolean).slice(0, stageCue() ? 1 : 2).join('  ·  '); // one part while the corner cue shares this row
     if (fv.caption) { g.fillStyle = '#93a0bd'; font(H * 0.05, 600); g.textAlign = 'left'; g.fillText(fv.caption, Math.min(mx(x0), mx(x1)), H * 0.085, x1 - x0); }
     if (e && e.info.kind === 'chord') { g.fillStyle = '#e9edf6'; font(H * 0.2); g.textAlign = 'center'; g.fillText(e.info.sym, W * 0.5, H * 0.56); if (typeof e.score === 'number') { g.fillStyle = '#05070c'; rr(W * 0.3, H * 0.66, W * 0.4, H * 0.04, 4); g.fill(); g.fillStyle = e.score > 0.5 ? '#5be08a' : accent(); rr(W * 0.3, H * 0.66, W * 0.4 * c01(e.score), H * 0.04, 4); g.fill(); } }
@@ -1863,7 +1866,7 @@ import { register as registerPathway } from './ui/pathway.js';
     // polling loop: handleRangeTest('tick', ...) records held-note samples,
     // and the learner sees exactly what the mic is hearing right now, never
     // a state that just says "connected" with nothing behind it.
-    if (rangeTest) { handleRangeTest('tick', heard); const heldS = rangeTest.curMidi !== null ? Math.round((performance.now() - rangeTest.curSince) / 100) / 10 : 0; const label = heard && heard.freq ? 'Hearing ' + nname(Math.round(heard.midi)) + (heldS >= 0.4 ? ', held ' + heldS + 's' : '') : 'Listening for your voice...'; g.fillStyle = '#e9edf6'; font(H * 0.05, 600); g.textAlign = 'center'; g.fillText((rangeTest.stage === 'low' ? 'Sing your lowest note -- ' : 'Sing your highest note -- ') + label, W * 0.5, H * 0.06); }
+    if (rangeTest) { handleRangeTest('tick', heard); const heldS = rangeTest.curMidi !== null ? Math.round((performance.now() - rangeTest.curSince) / 100) / 10 : 0; const label = heard && heard.freq ? 'Hearing ' + nname(Math.round(heard.midi)) + (heldS >= 0.4 ? ', held ' + heldS + 's' : '') : 'Listening for your voice...'; g.fillStyle = '#e9edf6'; font(H * 0.05, 600); g.textAlign = 'center'; g.fillText((rangeTest.stage === 'low' ? 'Sing your lowest note — ' : 'Sing your highest note — ') + label, W * 0.5, H * 0.06); }
   }
   // M: the current mod's MODS[mod] record. Reads M.writtenOffset for items
   // whose info() has no `written`/`clef` of its own (plain 'n' ids -- see

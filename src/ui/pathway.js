@@ -50,7 +50,7 @@ function mountFirstWeek(el, api, fw) {
       + (isCurrent ? ' aria-current="step" class="pathway-current"' : '') + '>'
       + '<strong>' + STEP_NAMES[s.value.step] + '</strong>'
       + (isCurrent ? ' <span class="pathway-here">' + t('pathway.current') + '</span>' : '')
-      + ' -- ' + s.value.text + label + '</li>';
+      + ' — ' + s.value.text + label + '</li>';
   }).join('');
 
   const seen = (db.events || []).filter((ev) => ev && ev.instrument === id && ev.source === 'song' && typeof ev.songId === 'string').map((ev) => ev.songId);
@@ -123,7 +123,7 @@ export function register(panels) {
           + (isCurrent ? ' aria-current="step" class="pathway-current"' : '') + '>'
           + '<strong>' + STEP_NAMES[outcome.value.step] + '</strong>'
           + (isCurrent ? ' <span class="pathway-here">' + t('pathway.current') + '</span>' : '')
-          + ' -- ' + outcome.value.text + (unreviewed ? ' <span class="pathway-unreviewed" role="note">' + t('review.unreviewed') + '</span>' : '')
+          + ' — ' + outcome.value.text + (unreviewed ? ' <span class="pathway-unreviewed" role="note">' + t('review.unreviewed') + '</span>' : '')
           + '</li>';
       }).join('');
 

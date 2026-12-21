@@ -8,7 +8,7 @@ import { attended, parseArgs, registry, selectScenarios } from '../acceptance/wi
 import { describeHit } from '../../src/instruments/how/drum-kit.js';
 import { KIT_SHEET_ROWS, k2Verdict, notRunRow, padPrompt, rowFromLines, sheetMarkdown, stepPrompt } from '../acceptance/win/k2-kit-sheet.win.mjs';
 
-const line = (name) => `${name} heard -- start an exercise to see it judged.`;
+const line = (name) => `${name} heard — start an exercise to see it judged.`;
 const goodRows = () => KIT_SHEET_ROWS.map((r) => ({ ...r, ...rowFromLines(r.name, [line(r.name)], 1) }));
 const goodKick = (over = {}) => ({ ...rowFromLines('Kick', Array(5).fill(line('Kick')), 5), rawHits: 5, peakVelocity: 127, ...over });
 const obs = (over = {}) => ({ inputs: ['USB MIDI'], exceptions: [], savedBefore: 'Saved pad list: none', savedAfter: 'Saved pad list for USB MIDI: 36->kick', after: goodRows(), kick: goodKick(), ...over });
@@ -27,7 +27,7 @@ test('--rehearse is a switch and defaults to off', () => {
 
 test('the sheet rows follow the hand-test table, in its order and with its names', () => {
   const sheet = readFileSync(new URL('../../docs/hand-test.md', import.meta.url), 'utf8');
-  const onSheet = [...sheet.matchAll(/^\| ([^|]+) \| \1 heard -- start an exercise to see it judged\. \|/gm)].map((m) => m[1]);
+  const onSheet = [...sheet.matchAll(/^\| ([^|]+) \| \1 heard — start an exercise to see it judged\. \|/gm)].map((m) => m[1]);
   assert.deepEqual(KIT_SHEET_ROWS.map((r) => r.name), onSheet);
   assert.equal(onSheet.length, 10);
 });
@@ -37,9 +37,9 @@ test('a row passes when the one line names the piece hit', () => {
 });
 
 test('a learned line naming the right piece passes, and one naming a wrong piece fails', () => {
-  const right = 'Snare heard (note 40, learned as Snare; General MIDI says Snare) -- start an exercise to see it judged.';
+  const right = 'Snare heard (note 40, learned as Snare; General MIDI says Snare) — start an exercise to see it judged.';
   assert.equal(rowFromLines('Snare', [right], 1).pass, true);
-  const wrong = 'High tom heard (note 38, learned as High tom; General MIDI says Snare) -- start an exercise to see it judged.';
+  const wrong = 'High tom heard (note 38, learned as High tom; General MIDI says Snare) — start an exercise to see it judged.';
   const row = rowFromLines('Snare', [wrong], 1);
   assert.equal(row.pass, false);
   assert.equal(row.heard, wrong);

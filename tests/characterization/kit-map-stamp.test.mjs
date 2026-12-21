@@ -40,8 +40,8 @@ test('an unstamped saved list from an older version is dropped on load and GM re
   await connectFakeMidi(page, 'p1', DEV);
   assert.equal(await page.evaluate('window.__coach.db().prefs.kit.midiMaps'), undefined, 'the old list is gone');
   assert.equal(await page.evaluate('window.__coach.db().prefs.kit.preset'), 'compact', 'the rest of the kit prefs stay');
-  await midiNoteOn(page, 'p1', 38, 100, 9); assert.match(await coach(page), /Snare heard -- start an exercise to see it judged\./);
-  await midiNoteOn(page, 'p1', 48, 100, 9); assert.match(await coach(page), /High tom heard -- start an exercise to see it judged\./);
+  await midiNoteOn(page, 'p1', 38, 100, 9); assert.match(await coach(page), /Snare heard — start an exercise to see it judged\./);
+  await midiNoteOn(page, 'p1', 48, 100, 9); assert.match(await coach(page), /High tom heard — start an exercise to see it judged\./);
 });
 
 test('a stamped list is kept across reload', async t => {

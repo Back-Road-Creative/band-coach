@@ -95,7 +95,7 @@ test('describePlan: review only', () => {
 });
 
 test('describePlan: nothing at all', () => {
-  assert.equal(describePlan([]), 'Today: nothing new due -- free practice.');
+  assert.equal(describePlan([]), 'Today: nothing new due — free practice.');
 });
 
 test('describePlan: nameOf names the weak skill in plain words instead of its raw id', () => {
@@ -183,5 +183,5 @@ test('describePlan: empty plan on a first sitting invites the learner to play', 
 });
 
 test('describePlan: empty plan with history still says nothing is due', () => {
-  assert.equal(describePlan([], undefined, { seen: true }), 'Today: nothing new due -- free practice.');
+  assert.equal(describePlan([], undefined, { seen: true }), 'Today: nothing new due — free practice.');
 });

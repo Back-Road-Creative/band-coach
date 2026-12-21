@@ -47,3 +47,39 @@ for (const leftHanded of [false, true]) {
     assert.deepEqual(page.exceptions, []);
   });
 }
+
+// Added 21 Dec 2026: the fret numbers under the board and the note name inside a dot were still about
+// 6.5 CSS px on a phone. They are at least 10 CSS px, the numbers fit between two fret wires and stay
+// inside the canvas, and a dot is big enough to hold its note name.
+for (const id of ['gtr', 'banjo-5-string']) {
+  test(`phone, ${id}: fret numbers and the note name in a dot are at least 10 CSS px and fit`, async (t) => {
+    const page = await launchPage(HTML_PATH, { initScript: SPY });
+    t.after(() => page.close());
+    await page.setViewport(PHONE);
+    await page.evaluate(`window.__coach.setMod('${id}'); window.__coach.db().prefs.names = true`);
+    await page.evaluate("document.getElementById('playBtn').click()");
+    await page.waitFor('!!window.__coach.task() && !!window.__coach.fretView()', 6000);
+    await page.evaluate("(() => { const e = window.__coach.cur(); e.reveal = true; })()");
+    await page.waitFor("window.__coach.fretView().dots.some((d) => d.kind === 'target')", 6000);
+    const d = JSON.parse(await page.evaluate(`JSON.stringify((() => {
+      const v = window.__coach.fretView(), cv = document.getElementById('cv'), k = cv.width / cv.getBoundingClientRect().width;
+      const nums = window.__ct.filter((x) => /^\\d+$/.test(x.s) && x.y > cv.height * 0.85);
+      const dot = v.dots.find((x) => x.kind === 'target' && x.r);
+      const inDot = dot ? window.__ct.find((x) => Math.abs(x.x - dot.x) < 1 && Math.abs(x.y - dot.y) < dot.r && x.s.length <= 3 && !/^\\d+$/.test(x.s)) : null;
+      const gap = Math.abs(v.fretEndX - v.nutX) / v.frets;
+      return { k, H: cv.height, gap, nums: nums.map((x) => ({ s: x.s, css: x.px / k, w: x.w, bottom: x.y })), dot: dot && { r: dot.r }, inDot: inDot && { s: inDot.s, css: inDot.px / k, w: inDot.w } };
+    })())`));
+    const at = `${id}: ${JSON.stringify(d)}`;
+    assert.ok(d.nums.length >= 4, 'fret numbers drawn: ' + at);
+    for (const n of d.nums) {
+      assert.ok(n.css >= 10, `fret ${n.s} is ${n.css.toFixed(1)} CSS px: ${at}`);
+      assert.ok(n.w <= d.gap, `fret ${n.s} fits between two fret wires: ${at}`);
+      assert.ok(n.bottom <= d.H, `fret ${n.s} inside the canvas: ${at}`);
+    }
+    assert.ok(d.dot, 'the target dot records its radius: ' + at);
+    assert.ok(d.inDot, 'the note name is drawn in the dot: ' + at);
+    assert.ok(d.inDot.css >= 10, `note name ${d.inDot.css.toFixed(1)} CSS px: ${at}`);
+    assert.ok(d.inDot.w <= d.dot.r * 2 * 0.92, `note name fits its dot: ${at}`);
+    assert.deepEqual(page.exceptions, []);
+  });
+}

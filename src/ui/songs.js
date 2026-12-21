@@ -659,8 +659,12 @@ function mountSongsPanel(hostEl, api) {
   // A judged try's verdict is also kept on the practice so the lesson itself can show it next to
   // Your turn: #panelSay (api.say's mirror) sits above the panel, which the scroll to the song heading
   // pushes off-screen, and importMsg lives in the hidden Add-a-song section.
+  // The lesson shows the verdict; #panelSay keeps it only for screen readers (visually hidden), so it
+  // is not on screen twice and its arrival does not push the page down.
   function sayVerdict(text, kind) {
-    say(text, kind);
+    importMsg.textContent = text;
+    importMsg.dataset.state = kind || 'ok';
+    if (typeof api.say === 'function') api.say(text, (kind || '') + ' visually-hidden');
     practice.lastVerdict = { text, kind };
   }
 

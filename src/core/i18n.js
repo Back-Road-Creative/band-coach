@@ -140,7 +140,7 @@ export const en = {
   // that localStorage.setItem not throwing means it worked (see
   // src/core/storage.js's safeSet). Cleared the moment a later save
   // succeeds, so it never outlives the problem it describes.
-  'storage.saveFailed': "Your progress just now could not be saved on this device (storage may be full, or private browsing may be blocking it). Keep playing -- I'll keep trying to save.",
+  'storage.saveFailed': "Your progress just now could not be saved on this device (storage may be full, or private browsing may be blocking it). Keep playing — I'll keep trying to save.",
   'storage.otherTab': 'Band Coach was changed in another tab, so this tab has stopped saving to keep that newer progress safe. Reload this tab to keep going.',
   'storage.reload': 'Reload',
   'error.generic': 'Something went wrong. Reload if practice stops. To report it: Settings > Copy diagnostics.',
@@ -178,7 +178,7 @@ export const en = {
   // fretboard, no hole diagram. Read the staff, not a key: this must never
   // say a key is "lit up" on a screen that never drew one.
   'hint.staffNote': 'Read {label} on the staff and play it. Hold it steady.',
-  'kbd.help': 'Keyboard: plug in a MIDI keyboard and press Connect, or click the keys on screen, or use the computer keys as screen and computer-key practice (not a real keyboard) -- a w s e d f t g y h u j k play C4 up to C5, and z x c v b n m play C3 up to B3 (naturals only, no sharps on that row). New keys light up the first two times; after that you find them yourself. Hands together: a real MIDI keyboard, or two hands on the computer keys (one on each row), checks both notes and grades them exactly; a microphone only ever hears one note at a time, so that grading is approximate.',
+  'kbd.help': 'Keyboard: plug in a MIDI keyboard and press Connect, or click the keys on screen, or use the computer keys as screen and computer-key practice (not a real keyboard) — a w s e d f t g y h u j k play C4 up to C5, and z x c v b n m play C3 up to B3 (naturals only, no sharps on that row). New keys light up the first two times; after that you find them yourself. Hands together: a real MIDI keyboard, or two hands on the computer keys (one on each row), checks both notes and grades them exactly; a microphone only ever hears one note at a time, so that grading is approximate.',
   'update.checking': 'Checking…',
   'update.devBuild': 'This is a development build ({version}).',
   'update.upToDate': "You're running the latest version ({version}).",
@@ -701,8 +701,8 @@ export const en = {
   'plan.songReview.button': 'Review {title}, bars {bars}',
   'plan.joiner': ', then ',
   'plan.today': 'Today: {parts}.',
-  'plan.first': 'Today: your first sitting here -- play what the screen asks, and tomorrow\'s plan builds from it.',
-  'plan.free': 'Today: nothing new due -- free practice.',
+  'plan.first': 'Today: your first sitting here — play what the screen asks, and tomorrow\'s plan builds from it.',
+  'plan.free': 'Today: nothing new due — free practice.',
   'opt.sessionLength': 'Session length',
   'opt.sessionNone': 'No limit',
   'opt.sessionMinutes': '{n} minutes',
@@ -845,7 +845,7 @@ export const en = {
   'wait.heldExtras': 'The extra notes you played while it waited are what failed this one. Play only what it is waiting for.',
   'songs.playOn': 'Play it on…',
   'songs.extraHits': 'The extra hits you played are what failed this one. Play only the written hits.',
-  'kit.help': 'Drum kit: plug in an electronic kit over MIDI, use the keys (F kick, J snare, D closed hat, E open hat, C hat pedal, U high tom, I mid tom, K floor tom, R crash, O ride), click the drawn kit, or press Connect and play a real kit in front of your microphone. Read the bar, listen to the count, play it. Marks under the notes: green on time, yellow a little early or late, red missed or the wrong drum. Through a microphone the app hears kick, snare and hi-hat only; a tom, crash or ride comes back as a hit with no drum name, so a level that needs one of those still passes it on time, just without naming the drum -- for a chart that grades which drum, plug in MIDI or use the keys instead.',
+  'kit.help': 'Drum kit: plug in an electronic kit over MIDI, use the keys (F kick, J snare, D closed hat, E open hat, C hat pedal, U high tom, I mid tom, K floor tom, R crash, O ride), click the drawn kit, or press Connect and play a real kit in front of your microphone. Read the bar, listen to the count, play it. Marks under the notes: green on time, yellow a little early or late, red missed or the wrong drum. Through a microphone the app hears kick, snare and hi-hat only; a tom, crash or ride comes back as a hit with no drum name, so a level that needs one of those still passes it on time, just without naming the drum — for a chart that grades which drum, plug in MIDI or use the keys instead.',
   'kit.flam': 'flam',
   'settings.thisOne': 'How this one works: ',
   'bar.extraTap': '{n} extra tap',

@@ -5,6 +5,12 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- Fix: a try's result shows once, in the lesson. The line above the panel still carries it for screen
+  readers, but no longer repeats it on screen or pushes the page down.
+- Fix: on a phone, Practice's fret numbers and the note name inside a dot are at least 10 px (they were
+  about 6.5), and the dot grows to hold its name.
+- Fix: text that used a typed double hyphen ("your first sitting here -- play what the screen asks", the
+  kit's "heard -- start an exercise" line, the range test and theory and pathway lines) uses a real dash.
 - New: a preview of `main` at `/band-coach/preview/`, published on every push to `main` that passes
   CI, so the next version can be tried on a phone before release. It says PREVIEW on every screen,
   keeps its own progress and songs apart from the released app (neither one's Erase all touches the
