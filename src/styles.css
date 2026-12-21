@@ -279,12 +279,12 @@
     .panel-songs-practice { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
   }
   .panel-songs-count { color: var(--muted); }
-  .panel-songs-beat-guide { display: block; box-sizing: border-box; width: 100%; max-width: 640px; height: auto; aspect-ratio: auto; margin: 8px 0; scroll-margin: 8px 0 130px; background: #10141f; border-radius: 6px; }
+  .panel-songs-beat-guide, .panel-songs-strip-rest { display: block; box-sizing: border-box; width: 100%; max-width: 640px; height: auto; aspect-ratio: auto; margin: 8px 0; scroll-margin: 8px 0 130px; background: #10141f; border-radius: 6px; }
   .panel-songs-beat-guide[hidden] { display: none; }
   /* Drum Play view (src/ui/songs/play-view.js): the kit, full width on a phone. NOW is filled inside a solid ring, NEXT has a dashed ring and the word "next": shape and words, never colour alone. */
   .panel-songs-play { display: flex; flex-direction: column; gap: 5px; }
   .panel-songs-play-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-  .panel-songs-play .panel-songs-beat-guide { max-width: 560px; }
+  .panel-songs-play .panel-songs-beat-guide, .panel-songs-play .panel-songs-strip-rest { max-width: 560px; }
   .panel-songs-kit { display: block; width: min(100%, 560px, 68vh); aspect-ratio: 1.5 / 1.1; background: var(--ground); border: 1px solid var(--line); border-radius: 8px; }
   .panel-songs-kit .kit-pc { fill: var(--panel-2); stroke: var(--line); }
   .panel-songs-kit .kit-pc.fing-cymbal { fill: none; }
@@ -860,7 +860,7 @@
     body:not(.printing-report):not(.printing-song) .editor-toolbar, body:not(.printing-report):not(.printing-song) .editor-record, body:not(.printing-report):not(.printing-song) .editor-status,
     body:not(.printing-report):not(.printing-song) .editor-check, body:not(.printing-report):not(.printing-song) .editor-say,
     body:not(.printing-report):not(.printing-song) .panel-songs-list, body:not(.printing-report):not(.printing-song) .panel-songs-intro, body:not(.printing-report):not(.printing-song) .panel-songs-msg,
-    body:not(.printing-report):not(.printing-song) .panel-songs-warn, body:not(.printing-report):not(.printing-song) .panel-songs-count, body:not(.printing-report):not(.printing-song) .panel-songs-beat-guide,body:not(.printing-report):not(.printing-song) .panel-songs-practice,
+    body:not(.printing-report):not(.printing-song) .panel-songs-warn, body:not(.printing-report):not(.printing-song) .panel-songs-count, body:not(.printing-report):not(.printing-song) .panel-songs-beat-guide,body:not(.printing-report):not(.printing-song) .panel-songs-strip-rest,body:not(.printing-report):not(.printing-song) .panel-songs-practice,
     body:not(.printing-report):not(.printing-song) .settings-view, body:not(.printing-report):not(.printing-song) .main-nav, body:not(.printing-report):not(.printing-song) .backup-nudge, body:not(.printing-report):not(.printing-song) .opts,
     body:not(.printing-report):not(.printing-song) button, body:not(.printing-report):not(.printing-song) select, body:not(.printing-report):not(.printing-song) input { display: none !important; }
     .wrap, .main, .stage, .panel-host, .panel-editor, #cv, .editor-canvas { background: #fff !important; color: #000 !important; }

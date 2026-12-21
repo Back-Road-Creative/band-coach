@@ -5,6 +5,10 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- Fix: an untimed step ("in order, any speed", drums and chord shapes) no longer shows an empty black
+  strip during a try; the count-in is heard only.
+- Fix: a timed step shows its strip, still, from the start, so pressing Play it or Your turn no longer
+  pushes the buttons below it down (and they no longer jump back when playback ends).
 - Fix: under a capo, the Songs fretboard now names each string by the note it sounds with the capo on,
   as Practice does; the strip, the tab and the chord words follow the same rule.
 - Fix: chord boxes and chord shapes follow your capo and alternate tuning (before, a capo left the box

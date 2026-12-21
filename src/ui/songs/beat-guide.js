@@ -16,7 +16,9 @@ const LOOKAHEAD_SEC = 0.12;
 // blocks at the "now" line belong to (data-cue, data-now, data-next) for the
 // Play view's guard (src/ui/songs/play-view.js).
 // `decorate(ctx, blocks, { laneH, lanesX })` (optional): draws over the blocks each frame (the live marks, try-marks.js).
-export function createBeatGuide({ countTimes, originSec, spec: given, now, latencyMs, click, clicksOn, cues, decorate }) {
+// `rest` (optional): a still strip, drawn once half a beat before the first note, that holds the
+// strip's place on the page before Play it or Your turn, so starting one moves nothing below it.
+export function createBeatGuide({ countTimes, originSec, spec: given, now, latencyMs, click, clicksOn, cues, decorate, rest = false }) {
   // Sizes are for a 640-wide canvas; a phone shows it at about half that, so
   // the text and the rows are drawn big enough to survive it. Named drum rows
   // get a narrower canvas on a phone, so each row shows nearly full size.
@@ -28,7 +30,7 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
   const narrow = labelled && !!(window.matchMedia && window.matchMedia('(max-width: 560px)').matches);
   const WIDTH = narrow ? 400 : 640, height = Math.max(120, rows * (narrow ? 36 : 30));
   const canvas = document.createElement('canvas');
-  canvas.className = 'panel-songs-beat-guide';
+  canvas.className = rest ? 'panel-songs-strip-rest' : 'panel-songs-beat-guide';
   canvas.width = WIDTH; canvas.height = height;
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', t('songs.beatGuide.label'));
@@ -131,8 +133,8 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
   }
 
   function draw() {
-    const audioNow = now(), at = cueClock(audioNow, latencyMs, 0);
-    bookClicks(audioNow);
+    const audioNow = rest ? 0 : now(), at = rest ? originSec - beatSec / 2 : cueClock(audioNow, latencyMs, 0);
+    if (!rest) bookClicks(audioNow);
     const { counting, beat } = beatOf(at);
     const phase = counting ? 'count' : beat ? 'play' : 'done';
     ctx.fillStyle = '#10141f'; ctx.fillRect(0, 0, WIDTH, height);
@@ -140,7 +142,7 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
     const blocks = spec.runway ? drawRunway(at) : 0;
     // Nothing is left to show once a Check try's count-in is over.
     canvas.hidden = phase === 'done' && !spec.runway;
-    Object.assign(canvas.dataset, { phase, beat: beat ? beat.n : '', index: beat ? beat.index : '', blocks, clicks: sounded });
+    Object.assign(canvas.dataset, { phase: rest ? 'rest' : phase, beat: beat ? beat.n : '', index: beat ? beat.index : '', blocks, clicks: sounded });
   }
 
   function frame() {
@@ -152,11 +154,22 @@ export function createBeatGuide({ countTimes, originSec, spec: given, now, laten
 
   return {
     stampAt,
+    rest,
+    // Takes the place of another strip on the page (the still one at rest), so nothing moves.
+    takePlaceOf(other) {
+      if (stopped || !other || !other.canvas.isConnected) return false;
+      other.canvas.replaceWith(canvas);
+      other.stop();
+      if (rest) draw(); else if (frameId === null) frameId = requestAnimationFrame(frame);
+      return true;
+    },
+    canvas,
     // The guard found a view that disagrees: keep the count, drop the runway.
     off() { spec = { ...spec, runway: false }; canvas.dataset.runway = 'off'; for (const k of ['cue', 'now', 'next', 'nowText']) delete canvas.dataset[k]; },
     attach(parent, keepScroll) {
       if (stopped) return;
       parent.appendChild(canvas);
+      if (rest) { draw(); return; }
       // The strip is new height on the page, and a long step can start it below the fold (the Play view sizes itself to fit instead).
       if (!keepScroll) canvas.scrollIntoView({ block: 'nearest' });
       if (frameId === null) frameId = requestAnimationFrame(frame);

@@ -2013,6 +2013,7 @@ function mountSongsPanel(hostEl, api) {
     practice.pics = []; practice.kitPic = practice.cueLineEl = practice.playWrap = null;
     const shown = practice.interlude || (practice.repair && practice.repair.step) || practice.plan.steps[practice.stepIndex];
     if (practice.follow && practice.follow.step !== shown) { stopFollow(); if (!practice.recording && practice.beatGuide) { practice.beatGuide.stop(); practice.beatGuide = null; } }
+    if (practice.beatGuide && practice.beatGuide.rest) { practice.beatGuide.stop(); practice.beatGuide = null; }
     practiceHeadingEl = el('h3', { text: practice.song.title, id: 'songsPracticeHeading', tabindex: '-1' });
     practiceSection.appendChild(practiceHeadingEl);
     const arrangementLine = arrangementText(practice.arrangement);
@@ -2044,6 +2045,7 @@ function mountSongsPanel(hostEl, api) {
     syncLoopTransport(step, stepIndex);
     renderStepHeading(step, stepIndex, plan);
     renderStepBody(step);
+    if (!practice.beatGuide) practice.beatGuide = restStrip(step);
     attachBeatGuide(); // above the transport, which is fixed to the bottom of a phone's screen
     renderStepTempo(step);
     renderStepTransport(step);
@@ -2087,6 +2089,15 @@ function mountSongsPanel(hostEl, api) {
   // difficulty badge (repairFor's step never carries one). Just what it is
   // ("Fix one thing: …"), what to do ("Just these notes…"), and the same
   // play/record controls every other passRule'd step gets.
+  // The still strip a timed step shows at rest (beat-guide.js `rest`): the same size as the moving
+  // one Play it and Your turn bring, so neither moves anything. None where a try draws no runway:
+  // an untimed step, a strum step, Check, or after the Play view's guard turned the strip off.
+  function restStrip(step) {
+    if (practice.recording || !step || !(isTimedStep(step) && step.bpm > 0) || step.strum || practice.guardFailed === step || !step.notes.length) return null;
+    const list = stepCueList(step);
+    if (!list.allowed.runway || !list.cues.length || list.cues[0].startSec === null) return null;
+    return createBeatGuide({ rest: true, countTimes: [], originSec: 0, spec: guideSpec({ song: practice.song, cueList: list, kit: !!practice.instrument.kit, leftHanded: leftHanded(), hands: !!practice.hands }), now: () => 0, latencyMs: 0, click: () => {}, clicksOn: false });
+  }
   function attachBeatGuide() {
     const at = practice.playWrap || practiceSection;
     if (practice.beatGuide) practice.beatGuide.attach(at, !!practice.playWrap);
@@ -2226,7 +2237,12 @@ function mountSongsPanel(hostEl, api) {
       },
       onEnd: () => {
         practice.follow = null;
-        if (!practice.recording && practice.beatGuide) { practice.beatGuide.stop(); practice.beatGuide = null; }
+        if (!practice.recording && practice.beatGuide) {
+          // Back to the still strip in the same place, so the page does not jump when playback ends.
+          const still = restStrip(step), playing = practice.beatGuide;
+          practice.beatGuide = still && still.takePlaceOf(playing) ? still : null;
+          if (!practice.beatGuide) playing.stop();
+        }
         const rest = restState(list, step);
         (practice.pics || []).forEach((p) => p.show(rest, list));
         sayCue(practice.cueLineEl, rest, list, false);
@@ -2238,13 +2254,14 @@ function mountSongsPanel(hostEl, api) {
   // strip) follow it; an untimed step's notes sound one by one (strums 1.2 s apart).
   function followPlayback(step, at0) {
     if (practice.recording) return;
-    if (practice.beatGuide) { practice.beatGuide.stop(); practice.beatGuide = null; }
+    const held = practice.beatGuide;
+    if (held && !held.rest) { held.stop(); practice.beatGuide = null; }
     const list = stepCueList(step);
     if (!list.cues.length || practice.guardFailed === step) return;
     if (list.cues[0].startSec === null) { follow(step, { ...list, cues: untimedCues(list.cues, step.strum ? 1.2 : 0.55) }, at0); return; }
     if (list.allowed.runway && !step.strum) {
       practice.beatGuide = createBeatGuide({ countTimes: [], originSec: at0, spec: guideSpec({ song: practice.song, cueList: list, kit: !!practice.instrument.kit, leftHanded: leftHanded(), hands: !!practice.hands }), now: api.now, latencyMs: list.latencyMs, click: api.click, clicksOn: false, cues: list.cues });
-      attachBeatGuide();
+      if (!practice.beatGuide.takePlaceOf(held)) attachBeatGuide();
     }
     follow(step, list, at0);
   }
@@ -2799,7 +2816,8 @@ function mountSongsPanel(hostEl, api) {
     // try only where nothing can hear them as notes: a mic or a kit's listener
     // would. Check (the no-help contract below) gets only the count-in.
     practice.order = (kit ? step.kind === 'drum-order' : step.kind === 'pitches' && hasPlayView(step)) ? { i: 0 } : null;
-    practice.beatGuide = createBeatGuide({
+    // An untimed step ("in order, any speed") has no beat line to follow: no strip (it was an empty box).
+    practice.beatGuide = !timed ? null : createBeatGuide({
       cues: cueList && cueList.cues,
       decorate: practice.marksView ? stripMarks(() => practice.run && practice.run.marks(), list.cues, !kit && !onsetsOnly) : undefined,
       countTimes: times.map((x) => at0 + x),

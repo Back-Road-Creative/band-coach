@@ -87,7 +87,8 @@ test('the in-order step: NOW starts on the first beat and moves as the judge tak
   const at = () => page.evaluate(`(() => { const k = ${KIT}; return [k.dataset.cue, k.dataset.now, k.dataset.next]; })()`);
   const mark = (i) => page.evaluate(`document.querySelectorAll('.panel-songs-marks li')[${i}].dataset.verdict`);
   assert.deepEqual(await at(), ['0', 'hihat-closed kick', 'hihat-closed']);
-  assert.equal(await page.evaluate(`${GUIDE}.dataset.runway`), 'off', 'no runway: there is no clock to follow');
+  // Changed 21 Dec 2026 (screen fixes C1): no strip at all on an untimed step, not a strip with its runway off (it was an empty box).
+  assert.equal(await page.evaluate(`!${GUIDE}`), true, 'no strip: there is no clock to follow');
   await page.evaluate(`window.__coach.songsNote(${GM_NOTE.snare}, true)`);
   assert.deepEqual(await at(), ['0', 'hihat-closed kick', 'hihat-closed'], 'one hit of a two-drum beat does not move NOW');
   await page.evaluate(`window.__coach.songsNote(${GM_NOTE.kick}, true)`);
@@ -126,9 +127,9 @@ test('Check keeps its promise: no picture targets, nothing lit, no runway', asyn
   const lit = "document.querySelectorAll('.panel-songs-practice .is-now, .panel-songs-practice .is-next').length";
   assert.equal(await page.evaluate(lit), 0);
   await page.evaluate(`${btn('Your turn')}.click()`);
-  await page.waitFor(`${GUIDE} && ${GUIDE}.dataset.phase === 'count'`, 10000);
-  assert.equal(await page.evaluate(`${GUIDE}.dataset.runway`), 'off');
+  // Changed 21 Dec 2026 (screen fixes C1): this untimed step shows no strip at all during the try.
   await countedIn(page);
+  assert.equal(await page.evaluate(`!${GUIDE}`), true, 'no strip, so no runway');
   await page.evaluate(`window.__coach.songsNote(${GM_NOTE.kick}, true)`);
   assert.equal(await page.evaluate(lit), 0, 'still nothing lit during the try');
   assert.equal(await page.evaluate(`!!${KIT}`), false, 'no kit picture in Check: even which pieces show could hint');
