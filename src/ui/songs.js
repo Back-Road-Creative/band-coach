@@ -2185,6 +2185,7 @@ function mountSongsPanel(hostEl, api) {
   // back each view's stamp and the strip's (built off screen on the same spec),
   // beside the list's own names: an agreement check at every cue without playing.
   if (__DEBUG_HOOK__) window.__songsCueList = () => practice && practice.cueList && JSON.parse(JSON.stringify(practice.cueList));
+  if (__DEBUG_HOOK__) window.__songsDiag = () => practice && { played: practice.playedEvents, now: api.now(), start: practice.recordStartSec, midi: api.midiConnected(), runNow: practice.run && practice.run.now(), pump: practice.run && practice.run.pump() };
   if (__DEBUG_HOOK__) window.__songsMicNote = (midi, atSec) => practice && practice.recording && !practice.countingIn && heard({ midi, atSec, source: 'mic' });
   if (__DEBUG_HOOK__) window.__songsShowCue = (i) => { const list = practice.cueList; practice.pics.forEach((p) => p.show({ now: i, next: list.cues[i].next }, list)); };
   if (__DEBUG_HOOK__) window.__songsPlayStamps = ({ step: k } = {}) => {
