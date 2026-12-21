@@ -69,9 +69,13 @@ test('after a real MIDI hit, mic hits are not counted: heard equals MIDI sent', 
   assert.deepEqual(page.exceptions, []);
 });
 
-test('control: with no MIDI hit, mic hits still count', async (t) => {
+// With the kit connected, only a hit the mic can name counts before the first MIDI
+// hit (#638: an unnamed onset is room noise); the noise bursts classify as hi-hat.
+// (A synthesized kick can come back unnamed, and the fake microphone's beeps always do.)
+test('control: with no MIDI hit, named mic hits still count', async (t) => {
   const page = await open(t);
-  await micHits(page);
+  await page.evaluate("window.__coach.testDrumHit([{kind:'hihat',atMs:0},{kind:'hihat',atMs:350},{kind:'hihat',atMs:700}])");
+  await sleep(1600);
   assert.ok((await count(page)) >= 2, 'the mic heard the kit');
 });
 

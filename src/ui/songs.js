@@ -2510,6 +2510,12 @@ function mountSongsPanel(hostEl, api) {
         const hopAtSec = (t - c * (DRUM_HOP / audio.sampleRate)) - practice.recordStartSec;
         capture.push(chunk, hopAtSec).forEach((hit) => {
           if (kitMicOff()) return;
+          // #638: with a MIDI kit connected, a mic onset the classifier could not
+          // name is room noise or the e-kit's own sound, not a drum the mic can
+          // vouch for: it would count as an extra (judgeOnsets) or take a beat's
+          // place in the order (judgeDrumOrder) before the first MIDI hit. With no
+          // MIDI connected (an acoustic kit) it still counts, as before.
+          if (hit.piece == null && api.midiConnected()) return;
           heard({ piece: hit.piece, atSec: hit.atSec, source: 'mic' });
           got = true;
         });

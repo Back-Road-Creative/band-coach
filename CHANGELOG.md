@@ -100,6 +100,10 @@ summary of that release's notes; the full list is on the release page.
   separately.
 - CI: a known-answer separation check with the real models, and the packaged app's launch check
   now separates a short synthetic song. The throwaway separation spike is removed.
+- Fix (Songs, drum kit): with a MIDI kit connected, a sound the microphone hears but cannot name
+  (room noise, the kit's own speaker) is no longer counted before your first MIDI hit, so it can no
+  longer fail a try as extra hits (Wait for me included) or take a beat's place in "Play the drums in
+  order". A drum kit played through the microphone alone is heard as before (#638).
 - CI: the development tests run in three parallel jobs, split by how long each test file took
   (26 minutes in one job before, against a 30-minute limit); the weekly current-browser run uses the
   same split on stable Chrome and Chrome beta, and a run that is cancelled or runs out of time now
