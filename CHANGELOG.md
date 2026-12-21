@@ -106,6 +106,9 @@ summary of that release's notes; the full list is on the release page.
   in order". The app takes a port for a drum kit once its pads are learned (Hit each pad) or it sends
   a note on MIDI channel 10; a MIDI keyboard beside an acoustic kit leaves the microphone as the kit,
   and the screen says so. A drum kit played through the microphone alone is heard as before (#638).
+- Fix (Songs, Wait for me): the picture no longer stays on the previous beat while the try waits on
+  this one. Held song time read back a rounding error before the beat's start, about one try in
+  fifteen.
 - CI: the development tests run in three parallel jobs, split by how long each test file took
   (26 minutes in one job before, against a 30-minute limit); the weekly current-browser run uses the
   same split on stable Chrome and Chrome beta, and a run that is cancelled or runs out of time now

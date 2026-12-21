@@ -150,3 +150,18 @@ test('followCues: a long frame gap still checks each cue it jumped over, and a w
   const caught = run(2);
   assert.equal(caught.mismatch && caught.mismatch.cue, 2, 'the wrong drum on a cue inside the gap is caught');
 });
+
+// Wait for me holds song time on a cue's start, and the views read it back as
+// (try start + start of the cue + latency) - latency - try start. In floating
+// point that can land a hair before the cue's start: seen with a try start of
+// 7.760702947845805 s, where 0.5 came back as 0.49999999999999911 and the
+// picture stayed on the previous cue while the clock waited on this one
+// (songs-wait-mode, about one run in fifteen under load).
+test('a time a rounding error before a cue\'s start is that cue', () => {
+  const cues = [{ startSec: 0, durSec: 0.5, next: 1 }, { startSec: 0.5, durSec: 0.5, next: null }];
+  const start = 7.760702947845805, at = (start + 0.5) - start;
+  assert.ok(at < 0.5, 'the float really does land early');
+  assert.equal(cueAt(cues, at).now, 1);
+  assert.equal(cueAt(cues, 0.4999).now, 0, 'a real tenth of a millisecond early is still the cue before');
+  assert.deepEqual(cuesToCheck(cues, 0, at), [1], 'the guard checks the cue the views show');
+});

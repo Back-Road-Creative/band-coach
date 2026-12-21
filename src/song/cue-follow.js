@@ -17,9 +17,14 @@ export function cueNames(cue) {
 
 // { now, next } cue indexes (or null). A cue is now from its start until its
 // note ends or the next cue starts; in a rest only the coming cue shows, as next.
+// A time within a microsecond of a cue's start is that cue: Wait for me holds song
+// time exactly on a cue's start, and reading it back through the try's start and
+// the latency can come out a rounding error early, which left the picture on the
+// cue before while the clock waited on this one.
+const START_EPS = 1e-6;
 export function cueAt(cues, at) {
   let i = -1;
-  while (i + 1 < cues.length && cues[i + 1].startSec <= at) i++;
+  while (i + 1 < cues.length && cues[i + 1].startSec <= at + START_EPS) i++;
   if (i < 0) return { now: null, next: cues.length ? 0 : null };
   const c = cues[i], after = cues[i + 1];
   const end = c.startSec + Math.min(c.durSec, after ? after.startSec - c.startSec : Infinity);
@@ -47,7 +52,7 @@ export const untimedCues = (cues, spacing) => cues.map((c) => {
 // late, past several cues, still checks each of them.
 export function cuesToCheck(cues, done, at) {
   const out = [];
-  for (let i = done + 1; i < cues.length && cues[i].startSec <= at; i++) out.push(i);
+  for (let i = done + 1; i < cues.length && cues[i].startSec <= at + START_EPS; i++) out.push(i); // the same start rule as cueAt
   return out;
 }
 
