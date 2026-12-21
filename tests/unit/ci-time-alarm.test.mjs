@@ -1,8 +1,8 @@
 // A CI job used to creep up on its timeout unnoticed: the development job went
 // from 17m41s (2026-10-20) to 26.4 min (2026-12-20) against a 30-minute limit,
 // and the weekly run was cancelled by its 30-minute limit six weeks running.
-// Every job in ci.yml, test-lane.yml and weekly-current-browser.yml now ends
-// with a time alarm that fails the job, in plain words, once it has used more
+// Every job in ci.yml, test-lane.yml, weekly-current-browser.yml and release.yml
+// now ends with a time alarm that fails the job, in plain words, once it has used more
 // than 80% of its timeout-minutes, while it still passes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -52,7 +52,7 @@ test('the CLI exits 1 with a GitHub error annotation and a step-summary line whe
 
 // Every job with a timeout starts the clock first and checks it last (before a
 // failure-only upload), with the job's own limit.
-const files = ['ci.yml', 'test-lane.yml', 'weekly-current-browser.yml'];
+const files = ['ci.yml', 'test-lane.yml', 'weekly-current-browser.yml', 'release.yml'];
 function jobs(text) {
   const body = text.slice(text.search(/^jobs:\n/m));
   return [...body.matchAll(/^ {2}([a-z][\w-]*):\n((?:(?: {4}.*)?\n)*)/gm)].map((m) => ({ name: m[1], body: m[2] }));

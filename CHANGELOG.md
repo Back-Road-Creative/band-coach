@@ -112,7 +112,8 @@ summary of that release's notes; the full list is on the release page.
 - CI: the development tests run in three parallel jobs, split by how long each test file took
   (26 minutes in one job before, against a 30-minute limit); the weekly current-browser run uses the
   same split on stable Chrome and Chrome beta, and a run that is cancelled or runs out of time now
-  opens its issue too. Every CI job fails with a plain message once it uses 80% of its time limit.
+  opens its issue too. Every CI job, the release run included, fails with a plain message once it
+  uses 80% of its time limit.
 - The one size limit is now on the file you download: 1 MB (it is 951,253 bytes). The separate
   limit on the development build is gone.
 

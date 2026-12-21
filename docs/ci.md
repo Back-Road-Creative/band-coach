@@ -70,14 +70,16 @@ format.
 
 Lane budgets live in `build/ci-plan.mjs` (`LANE_TIMEOUT`): 20 minutes for a
 development lane, 15 for release; `ci.yml` passes the same numbers. Every job in
-`ci.yml`, `test-lane.yml` and `weekly-current-browser.yml` starts a clock in its
+`ci.yml`, `test-lane.yml`, `weekly-current-browser.yml` and `release.yml` starts a clock in its
 first step and ends with `build/ci-time-alarm.mjs`, which fails the job with a
 plain message (the job, its time and its limit) once it has used more than 80% of
 its `timeout-minutes`, while it still passes. A job that runs out of time is
 cancelled by GitHub and says nothing about why; the alarm fires first.
 
 `release.yml` still runs the whole suite and the release lane one after the other
-in one 60-minute job; its budget test reads the same measurements.
+in one 60-minute job; its budget test reads the same measurements. Its alarm runs
+last, after publishing, so a tag run past 48 minutes fails and holds back
+`pages.yml` and `store-package.yml`, which wait for it.
 
 ## The weekly run
 

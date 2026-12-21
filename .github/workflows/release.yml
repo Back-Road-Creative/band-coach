@@ -41,6 +41,10 @@ jobs:
     # (6 min 50 s in ci.yml on the same commit) ran out of time.
     timeout-minutes: 60
     steps:
+      # The time alarm (build/ci-time-alarm.mjs): fails the run past 80% of the
+      # limit above, as every CI job does (tests/unit/ci-time-alarm.test.mjs).
+      - name: start the time alarm
+        run: echo "ALARM_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The record check below walks from the recorded candidate to the tag.
@@ -170,6 +174,14 @@ jobs:
             -f event_type=product-release \
             -F 'client_payload[product]=band-coach' \
             -F "client_payload[tag]=$TAG"
+      # Past 80% of the 60-minute limit this fails the run, after publishing: a
+      # failed run holds back pages.yml and store-package.yml, which wait for it.
+      - name: time alarm
+        if: always()
+        env:
+          ALARM_JOB: release
+          ALARM_LIMIT_MINUTES: 60
+        run: node build/ci-time-alarm.mjs
       - name: keep failure evidence
         if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
