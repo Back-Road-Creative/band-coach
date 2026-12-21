@@ -1287,6 +1287,8 @@ picking a different instrument loads that instrument's remembered capo, tuning a
   (`tests/characterization/left-handed-agreement.test.mjs`). The underlying pitches, strings and
   frets never change.
 
+- Practice's fretboard names each string at the nut at least 11 CSS px tall on a phone, either
+  hand, clear of the open-string dot (`tests/characterization/fret-labels-phone.test.mjs`).
 The choices are remembered per instrument across reloads. Every change is saved to
 `api.store('fingerings')`, which `src/app.js`'s `store(id)` keeps in `DB.panels.fingerings` (not
 `DB.prefs`), shaped `{ byInstrument: { [instrumentId]: { capo, tuning, leftHanded } } }`. When

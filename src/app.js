@@ -1820,7 +1820,13 @@ import { register as registerPathway } from './ui/pathway.js';
     // String labels end clear of the open-string dot (which is H * 0.05 across from fx(0)), on the nut's side for either hand.
     const labelGap = H * 0.05 + W * 0.02 + 2, labelX = lh ? fx(0) + labelGap : fx(0) - labelGap, labelAlign = lh ? 'left' : 'right';
     const fv = fretViewLast = { leftHanded: lh, capo: capo, nutX: mx(x0), W: W, dots: [], labels: [], labelY: [], labelX: labelX, labelAlign: labelAlign, frets: nf, fretEndX: mx(x1) };
-    fv.labelRight = labelX; fv.openLeft = fx(0) - H * 0.05;
+    fv.labelRight = labelX; fv.openLeft = fx(0) - H * 0.05; fv.openRight = fx(0) + H * 0.05;
+    // String names: at least 11 CSS px (on a phone the canvas is drawn at twice its size on a short
+    // board, where H * 0.055 alone came to about 7 px), but never wider than the room on the nut's
+    // side of the label line, nor taller than the gap between two strings.
+    const names = [...Array(ns)].map((_, i) => DB.prefs.names ? stringLabel(tuning, stringIndexOf(i + 1, ns), capo) : String(i + 1)), room = (lh ? W - labelX : labelX) - 2;
+    let namePx = Math.min(Math.max(H * 0.055, 11 * cssK()), (y1 - y0) / Math.max(1, ns - 1) * 0.9 / rootK);
+    font(namePx, 600); const widest = Math.max(...names.map(n => g.measureText(n).width)); if (widest > room) namePx *= room / widest;
     rr(Math.min(mx(x0), mx(x1)), y0 - H * 0.05, x1 - x0, y1 - y0 + H * 0.1, 6); g.fillStyle = '#2a1c12'; g.fill();
     [3, 5, 7, 9, 12].forEach(f => { if (f > nf) return; g.fillStyle = '#ffffff22'; g.beginPath(); g.arc(fx(f), (y0 + y1) / 2 + (f === 12 ? -H * 0.12 : 0), H * 0.022, 0, 7); g.fill(); if (f === 12) { g.beginPath(); g.arc(fx(f), (y0 + y1) / 2 + H * 0.12, H * 0.022, 0, 7); g.fill(); } });
     // Fretless (bowed) fingerboards draw only the nut, not a grid of fret
@@ -1829,7 +1835,7 @@ import { register as registerPathway } from './ui/pathway.js';
     // fret), just with nothing drawn under them to claim a fret is there.
     if (M.fretless) { const x = mx(x0); g.strokeStyle = '#e9edf6'; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); }
     else for (let f = 0; f <= nf; f++) { const x = mx(x0 + (x1 - x0) * f / nf); g.strokeStyle = f === 0 ? '#e9edf6' : '#8a8f99'; g.lineWidth = f === 0 ? 6 : 2; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); if (f > capo) { g.fillStyle = '#93a0bd'; font(H * 0.05, 600); g.textAlign = 'center'; g.fillText(String(f - capo), fx(f), H * 0.97); } } // numbered from the capo, as the words and the tab count
-    for (let s = 1; s <= ns; s++) { g.strokeStyle = '#c9ced9'; g.lineWidth = 1 + (s / ns) * 3; g.beginPath(); g.moveTo(isShort(s) ? shortX : mx(x0 - W * 0.06), sy(s)); g.lineTo(mx(x1), sy(s)); g.stroke(); g.fillStyle = '#93a0bd'; font(H * 0.055, 600); g.textAlign = labelAlign; const lb = DB.prefs.names ? stringLabel(tuning, stringIndexOf(s, ns), capo) : String(s); fv.labels.push(lb); fv.labelY.push(sy(s)); if (!lh) fv.labelLeft = Math.min(fv.labelLeft ?? labelX, labelX - g.measureText(lb).width); g.fillText(lb, labelX, sy(s) + H * 0.02); } // the one string-label rule (src/core/strings.js), as Songs
+    for (let s = 1; s <= ns; s++) { g.strokeStyle = '#c9ced9'; g.lineWidth = 1 + (s / ns) * 3; g.beginPath(); g.moveTo(isShort(s) ? shortX : mx(x0 - W * 0.06), sy(s)); g.lineTo(mx(x1), sy(s)); g.stroke(); g.fillStyle = '#93a0bd'; font(namePx, 600); g.textAlign = labelAlign; const lb = names[s - 1]; fv.labels.push(lb); fv.labelY.push(sy(s)); if (!lh) fv.labelLeft = Math.min(fv.labelLeft ?? labelX, labelX - g.measureText(lb).width); g.fillText(lb, labelX, sy(s) + namePx * rootK * 0.36); } // the one string-label rule (src/core/strings.js), as Songs
     if (short) { const s = [...Array(ns)].map((_, i) => i + 1).find(isShort), y = sy(s); fv.short = { string: s, fret: short.from, x: shortX }; g.save(); g.strokeStyle = '#c9ced999'; g.lineWidth = 1; g.setLineDash([3, 6]); g.beginPath(); g.moveTo(mx(x0 - W * 0.06), y); g.lineTo(shortX, y); g.stroke(); g.restore(); g.fillStyle = '#c9ced9'; g.beginPath(); g.arc(shortX, y, H * 0.014, 0, 7); g.fill(); }
     // capo: frets behind it (nut side) are dimmed and unplayable; the bar sits at fret `capo`
     if (capo > 0) { const cx = fx(capo), nx = mx(x0 - W * 0.06); g.fillStyle = '#05070c99'; g.fillRect(Math.min(nx, cx), y0 - H * 0.05, Math.abs(cx - nx), y1 - y0 + H * 0.1); g.strokeStyle = '#f3c52f'; g.lineWidth = H * 0.035; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, y0 - H * 0.04); g.lineTo(cx, y1 + H * 0.04); g.stroke(); g.lineCap = 'butt'; }
