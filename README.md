@@ -2015,7 +2015,8 @@ saved tuning with the capo on (drop D names string 6 D; with capo 2 it reads E, 
 the tab and the chord words also name it), the nut on the left, and only the frets the step needs (at
 most eight at a time). Under a capo the frets behind it are dimmed and the fret numbers count from it,
 as the tab does. On a 5-string banjo the short 5th string starts at the 5th fret (a dotted line runs to
-it) and is only ever played open; the board always reaches that fret. What to play now is
+it) and is only ever played open; the board always reaches that fret. Practice's fretboard and How
+to play it draw it the same way (`tests/characterization/banjo-fifth-string.test.mjs`). What to play now is
 one filled dot per note at the string and fret the tab chose, with the fret number inside (never every
 place that gives the pitch); an open string is a ring left of the nut marked 0; in a chord, a string
 left out has an X at the nut. What comes next has a dashed ring and the word "next"; one fret from the

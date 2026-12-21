@@ -542,6 +542,7 @@
   .panel-fingerings .fing-string, .how-inline .fing-string { display: flex; align-items: center; gap: 2px; }
   .panel-fingerings .fing-string-label, .how-inline .fing-string-label { width: 3.2em; flex: none; font-size: 0.75rem; color: var(--muted); }
   .panel-fingerings .fing-fret, .how-inline .fing-fret { display: inline-flex; align-items: center; justify-content: center; width: 1.6em; height: 1.6em; border: 1px solid var(--line); font-size: 0.875rem; color: var(--accent-ink); }
+  .panel-fingerings .fing-fret.fing-fret-none, .how-inline .fing-fret.fing-fret-none { border-color: transparent; }
   .panel-fingerings .fing-fret.fing-hit, .how-inline .fing-fret.fing-hit { background: #f3c52f; color: #06101d; border-color: #f3c52f; }
   .panel-fingerings .fing-fingerboard, .how-inline .fing-fingerboard { display: flex; flex-direction: column; gap: 6px; min-width: max-content; }
   .panel-fingerings .fing-fboard-string, .how-inline .fing-fboard-string { display: flex; align-items: center; gap: 6px; }

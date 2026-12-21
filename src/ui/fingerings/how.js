@@ -184,9 +184,10 @@ export function computeHow(instrument, midi, opts = {}) {
     // are silently ignored rather than producing an invalid diagram.
     const capo = kind === 'fretboard' ? (opts.capo || 0) : 0;
     const tuning = (kind === 'fretboard' && opts.tuning) ? tuningFor(opts.tuning) : instrument.tuning;
-    const positions = positionsFor(midi, tuning, { maxFret, capo, leftHanded });
+    const short = kind === 'fretboard' ? instrument.shortString : undefined; // the banjo's 5th: from its fret, open only
+    const positions = positionsFor(midi, tuning, { maxFret, capo, leftHanded, short });
     return {
-      kind, tuning, positions, maxFret, capo, leftHanded,
+      kind, tuning, positions, maxFret, capo, leftHanded, short,
       playable: positions.length > 0,
       description: kind === 'fretboard'
         ? describeFretboard(midi, positions, tuning, capo)

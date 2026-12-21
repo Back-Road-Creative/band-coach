@@ -5,6 +5,10 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- Fix: the banjo's short 5th string is drawn the same way everywhere: Practice's fretboard starts it
+  at the 5th fret (and never shows a fretted note on it), and How to play it gives it no cells for
+  frets 1 to 4, as Songs already did.
+- Fix: in Practice the open-string dot no longer crowds the end of its string's label on a phone.
 - Fix: on a wide screen the Songs kit picture uses the panel's width (up to 860 px, held to the
   screen's height) instead of 560 px; High tom, Mid tom and Floor tom are written on two lines inside
   their rims instead of running over them.
