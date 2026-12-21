@@ -70,7 +70,7 @@ function fretboardDiagram(instrument, how) {
     const cells = [el('span', { class: 'fing-string-label', text: noteName(tuning[s] + how.capo) })];
     for (let f = 0; f <= maxFret; f++) {
       // A short string (the banjo's 5th) starts at its fret: no cells below it, as Songs draws it.
-      if (how.short && how.short.stringIndex === s && f > 0 && f < how.short.from) { row.appendChild(el('span', { class: 'fing-fret fing-fret-none', 'aria-hidden': 'true' })); continue; }
+      if (how.short && how.short.stringIndex === s && f > 0 && f < how.short.from) { cells.push(el('span', { class: 'fing-fret fing-fret-none', 'aria-hidden': 'true' })); continue; }
       const hit = how.positions.find(p => p.stringIndex === s && p.fret === f);
       cells.push(el('span', { class: 'fing-fret' + (hit ? ' fing-hit' : ''), 'data-fret': String(f), text: hit ? '●' : '' }));
     }
