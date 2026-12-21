@@ -289,7 +289,8 @@ Six kinds of tests live under `tests/`:
   (`node build/build.mjs --release` → `dist/release/band-coach.html`) and drives *that* file the
   same way, plus a fake microphone, to prove the thing a learner actually downloads works: no
   network calls, no console errors, the debug hook is gone, the version is stamped, the file is
-  under the 1.5 MB size budget, and a note played into the microphone is heard.
+  under the 1 MB size budget (the one size ceiling; there is none on the development build), and a
+  note played into the microphone is heard.
 - `tests/release/acceptance-*.test.mjs` (also run by `npm run gate`) use the release file the way a
   person does, which the ordinary harness cannot: it allows autoplay, answers the microphone prompt
   by flag and keeps only console errors, which is how candidate `e4b6fb5` passed every test and then
@@ -2184,7 +2185,7 @@ Before tagging, add that version's one-line plain-text note to `docs/release-not
 zero network calls, zero console errors, the debug hook is gone, the version is stamped, and a note
 played into a fake microphone is actually heard), then publishes that one file as `band-coach.html`
 on the GitHub release, with a `band-coach.html.sha256` checksum file beside it and a signed build-provenance attestation for the file. The job fails the tag if it doesn't match `package.json`'s version, and fails
-the gate if the file exceeds a 1.5 MB size budget. After publishing it downloads `band-coach.html`
+the gate if the file exceeds a 1 MB size budget. After publishing it downloads `band-coach.html`
 back from the release, byte-compares it with the gate's file, checks the published checksum file against it, and re-runs the gate and the A01
 first-visit journey on the downloaded copy (`BAND_COACH_HTML` points both at it). A failure there
 fails the run, so pages.yml and store-package.yml ship nothing and the site is not notified; the
