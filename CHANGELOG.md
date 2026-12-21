@@ -5,6 +5,12 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- Fix: the Songs kit picture's hidden "next" tags no longer carry the word; only the tags on show do.
+- Fix: Practice on drums no longer has an empty dark band above the kit on a phone.
+- Change: the instrument cards and the "How this one works" line no longer show "Chart not yet
+  checked" or "Not yet checked by a player".
+- Change: Settings > How this works says in one sentence what note detection was measured on,
+  instead of a list of raw scores (the figures stay in docs/capabilities.md).
 - Change: guitar, bass and the other fretted instruments no longer show "Written for Guitar: an
   octave higher than it sounds." on every lesson (they read the picture and the tab, by fret). A
   capo or tuning still has its line, and a B flat clarinet still says it is written a tone higher.

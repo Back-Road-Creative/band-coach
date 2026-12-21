@@ -630,6 +630,8 @@
   #timeFill { height: 100%; width: 100%; background: var(--accent); }
   canvas { display: block; width: 100%; max-width: 100%; aspect-ratio: 16 / 8.2; touch-action: manipulation; }
   canvas.kit { aspect-ratio: 16 / 10; background: #05070c; }
+  /* The drum kit at rest: an empty prompt and hint left a dark band above the kit. */
+  .stage:has(> #cv.kit) > #prompt:empty, .stage:has(> #cv.kit) > #hint:empty { display: none; }
   .choices { display: flex; flex-wrap: wrap; gap: 8px; }
   .choices button { flex: 1 1 140px; }
   .choices button.right { background: var(--good); border-color: var(--good); color: #04130a; }

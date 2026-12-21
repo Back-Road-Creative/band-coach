@@ -10,8 +10,9 @@ test('the picker chip says how an instrument is checked, and flags a missing or 
   assert.deepEqual(keysFor('kbd'), ['picker.cap.exact']);
   assert.deepEqual(keysFor('gtr'), ['picker.cap.oneNote']);
   assert.deepEqual(keysFor('voice'), ['picker.cap.oneNote', 'picker.cap.noChart']);
-  assert.deepEqual(keysFor('clarinet-bb'), ['picker.cap.oneNote', 'picker.cap.chartUnchecked']);
-  assert.deepEqual(keysFor('drum-kit'), ['picker.cap.exact', 'picker.cap.chartUnchecked']);
+  // Changed 21 Dec 2026 (screen fixes C9 d): a chart no player has checked is no longer flagged on the card.
+  assert.deepEqual(keysFor('clarinet-bb'), ['picker.cap.oneNote']);
+  assert.deepEqual(keysFor('drum-kit'), ['picker.cap.exact']);
 });
 
 test('rhythm-only and not-yet-checkable capabilities get their own chip', () => {

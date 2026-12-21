@@ -25,17 +25,18 @@ test('docs/capabilities.md tables and per-song line equal the figures file', () 
   assert.ok(flat.includes(songs), 'per-song line does not equal the figures file');
 });
 
-test('Settings > How this works shows every family row and the caveat, in English and Spanish', async (t) => {
-  for (const [locale, caveat, intro] of [['en', /not a real microphone/, /0 to 1/], ['es', /micrófono real/, /0 a 1/]]) {
+// Changed 21 Dec 2026 (screen fixes C9 f): Settings no longer lists the raw per-family scores
+// ("keyboard: 0.848"), which told a learner nothing; one plain sentence says what was measured.
+// The figures themselves stay in docs/capabilities.md, checked above.
+test('Settings > How this works says in one sentence what was measured, in English and Spanish', async (t) => {
+  for (const [locale, caveat] of [['en', /real microphone/], ['es', /micrófono real/]]) {
     const initScript = `localStorage.setItem('bandcoach.v1', JSON.stringify({ prefs: { locale: '${locale}' } }));`;
     const page = await launchPage(HTML_PATH, { initScript });
     t.after(() => page.close());
     await page.evaluate("document.querySelector('#mainNav button[data-route=\"settings\"]').click()");
-    const rows = await page.evaluate("[...document.querySelectorAll('#detectionFigures li')].map(l => l.textContent)");
-    assert.equal(rows.length, json.families.length, locale);
-    json.families.forEach((f, i) => assert.ok(rows[i].includes(f.meanF1.toFixed(3)), `${locale}: ${rows[i]}`));
     const body = await page.evaluate("document.getElementById('detectionFigures').textContent");
-    assert.match(body, caveat); assert.match(body, intro);
+    assert.match(body, caveat);
+    assert.doesNotMatch(body, /\d\.\d{3}/, 'no raw scores');
     assert.doesNotMatch(body, /tier|accessible-unvalidated|typed-unreviewed/i);
     assert.equal(await page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), true);
   }

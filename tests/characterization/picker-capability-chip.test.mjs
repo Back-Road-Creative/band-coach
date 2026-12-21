@@ -17,7 +17,8 @@ test('instrument buttons show a capability chip; tools do not', async (t) => {
   assert.equal(await page.evaluate(chip('kbd')), 'Checks exact notes');
   assert.equal(await page.evaluate(chip('gtr')), 'Hears one note at a time');
   assert.equal(await page.evaluate(chip('voice')), 'Hears one note at a time · No fingering chart');
-  assert.equal(await page.evaluate(chip('clarinet-bb')), 'Hears one note at a time · Chart not yet checked');
+  // Changed 21 Dec 2026 (screen fixes C9 d): no "Chart not yet checked" on the card.
+  assert.equal(await page.evaluate(chip('clarinet-bb')), 'Hears one note at a time');
   assert.equal(await page.evaluate("document.querySelectorAll('#picker .picker-tools .cap-chip').length"), 0, 'tools carry no chip');
   const text = await page.evaluate("document.getElementById('picker').textContent");
   assert.doesNotMatch(text, /candidate|unvalidated|untested/i);

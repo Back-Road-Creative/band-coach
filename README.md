@@ -699,8 +699,8 @@ and the step's first note, using the saved capo, tuning, left-handed setting and
 The drum kit, the guitar family and the keyboard have no such button: the Play view's picture
 (below) replaced it.
 It shows the "Not yet checked by a player" line for an instrument no musician has reviewed yet.
-The "How this one works" line under every instrument's name shows the same label for an instrument
-no musician has reviewed yet, read from the same record field.
+The instrument cards and the "How this one works" line do not carry that label (a learner choosing an
+instrument cannot act on it).
 Escape, or pressing the button again, collapses it and returns focus to the button. It is hidden
 in Check, the no-help attempt, same as the notation and fingering line it sits beside, and it
 only appears for an instrument the "How to play it" panel can draw — so it does not appear for

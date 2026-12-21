@@ -32,7 +32,6 @@ import { watchForInstall } from './core/install-offer.js';
 import { setNoteNaming, name as noteNameFor } from './core/note-names.js';
 import { freqToMidi, midiToFreq, sanitizeA4, setReferencePitch, referencePitch } from './core/pitch.js';
 import { t, t as tl, en, setLocale, LOCALES } from './core/i18n.js';
-import DETECTION_FIGURES from './core/detection-figures.json';
 import { levelLabel, levelNumLabel } from './core/level-names.js';
 import { micErrorMessage } from './core/mic-error.js';
 import { CLEF_PATHS } from './notation/glyphs.js';
@@ -78,7 +77,7 @@ import { songFor, KBD_SONG_SKILL_MAP } from './instruments/kbd-songs.js';
 import { buildMods } from './instruments/mods.js';
 import { tunerTunings, howKindFor } from './instruments/how-kind.js';
 import { itemReview, contentRev } from './instruments/review-ledger.js';
-import { isReviewCurrent, instrumentUnreviewed } from './instruments/review.js';
+import { isReviewCurrent } from './instruments/review.js';
 import { starterSongs } from './song/starter/index.js';
 import { pathwayState } from './core/pathway.js';
 import { reviewItems as kbdPathwayOutcomes, outcomeReviewed } from './instruments/kbd-pathway.js';
@@ -147,9 +146,7 @@ import { register as registerPathway } from './ui/pathway.js';
   // Language pick (Settings > Language, DB.prefs.locale): switches t(), <html lang>, the static labels and the nav landmark name. Text drawn once (the options list, the instrument sheet) is redrawn by the language control's handler; the rest picks the new language up the next time it is drawn.
   // Settings' two filled-in lines (storage kept, copy age) are set once on open, so a
   // language switch made from Settings redoes them in the new language.
-  // Settings > How this works: the measured per-family detection scores, from the generated src/core/detection-figures.json (the same numbers docs/capabilities.md shows). Rebuilt on a language switch.
-  function renderDetectionFigures() { const ul = $('detectionFiguresList'); ul.textContent = ''; const FIGURE_NAMES = { keys: t('settings.figKeys'), fretted: t('settings.figFretted'), bowed: t('settings.figBowed'), wind: t('settings.figWind'), brass: t('settings.figBrass'), 'free-reed': t('settings.figFreeReed'), voice: t('settings.figVoice') }; DETECTION_FIGURES.families.forEach(f => { const li = document.createElement('li'); li.textContent = t('settings.figRow', { family: FIGURE_NAMES[f.family], score: f.meanF1.toFixed(3) }); ul.appendChild(li); }); }
-  function applyLocale(code) { setLocale(code); document.documentElement.lang = code; applyStaticLabels(document); renderDetectionFigures(); $('mainNav').setAttribute('aria-label', t('nav.label')); $('playBtn').textContent = t(!sess ? 'stage.start' : paused ? 'stage.resume' : 'stage.pause'); if (!$('settingsView').hidden) { refreshKeepStatus(); refreshCopyAge(); } }
+  function applyLocale(code) { setLocale(code); document.documentElement.lang = code; applyStaticLabels(document); $('mainNav').setAttribute('aria-label', t('nav.label')); $('playBtn').textContent = t(!sess ? 'stage.start' : paused ? 'stage.resume' : 'stage.pause'); if (!$('settingsView').hidden) { refreshKeepStatus(); refreshCopyAge(); } }
   const deafWindow = createDeafWindow({ now: () => performance.now() });
   // ---------- accessibility: wake lock, dialog focus, reduced motion ----------
   const wakeLock = createWakeLock();
@@ -2351,7 +2348,7 @@ import { register as registerPathway } from './ui/pathway.js';
   function showAll() {
     const tool = !!TOOLS[mod]; $('prompt').hidden = tool;
     applyAccent();
-    $('helpText').innerHTML = ''; const st = document.createElement('strong'); st.textContent = t('settings.thisOne'); $('helpText').appendChild(st); $('helpText').appendChild(document.createTextNode((MODS[mod] || TOOLS[mod]).help)); if (instrumentUnreviewed(instrumentById[mod])) { const rv = document.createElement('span'); rv.setAttribute('role', 'note'); rv.className = 'small'; rv.textContent = ' ' + t('review.unreviewed'); $('helpText').appendChild(rv); }
+    $('helpText').innerHTML = ''; const st = document.createElement('strong'); st.textContent = t('settings.thisOne'); $('helpText').appendChild(st); $('helpText').appendChild(document.createTextNode((MODS[mod] || TOOLS[mod]).help));
     document.querySelectorAll('.side .card, .side .stats, #playBtn, #resetBtn').forEach(el => { el.style.display = tool && !(mod === 'capture' && el.id === 'feedbackCard') ? 'none' : ''; }); $('tapPad').hidden = mod !== 'rhy'; $('timeFill').parentElement.style.visibility = tool || mod === 'rhy' || (MODS[mod] && MODS[mod].kit) ? 'hidden' : 'visible'; // capture's own messages ('Nothing captured yet.') need the feedback card; .hidden still hides it while empty
     if (tool) { $('prompt').textContent = ''; $('hint').textContent = mod === 'tuner' ? 'One open string at a time.' : 'One note at a time.'; $('choices').hidden = true; $('replayBtn').hidden = true; $('showMeBtn').hidden = true; $('howPeekHost').hidden = true; return; }
     const d = D(); $('levelNum').textContent = lvNum(S.level); $('levelName').textContent = lvName(customOn ? 'Your captured melody' : d.name); $('limitOut').textContent = d.task === 'bar' || mod === 'rhy' || MODS[mod].kit ? t('level.limitBeats', { n: d.bpm || 72 }) : t('level.limitSeconds', { n: d.limit || 8 }); $('readyBar').setAttribute('aria-label', t('level.progressAria'));

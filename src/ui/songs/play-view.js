@@ -78,8 +78,8 @@ export function kitPicture(layout, inStep) {
       return [e, hw, hh];
     };
     const now = ring('play-ring-now', 0.012), next = ring('play-ring-next', 0.035), [x, y] = tagSpot(p, next[1], next[2]);
-    const tag = mk('g', { class: 'play-next-tag', 'data-for': p.id }), label = mk('text', { x, y: y + 0.016, 'text-anchor': 'middle', 'font-size': 0.045 });
-    label.textContent = t('play.nextTag');
+    // The word goes in only while the tag shows (show() below), so the picture's text holds one "next" per tag on show.
+    const tag = mk('g', { class: 'play-next-tag', 'data-for': p.id, 'aria-hidden': 'true' }), label = mk('text', { x, y: y + 0.016, 'text-anchor': 'middle', 'font-size': 0.045 });
     tag.append(mk('rect', { x: x - TW / 2, y: y - TH / 2, width: TW, height: TH, rx: 0.015 }), label);
     marks[p.id] = [now[0], next[0], tag];
   }
@@ -99,6 +99,9 @@ export function kitPicture(layout, inStep) {
         marks[id][0].classList.toggle('on', n);
         marks[id][1].classList.toggle('on', x);
         marks[id][2].classList.toggle('on', x);
+        const word = x ? t('play.nextTag') : '';
+        if (marks[id][2].lastChild.textContent !== word) marks[id][2].lastChild.textContent = word;
+        if (x) marks[id][2].removeAttribute('aria-hidden'); else marks[id][2].setAttribute('aria-hidden', 'true');
       }
       const lit = (cls) => [...svg.querySelectorAll('.kit-pc.' + cls)].map((e) => e.dataset.piece).sort().join(' ');
       Object.assign(svg.dataset, { cue: state.now === null ? '' : state.now, nextCue: state.next === null ? '' : state.next, now: lit('is-now'), next: lit('is-next') });
