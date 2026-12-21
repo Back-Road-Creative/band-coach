@@ -1611,6 +1611,8 @@ picture in a Songs lesson, and opens the same set-up as **Drum kit → Set up in
 The first time you choose the drum kit, a line under the input row asks **What kind of kit?** once
 (**Acoustic kit**, **Electronic kit** or **Skip**); it blocks nothing, the answer is the same
 setting as below, and it is not asked again (`tests/characterization/kit-setup-reach.test.mjs`). First say
+A change there redraws an open Songs lesson's kit picture at once
+(`tests/characterization/songs-kit-setup-redraw.test.mjs`).
 **What kind of kit?**: **Acoustic kit** (the default) or **Electronic kit**. The
 choice only changes the words in How to play it and the Songs help: an electronic
 kit is described as pads with a kick pedal and a hi-hat pedal, and the words never

@@ -92,7 +92,7 @@ import { estimateRange, classify, exerciseRangeFor, tonicFromRange } from './ins
 //
 //
 // slot:import:w-songs
-import { register as registerSongs, forwardNote as forwardSongNote, forwardNoteAt as forwardSongNoteAt, requestOpenSong, recordStartSec as songsRecordStartSec, practisingKit as songsPractisingKit, handsFree as songsHandsFree, forwardStrumAt as songsStrumAt } from './ui/songs.js';
+import { register as registerSongs, forwardNote as forwardSongNote, forwardNoteAt as forwardSongNoteAt, requestOpenSong, recordStartSec as songsRecordStartSec, practisingKit as songsPractisingKit, handsFree as songsHandsFree, forwardStrumAt as songsStrumAt, kitChanged as songsKitChanged } from './ui/songs.js';
 import { itemIdForMidi } from './ui/songs/mastery.js';
 import { __setDebugFrames as __editorSetDebugFrames, __isRecording as __editorIsRecording } from './ui/songs/record-door.js';
 import { register as registerEditor, __getDebugSong } from './ui/editor.js';
@@ -2413,7 +2413,7 @@ import { register as registerPathway } from './ui/pathway.js';
   // answers the first-time "What kind of kit?" question (refreshKitAsk), so it is not asked after.
   function renderKitSetupHost(show) {
     const kitHost = $('kitSetup'); kitHost.hidden = !show;
-    if (show) renderKitSetup(kitHost, DB.prefs.kit, prefs => { DB.prefs.kit = prefs; DB.prefs.kitAsked = true; $('kitAsk').hidden = true; save(); if (panels.current() === 'fingerings') { panels.close(); openPanel('fingerings'); } }, kitLearn);
+    if (show) renderKitSetup(kitHost, DB.prefs.kit, prefs => { DB.prefs.kit = prefs; DB.prefs.kitAsked = true; $('kitAsk').hidden = true; save(); if (panels.current() === 'fingerings') { panels.close(); openPanel('fingerings'); } if (panels.current() === 'songs') songsKitChanged(); }, kitLearn);
   }
   // "Set up my kit" (Practice's drum view, and beside the kit picture in a Songs lesson): one tap
   // opens the same set-up, scrolled to and focused on its first choice.

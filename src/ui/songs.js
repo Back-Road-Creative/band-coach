@@ -219,6 +219,10 @@ export function forwardStrumAt(offsetSec, frameChroma, isOnset) {
 // pedal is the player's sustain, not a button.
 let handsFreeTarget = null;
 export function handsFree(kind, source) { return handsFreeTarget ? handsFreeTarget(kind, source) : false; }
+// The kit set-up changed (src/app.js, "Set up my kit"): an open lesson's kit picture is drawn again at
+// once, with the new layout, type, hand and pieces, not at the next step.
+let kitRedraw = null;
+export function kitChanged() { if (kitRedraw) kitRedraw(); }
 
 function onMidiNote(fn) {
   noteListeners.push(fn);
@@ -599,6 +603,7 @@ function mountSongsPanel(hostEl, api) {
   const songMoreSection = el('section', { class: 'panel-songs-song-actions panel-songs-song-more', hidden: 'hidden', 'aria-label': t('songs.fileActions') });
 
   const practiceSection = el('section', { class: 'panel-songs-practice', hidden: 'hidden' });
+  kitRedraw = () => { if (practice && practice.instrument.kit && !practiceSection.hidden && practice.kitPic) renderPractice(); };
   handsFreeTarget = (kind, source) => {
     if (practiceSection.hidden) return false;
     if (source === 'pedal' && kind === 'try' && practice && practice.recording && practice.instrument.input === 'midi') return false;

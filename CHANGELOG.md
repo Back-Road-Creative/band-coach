@@ -17,6 +17,8 @@ summary of that release's notes; the full list is on the release page.
 - Fix: on a phone the fixed Play it / Your turn / Next bar no longer covers Export, Share, Save a
   copy, Print, Download sheet or the song library at the bottom of the page, and the blank band it
   left inside the lesson is gone.
+- Fix: changing the kit in Set up my kit (layout, type, left-handed, pieces) redraws an open Songs
+  lesson's kit picture at once.
 - Change: left-handed guitar, bass, ukulele, mandolin, banjo and bowed strings now show the usual left-handed view, flipped left to right (nut and first fret on the right, string 1 still on top), in Practice, Songs, the chord boxes (low string on the right) and How to play it; the Songs strip keeps string 1 on top.
 - Change: Spanish is removed (English only) because it was half-done, unreviewed, and every change had to add it; a saved Spanish choice or backup loads in English.
 - Fix: the banjo's short 5th string is drawn the same way everywhere: Practice's fretboard starts it
