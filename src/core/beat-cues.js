@@ -96,11 +96,12 @@ export function runwayBlocks(notes, t, { windowSec, nowX, width }) {
 // the judge uses, so the runway and the marking agree. `cueList`: the step's own
 // list, built once by the caller and shared with the other views.
 // A fretted list (with names allowed) gets one row per string, string 1 on top as
-// on the tab (mirrored for `leftHanded`, as the fretboard is), each block named
+// on the tab, for either hand (left-handed flips the pictures left to right, never
+// the string order; the strip's time still runs left to right), each block named
 // "string:fret" and labelled with its fret; a keyboard list labels each block with
 // its letter, and its hand (R/L) when the song has `hands`. A note with no place
 // gets no block, as the tab leaves it blank.
-export function guideSpec({ notes, originTick, song, tickSec, help, timed, kit, rhythmOnly, cueList, leftHanded = false, hands = false }) {
+export function guideSpec({ notes, originTick, song, tickSec, help, timed, kit, rhythmOnly, cueList, hands = false }) {
   const perBar = song.metre.num;
   const list = cueList || buildCueList({ song, step: { notes, originTick }, instrument: kit ? { kit: true } : null, mode: help ? 'learn' : 'check', timed, rhythmOnly, tickSec });
   const { cues, allowed, beats } = list;
@@ -109,9 +110,9 @@ export function guideSpec({ notes, originTick, song, tickSec, help, timed, kit, 
   const kind = cues[0].kind, block = ({ c, x }, row) => ({ sec: c.startSec, dur: x.durSec, row });
   if (kind === 'fret' && allowed.names && list.fretboard) {
     const { tuning, capo } = list.fretboard, count = tuning.length, rowText = [];
-    for (let i = 0; i < count; i++) rowText[rowFromTop(i, count, leftHanded)] = stringLabel(tuning, i, capo);
+    for (let i = 0; i < count; i++) rowText[rowFromTop(i, count)] = stringLabel(tuning, i, capo);
     const placed = shown.filter(({ x }) => x.fret != null);
-    return { perBar, runway: true, phraseBeats: beats, rows: rowText.slice(), rowText, notes: placed.map((p) => ({ ...block(p, rowFromTop(p.x.stringIndex, count, leftHanded)), name: p.x.string + ':' + p.x.fret, text: String(p.x.fret), open: p.x.open })) };
+    return { perBar, runway: true, phraseBeats: beats, rows: rowText.slice(), rowText, notes: placed.map((p) => ({ ...block(p, rowFromTop(p.x.stringIndex, count)), name: p.x.string + ':' + p.x.fret, text: String(p.x.fret), open: p.x.open })) };
   }
   let rows, rowOf;
   if (kit) {

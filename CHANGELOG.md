@@ -5,6 +5,7 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- Change: left-handed guitar, bass, ukulele, mandolin, banjo and bowed strings now show the usual left-handed view, flipped left to right (nut and first fret on the right, string 1 still on top), in Practice, Songs, the chord boxes (low string on the right) and How to play it; the Songs strip keeps string 1 on top.
 - Change: Spanish is removed (English only) because it was half-done, unreviewed, and every change had to add it; a saved Spanish choice or backup loads in English.
 - Fix: under a capo, the Songs fretboard now names each string by the note it sounds with the capo on,
   as Practice does; the strip, the tab and the chord words follow the same rule.

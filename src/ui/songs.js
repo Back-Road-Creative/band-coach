@@ -2107,7 +2107,7 @@ function mountSongsPanel(hostEl, api) {
     practice.cueList = buildCueList({ song: practice.song, step: handSplit(step).step, instrument: practice.instrument, arrangement: practice.arrangement, fitNotes: practice.plan.fit.notes, mode: practice.mode, input: backingUsesMic() ? 'mic' : 'midi', rhythmOnly: step.kind === 'rhythm', timed, tickSec: (tick, origin) => phraseSec(tick, origin, effectiveBpm(step), practice.song.ticksPerQuarter, practice.clock), latencyMs: practiceLatencyMs() });
     return practice.cueList;
   }
-  // Left-handed draws the strings mirrored (the fretboard, the strip's string rows, the chord boxes); nothing else changes.
+  // Left-handed flips the fretboard and the chord boxes left to right (src/core/strings.js flipX); string order, the strip and the tab stay as they are.
   const leftHanded = () => !!instrumentSetup(practice.instrument, { fingeringsStore: api.store('fingerings').get(), prefs: api.db().prefs }).leftHanded;
   // At rest the first beat is NEXT; on the in-order step NOW is the beat to hit.
   function restState(list, step) {
@@ -2192,7 +2192,7 @@ function mountSongsPanel(hostEl, api) {
     if (Number.isInteger(k)) { stopFollow(); practice.interlude = practice.repair = null; practice.stepIndex = k < 0 ? practice.plan.steps.length + k : k; renderPractice(); }
     const step = practice.interlude || practice.plan.steps[practice.stepIndex], list = practice.cueList;
     if (!list || !practice.pics.length) return { cues: [] };
-    const guide = list.allowed.runway && !step.strum && list.cues[0].startSec !== null ? createBeatGuide({ countTimes: [], originSec: 0, spec: guideSpec({ song: practice.song, cueList: list, kit: !!practice.instrument.kit, leftHanded: leftHanded(), hands: !!practice.hands }), now: () => 0, latencyMs: 0, click: () => {}, clicksOn: false, cues: list.cues }) : null;
+    const guide = list.allowed.runway && !step.strum && list.cues[0].startSec !== null ? createBeatGuide({ countTimes: [], originSec: 0, spec: guideSpec({ song: practice.song, cueList: list, kit: !!practice.instrument.kit, hands: !!practice.hands }), now: () => 0, latencyMs: 0, click: () => {}, clicksOn: false, cues: list.cues }) : null;
     const out = list.cues.map((c, i) => {
       const state = { now: i, next: c.next }, after = list.cues[i + 1];
       practice.pics.forEach((p) => p.show(state, list));
@@ -2243,7 +2243,7 @@ function mountSongsPanel(hostEl, api) {
     if (!list.cues.length || practice.guardFailed === step) return;
     if (list.cues[0].startSec === null) { follow(step, { ...list, cues: untimedCues(list.cues, step.strum ? 1.2 : 0.55) }, at0); return; }
     if (list.allowed.runway && !step.strum) {
-      practice.beatGuide = createBeatGuide({ countTimes: [], originSec: at0, spec: guideSpec({ song: practice.song, cueList: list, kit: !!practice.instrument.kit, leftHanded: leftHanded(), hands: !!practice.hands }), now: api.now, latencyMs: list.latencyMs, click: api.click, clicksOn: false, cues: list.cues });
+      practice.beatGuide = createBeatGuide({ countTimes: [], originSec: at0, spec: guideSpec({ song: practice.song, cueList: list, kit: !!practice.instrument.kit, hands: !!practice.hands }), now: api.now, latencyMs: list.latencyMs, click: api.click, clicksOn: false, cues: list.cues });
       attachBeatGuide();
     }
     follow(step, list, at0);
@@ -2814,7 +2814,6 @@ function mountSongsPanel(hostEl, api) {
         kit,
         rhythmOnly: onsetsOnly,
         cueList,
-        leftHanded: leftHanded(),
         hands: !!practice.hands,
       }),
       // Wait mode: the strip's clock and clicks follow the held song clock.

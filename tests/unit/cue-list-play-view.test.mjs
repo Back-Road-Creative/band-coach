@@ -69,10 +69,12 @@ test('the strip for a fretted step: one row per string, string 1 on top as on th
   assert.deepEqual(spec.notes.map((n) => n.name), gtrList().cues.flatMap(cueNames), 'the blocks are the cue list\'s names');
 });
 
-test('the strip for a fretted step mirrors its rows for a left-handed player, as the fretboard does', () => {
+// Changed (owner's decision): left-handed flips the pictures left to right and keeps the string order,
+// so the strip (string rows, time left to right) is the same for either hand.
+test('the strip for a fretted step keeps string 1 on top for a left-handed player, as the fretboard does', () => {
   const spec = guideSpec({ song, cueList: gtrList(), leftHanded: true });
-  assert.deepEqual(spec.rowText, ['6 E', '5 A', '4 D', '3 G', '2 B', '1 E']);
-  assert.deepEqual(spec.notes.map((n) => [n.row, n.name]), [[5, '1:0'], [3, '3:7']]);
+  assert.deepEqual(spec.rowText, ['1 E', '2 B', '3 G', '4 D', '5 A', '6 E']);
+  assert.deepEqual(spec.notes.map((n) => [n.row, n.name]), [[0, '1:0'], [2, '3:7']]);
 });
 
 test('the strip names nothing on a rhythm step and shows nothing in Check', () => {

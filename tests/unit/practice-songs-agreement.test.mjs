@@ -5,7 +5,8 @@
 //   time" judge) and from Songs' judge (judgeAttempt) read through markFor.
 // - Targets: a guitar-family note shows the same string, fret and open string
 //   in a Practice string item and in the cue list, for every tuning, capo and
-//   hand; and Practice draws that string in the row the How panel draws it.
+//   hand; and Practice draws that string in the row the How panel draws it (string
+//   1 on top for either hand: left-handed flips the pictures left to right only).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { judgeKitBar, kitOnsetVerdict } from '../../src/core/kit-judge.js';
@@ -119,7 +120,7 @@ test('a guitar note shows the same string, fret and open string in Practice and 
             assert.deepEqual(practice, { midi: cue.midi, string: cue.string, stringIndex: cue.stringIndex, fret: cue.fret, open: cue.open }, where);
             const how = positionsFor(midi, tun, { capo, leftHanded, maxFret: 24 }).find((p) => p.stringIndex === cue.stringIndex && p.fret === cue.fret);
             assert.ok(how, where + ': the How panel has the place');
-            assert.equal(rowFromTop(practice.stringIndex, ns, leftHanded), ns - 1 - how.displayIndex, where + ': drawn in the same row');
+            assert.equal(rowFromTop(practice.stringIndex, ns), ns - 1 - how.stringIndex, where + ': drawn in the same row, for either hand');
             checked++;
           }
         }
@@ -136,6 +137,5 @@ test('examples: a capo counts frets from the capo, an alternate tuning names the
   assert.equal(stringItemTarget('s6f0', [38, 45, 50, 55, 59, 64], 0).midi, 38, 'drop D: string 6 open is D2');
   assert.equal(stringItemTarget('s9f0', gtr, 0), null, 'no such string');
   assert.equal(stringItemTarget('p4', gtr, 0), null, 'not a string item');
-  assert.equal(rowFromTop(5, 6, false), 0, 'string 1 (the highest) on top');
-  assert.equal(rowFromTop(5, 6, true), 5, 'left-handed: at the bottom');
+  assert.equal(rowFromTop(5, 6), 0, 'string 1 (the highest) on top, for either hand');
 });

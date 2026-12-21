@@ -363,8 +363,9 @@ Real clicks through the built page on the built-in songs and a typed chord chart
 - **J-S6** "Clap the rhythm": nothing that names a string, fret, finger or key.
 - **J-S7** A fretboard forced to disagree with the cue list (test hook): its targets come off, the staff
   and tab show with "This screen could not be drawn reliably.", and the warning is logged.
-- **J-S8** Left-handed, capo 2 and drop D: every view keeps the same strings and frets; the fretboard and
-  the strip mirror, the tab does not; the capo is drawn and the frets behind it dimmed.
+- **J-S8** Left-handed, capo 2 and drop D: every view keeps the same strings and frets; the fretboard is
+  flipped left to right (nut on the right, string 1 still on top), the strip and the tab are not; the
+  capo is drawn and the frets behind it dimmed.
 - **J-S9** Every cue of every built-in song on guitar, bass, ukulele and keyboard (test hook lights each
   in turn): the fretboard or keyboard, the tab and the strip name the cue list's targets, one mark per note.
 - **J-S10** On a phone: tab numbers at least 14 px, dots at least 28 px, every lit fret on screen,

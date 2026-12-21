@@ -1241,8 +1241,8 @@ Alto sax, oboe and drum kit have no path until a starter song fits them. Proof:
 
 The "How to play it" panel's fretted-instrument diagrams (guitar, bass, ukulele, mandolin,
 banjo) can show a capo, a named alternate tuning where one is defined, and a left-handed
-mirrored diagram; bowed fretless instruments (violin, viola, cello, double bass) get the
-left-handed mirror only, since they have no capo or fret-based tuning to switch. The controls
+view; bowed fretless instruments (violin, viola, cello, double bass) get the left-handed
+view only, since they have no capo or fret-based tuning to switch. The controls
 appear only for instrument kinds that make sense for them. Each instrument keeps its own setup:
 picking a different instrument loads that instrument's remembered capo, tuning and handedness
 (standard, no capo, right-handed until you change them), never the previous instrument's.
@@ -1256,9 +1256,14 @@ picking a different instrument loads that instrument's remembered capo, tuning a
   `src/ui/fingerings/how.js`'s `alternateTuningsFor(instrument)` returns a real list, never
   guessed from string count (a 4-string ukulele tuning is not interchangeable with a 4-string
   bass tuning).
-- Left-handed: mirrors which side of the diagram each string is drawn on (`fretboard.js`'s
-  `leftHanded` option); the underlying pitches, strings and frets never change, only the
-  drawing order.
+- Left-handed: the usual left-handed view, the diagram flipped left to right: the nut, the open
+  string and the string names on the right, higher frets to the left. String order top to bottom
+  is the same as right-handed (the highest string on top), and the names still read left to
+  right. On a phone the diagram opens scrolled to the nut's end. The same rule
+  (`flipX` in `src/core/strings.js`) flips Practice's fretboard, the Songs fretboard and the
+  chord boxes, and a test checks all four face the same way
+  (`tests/characterization/left-handed-agreement.test.mjs`). The underlying pitches, strings and
+  frets never change.
 
 The choices are remembered per instrument across reloads. Every change is saved to
 `api.store('fingerings')`, which `src/app.js`'s `store(id)` keeps in `DB.panels.fingerings` (not
@@ -1943,8 +1948,8 @@ Practice (the trainer in `src/app.js`) has no cue list, because it builds its ow
 the same tables, and the import rule covers it too (only drum-table reads for names and keys, and input
 or repeat rules from `src/instruments/drum-kit.js`, each with a written reason; no string arithmetic of
 its own). A string item ("string 6, fret 1") becomes a note through the same `src/core/strings.js`
-function the cue list uses, on the saved tuning and capo, and the fretboard draws its rows with the same
-left-handed rule as How to play it. Under a capo the fret counts from the capo, as on the tab: string 6
+function the cue list uses, on the saved tuning and capo, and the fretboard follows the same
+left-handed rule as How to play it (flipped left to right: nut on the right, string 1 still on top). Under a capo the fret counts from the capo, as on the tab: string 6
 fret 1 with a capo on 2 is G2, string 1 open is the string at the capo, and the trainer board numbers
 its frets from the capo (before, it asked for the note from the nut, which a capo'd string cannot play,
 and lit every place with that letter). An alternate tuning names and checks the tuned string (drop D:
@@ -1989,11 +1994,11 @@ tests/characterization/songs-drum-play-view.test.mjs tests/characterization/song
 ### Play view: guitar family, keyboard and chord songs
 
 A Songs lesson on a guitar, bass, ukulele (any of them), mandolin or 5-string banjo shows a fretboard
-right under the step title, full width on a phone: string 1 on top as on a tab (string 6 on top for a
-left-handed player, as in Practice), each string named by its number and the note it sounds in your
+right under the step title, full width on a phone: string 1 on top as on a tab, each string named by its number and the note it sounds in your
 saved tuning with the capo on (drop D names string 6 D; with capo 2 it reads E, as Practice, the strip,
-the tab and the chord words also name it), the nut on the left, and only the frets the step needs (at
-most eight at a time). Under a capo the frets behind it are dimmed and the fret numbers count from it,
+the tab and the chord words also name it), the nut on the left (on the right for a left-handed player:
+the picture flipped left to right, as in Practice and How to play it, the names still reading left to
+right), and only the frets the step needs (at most eight at a time). Under a capo the frets behind it are dimmed and the fret numbers count from it,
 as the tab does. On a 5-string banjo the short 5th string starts at the 5th fret (a dotted line runs to
 it) and is only ever played open; the board always reaches that fret. What to play now is
 one filled dot per note at the string and fret the tab chose, with the fret number inside (never every
@@ -2016,7 +2021,7 @@ During a try the key played last carries its mark, and the untimed in-order step
 as on the fretboard.
 
 The strip under the picture names every block: for the guitar family one row per string (string 1 on
-top, mirrored with the picture for a left-handed player) with the fret on each block, an open string's 0
+top, for either hand) with the fret on each block, an open string's 0
 in a ring; for the keyboard each block's letter, spelled as the staff spells it, and its hand when the
 song has two. It is taller on a phone. **Show: Picture / Sheet music / Both** works as on the drums:
 Sheet music is the staff and, for the guitar family, the tab, now drawn sharp with 16-pixel fret numbers,
@@ -2026,7 +2031,8 @@ note the arranger found no comfortable place for is left out of the fretboard, t
 alike, and counted in the tab's spoken label.
 
 A chord song (strum-along) shows a chord box for each chord, in the order they come: strings low to
-high from the left (mirrored for a left-handed player), four frets, a dot per fretted string, O above a
+high from the left (from the right for a left-handed player, the base fret then on the right too),
+four frets, a dot per fretted string, O above a
 string played open, X above one not played, and the base fret beside a shape away from the nut. The box
 of the chord being strummed has a solid frame, the next one a dashed frame and the word "next"; they
 follow **Play it**, **Watch and listen** and a timed try. The shapes in words stay for screen readers. A
@@ -2043,8 +2049,8 @@ name a different string, fret, key or chord from each other or from the judge; e
 and the same guard as the drums takes the targets off if one ever disagrees. Check shows none of it. A
 rhythm step ("Clap the rhythm") shows no fretboard, keyboard, tab, finger line or "How to play this", and
 its strip has one plain row. This is checked in a test browser only; nobody has played it on a real
-guitar, bass, ukulele or keyboard yet. The fretboard's left-handed layout mirrors the strings top to
-bottom (as Practice and the Fingerings panel do), not the nut left to right.
+guitar, bass, ukulele or keyboard yet, and no left-handed player has checked the flipped view on an
+instrument.
 Proof: `node --test tests/unit/play-layout.test.mjs tests/unit/cue-list-play-view.test.mjs
 tests/unit/cue-follow.test.mjs tests/characterization/songs-strings-play-view.test.mjs
 tests/characterization/songs-strings-play-layout.test.mjs tests/characterization/songs-strings-play-agree.test.mjs

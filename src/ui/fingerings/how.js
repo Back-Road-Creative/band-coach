@@ -9,8 +9,8 @@
 // recorder, the tin whistle, the voice family, or a drum `kit` qualify), then
 // `computeHow(instrument, midi, opts)` for the note the learner picked. `opts.key` (0-11) picks the
 // harmonica's key; `opts.maxFret` caps how many frets/positions a
-// fretboard or fingerboard diagram shows. `opts.leftHanded` mirrors a
-// fretboard or fingerboard diagram; `opts.capo` and `opts.tuning` (one of
+// fretboard or fingerboard diagram shows. `opts.leftHanded` flips a
+// fretboard or fingerboard diagram left to right; `opts.capo` and `opts.tuning` (one of
 // fretboard.js's named TUNINGS keys, see `alternateTuningsFor` below) apply
 // only to a 'fretboard' kind and are ignored for 'fingerboard' (fretless
 // instruments have neither).

@@ -45,31 +45,36 @@ function rangeBar(range, midi) {
   return wrap;
 }
 
-// Row draw order, highest-pitched string at the top like a real diagram —
-// reversed for a left-handed player (fretboard.js's `leftHanded` mirrors
-// which side of the diagram each string is drawn on; the pitches, strings
-// and frets underneath never change, only this visual order does).
-function stringRowOrder(count, leftHanded) {
+// Row draw order, highest-pitched string at the top like a real diagram, for
+// either hand. A left-handed player sees the diagram flipped left to right
+// (src/core/strings.js flipX, as Practice and the Songs fretboard draw it): the
+// string name and the open string on the right, higher frets to the left. The
+// name is still written left to right; pitches, strings and frets never change.
+function stringRowOrder(count) {
   const order = [];
   for (let s = count - 1; s >= 0; s--) order.push(s);
-  return leftHanded ? order.reverse() : order;
+  return order;
 }
+// A row's cells in left-to-right order: right-handed as built, left-handed reversed.
+const sideways = (cells, leftHanded) => (leftHanded ? cells.slice().reverse() : cells);
+// A diagram wider than the screen scrolls. Left-handed, the nut is at its right end,
+// so it sits in a scroller that opens at that end (styles.css .fing-lefty-scroll).
+const facing = (box, leftHanded) => (leftHanded ? el('div', { class: 'fing-lefty-scroll' }, [box]) : box);
 
 function fretboardDiagram(instrument, how) {
   const tuning = how.tuning;
   const strings = tuning.length;
   const maxFret = how.maxFret;
   const box = el('div', { class: 'fing-fretboard', role: 'img', 'aria-label': how.description });
-  stringRowOrder(strings, how.leftHanded).forEach(s => {
-    const row = el('div', { class: 'fing-string' });
-    row.appendChild(el('span', { class: 'fing-string-label', text: noteName(tuning[s] + how.capo) }));
+  stringRowOrder(strings).forEach(s => {
+    const cells = [el('span', { class: 'fing-string-label', text: noteName(tuning[s] + how.capo) })];
     for (let f = 0; f <= maxFret; f++) {
       const hit = how.positions.find(p => p.stringIndex === s && p.fret === f);
-      row.appendChild(el('span', { class: 'fing-fret' + (hit ? ' fing-hit' : ''), text: hit ? '●' : '' }));
+      cells.push(el('span', { class: 'fing-fret' + (hit ? ' fing-hit' : ''), 'data-fret': String(f), text: hit ? '●' : '' }));
     }
-    box.appendChild(row);
+    box.appendChild(el('div', { class: 'fing-string' }, sideways(cells, how.leftHanded)));
   });
-  return box;
+  return facing(box, how.leftHanded);
 }
 
 // Fretless string instruments (bowed, `fretted: false`): a plain
@@ -80,19 +85,17 @@ function fingerboardDiagram(instrument, how) {
   const strings = tuning.length;
   const maxFret = how.maxFret;
   const box = el('div', { class: 'fing-fingerboard', role: 'img', 'aria-label': how.description });
-  stringRowOrder(strings, how.leftHanded).forEach(s => {
+  stringRowOrder(strings).forEach(s => {
     const hit = how.positions.find(p => p.stringIndex === s);
-    const row = el('div', { class: 'fing-fboard-string' });
-    row.appendChild(el('span', { class: 'fing-string-label', text: noteName(tuning[s]) }));
     const track = el('div', { class: 'fing-fboard-track' });
     if (hit) {
       const pct = Math.min(100, (hit.fret / Math.max(1, maxFret)) * 100);
-      track.appendChild(el('span', { class: 'fing-fboard-marker', style: 'left:' + pct + '%' }));
+      track.appendChild(el('span', { class: 'fing-fboard-marker', style: how.leftHanded ? 'right:' + pct + '%;transform:translateX(6px)' : 'left:' + pct + '%' }));
     }
-    row.appendChild(track);
-    box.appendChild(row);
+    const cells = [el('span', { class: 'fing-string-label', text: noteName(tuning[s]) }), track];
+    box.appendChild(el('div', { class: 'fing-fboard-string' }, sideways(cells, how.leftHanded)));
   });
-  return box;
+  return facing(box, how.leftHanded);
 }
 
 function brassDiagram(instrument, how) {
@@ -429,7 +432,7 @@ export function registerFingerings(panels) {
 
       // Which of the capo/tuning/left-handed controls apply depends on the
       // diagram kind: a capo and a named alternate tuning are a fretted
-      // guitar-family concept ('fretboard' only); left-handed mirroring
+      // guitar-family concept ('fretboard' only); the left-handed flip
       // applies to any string diagram, fretted or fretless.
       function renderControls() {
         controlsHost.innerHTML = '';

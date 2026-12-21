@@ -66,7 +66,7 @@ import { layoutFor as harpLayoutFor } from './instruments/how/harmonica.js';
 import { pieceForMidi, padBleeds, kitRepeatStep, kitRepeatFor, KIT_MAX_TRIES } from './instruments/drum-kit.js';
 import { DRUM, DRUMS, MIC_KINDS } from './core/drum-table.js';
 import { judgeKitBar, kitOnsetVerdict } from './core/kit-judge.js';
-import { stringIndexOf, stringItemTarget, rowFromTop, stringLabel } from './core/strings.js';
+import { stringIndexOf, stringItemTarget, rowFromTop, stringLabel, flipX } from './core/strings.js';
 import { HIT_MS, HIT_MS_TIGHT, timingVerdict } from './core/timing-windows.js';
 import { VERDICTS } from './core/verdicts.js';
 import { renderKitSetup, LEARN_QUIET_MS } from './ui/kit-setup.js';
@@ -1807,33 +1807,36 @@ import { register as registerPathway } from './ui/pathway.js';
   // The board follows the player's saved capo and left-handed choice (the same
   // instrumentSetup the "How to play it" panel reads). A capo is a fretted-guitar
   // idea only (howKindFor === 'fretboard'), never on a fretless board. Left-handed
-  // reverses the string rows exactly as the How panel does (fretboard.js displayIndex,
-  // fingerings.js stringRowOrder): the nut stays on the left, the lowest string's row
-  // swaps with the highest's; pitches, strings and frets never change. Rows, string
+  // flips the whole board left to right, as the Songs fretboard and the How panel do
+  // (src/core/strings.js flipX): the nut on the right, higher frets to the left, the
+  // labels right of the nut reading as usual; string 1 stays on top, and pitches,
+  // strings and frets never change. Every x is worked out right-handed and drawn
+  // through mx. Rows, string
   // numbers and a string item's note come from src/core/strings.js, as in the cue list;
   // under a capo the fret numbers count from it, as the tab and the item's words do.
   let fretViewLast = null;
   function drawFret(M, e, W, H) {
     const { tuning, capo, leftHanded: lh } = stringSetup(mod), ns = tuning.length, nf = M.frets, open = s => tuning[stringIndexOf(s, ns)]; // open(s): string s's open note, without the capo
-    const x0 = W * 0.15, x1 = W * 0.97, y0 = H * 0.16, y1 = H * 0.84, fx = f => f === 0 ? x0 - W * 0.035 : x0 + (x1 - x0) * ((f - 0.5) / nf), sy = s => y0 + (y1 - y0) * (rowFromTop(stringIndexOf(s, ns), ns, lh) / (ns - 1));
-    const fv = fretViewLast = { leftHanded: lh, capo: capo, nutX: x0, W: W, dots: [], labels: [] };
-    rr(x0, y0 - H * 0.05, x1 - x0, y1 - y0 + H * 0.1, 6); g.fillStyle = '#2a1c12'; g.fill();
+    const mx = x => flipX(x, W, lh), x0 = W * 0.15, x1 = W * 0.97, y0 = H * 0.16, y1 = H * 0.84, fx = f => mx(f === 0 ? x0 - W * 0.035 : x0 + (x1 - x0) * ((f - 0.5) / nf)), sy = s => y0 + (y1 - y0) * (rowFromTop(stringIndexOf(s, ns), ns) / (ns - 1));
+    const labelX = mx(x0 - W * 0.07), labelAlign = lh ? 'left' : 'right';
+    const fv = fretViewLast = { leftHanded: lh, capo: capo, nutX: mx(x0), W: W, dots: [], labels: [], labelY: [], labelX: labelX, labelAlign: labelAlign };
+    rr(Math.min(mx(x0), mx(x1)), y0 - H * 0.05, x1 - x0, y1 - y0 + H * 0.1, 6); g.fillStyle = '#2a1c12'; g.fill();
     [3, 5, 7, 9, 12].forEach(f => { if (f > nf) return; g.fillStyle = '#ffffff22'; g.beginPath(); g.arc(fx(f), (y0 + y1) / 2 + (f === 12 ? -H * 0.12 : 0), H * 0.022, 0, 7); g.fill(); if (f === 12) { g.beginPath(); g.arc(fx(f), (y0 + y1) / 2 + H * 0.12, H * 0.022, 0, 7); g.fill(); } });
     // Fretless (bowed) fingerboards draw only the nut, not a grid of fret
     // wires that do not exist: the dot() calls below still place notes at
     // the same fx(f) x-coordinates (f is a semitone position, not a real
     // fret), just with nothing drawn under them to claim a fret is there.
-    if (M.fretless) { const x = x0; g.strokeStyle = '#e9edf6'; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); }
-    else for (let f = 0; f <= nf; f++) { const x = x0 + (x1 - x0) * f / nf; g.strokeStyle = f === 0 ? '#e9edf6' : '#8a8f99'; g.lineWidth = f === 0 ? 6 : 2; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); if (f > capo) { g.fillStyle = '#93a0bd'; font(H * 0.05, 600); g.textAlign = 'center'; g.fillText(String(f - capo), fx(f), H * 0.97); } } // numbered from the capo, as the words and the tab count
-    for (let s = 1; s <= ns; s++) { g.strokeStyle = '#c9ced9'; g.lineWidth = 1 + (s / ns) * 3; g.beginPath(); g.moveTo(x0 - W * 0.06, sy(s)); g.lineTo(x1, sy(s)); g.stroke(); g.fillStyle = '#93a0bd'; font(H * 0.055, 600); g.textAlign = 'right'; const lb = DB.prefs.names ? stringLabel(tuning, stringIndexOf(s, ns), capo) : String(s); fv.labels.push(lb); g.fillText(lb, x0 - W * 0.07, sy(s) + H * 0.02); } // the one string-label rule (src/core/strings.js), as Songs
+    if (M.fretless) { const x = mx(x0); g.strokeStyle = '#e9edf6'; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); }
+    else for (let f = 0; f <= nf; f++) { const x = mx(x0 + (x1 - x0) * f / nf); g.strokeStyle = f === 0 ? '#e9edf6' : '#8a8f99'; g.lineWidth = f === 0 ? 6 : 2; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); if (f > capo) { g.fillStyle = '#93a0bd'; font(H * 0.05, 600); g.textAlign = 'center'; g.fillText(String(f - capo), fx(f), H * 0.97); } } // numbered from the capo, as the words and the tab count
+    for (let s = 1; s <= ns; s++) { g.strokeStyle = '#c9ced9'; g.lineWidth = 1 + (s / ns) * 3; g.beginPath(); g.moveTo(mx(x0 - W * 0.06), sy(s)); g.lineTo(mx(x1), sy(s)); g.stroke(); g.fillStyle = '#93a0bd'; font(H * 0.055, 600); g.textAlign = labelAlign; const lb = DB.prefs.names ? stringLabel(tuning, stringIndexOf(s, ns), capo) : String(s); fv.labels.push(lb); fv.labelY.push(sy(s)); g.fillText(lb, labelX, sy(s) + H * 0.02); } // the one string-label rule (src/core/strings.js), as Songs
     // capo: frets behind it (nut side) are dimmed and unplayable; the bar sits at fret `capo`
-    if (capo > 0) { const cx = fx(capo), nx = x0 - W * 0.06; g.fillStyle = '#05070c99'; g.fillRect(Math.min(nx, cx), y0 - H * 0.05, Math.abs(cx - nx), y1 - y0 + H * 0.1); g.strokeStyle = '#f3c52f'; g.lineWidth = H * 0.035; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, y0 - H * 0.04); g.lineTo(cx, y1 + H * 0.04); g.stroke(); g.lineCap = 'butt'; }
+    if (capo > 0) { const cx = fx(capo), nx = mx(x0 - W * 0.06); g.fillStyle = '#05070c99'; g.fillRect(Math.min(nx, cx), y0 - H * 0.05, Math.abs(cx - nx), y1 - y0 + H * 0.1); g.strokeStyle = '#f3c52f'; g.lineWidth = H * 0.035; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, y0 - H * 0.04); g.lineTo(cx, y1 + H * 0.04); g.stroke(); g.lineCap = 'butt'; }
     const dot = (s, f, col, txt, a, kind) => { fv.dots.push({ string: s, fret: f, x: fx(f), y: sy(s), kind: kind }); g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.arc(fx(f), sy(s), H * 0.05, 0, 7); g.fill(); g.globalAlpha = 1; if (txt) { g.fillStyle = '#06101d'; font(H * 0.05); g.textAlign = 'center'; g.fillText(txt, fx(f), sy(s) + H * 0.018); } };
     if (e && e.info.kind === 'note' && (e.reveal || e.failed)) { if (e.info.string && (!capo || capo + e.info.fret <= nf)) dot(e.info.string, capo + e.info.fret, accent(), DB.prefs.names ? nname(e.info.midi) : '', 1, 'target'); else for (let s = 1; s <= ns; s++) for (let f = capo; f <= nf; f++) if (pc(open(s) + f) === pc(e.info.midi)) dot(s, f, accent(), '', 0.85, 'target'); } // a string item's fret counts from the capo; the board is drawn from the nut
     // Hollow, and only at the octave heard, so what the mic hears never looks like the note being asked for.
     if (heard && heard.freq && MODS[mod].input === 'pluck') { const hm = Math.round(heard.midi); for (let s = 1; s <= ns; s++) for (let f = capo; f <= nf; f++) if (open(s) + f === hm) { fv.dots.push({ string: s, fret: f, x: fx(f), y: sy(s), kind: 'hint' }); g.strokeStyle = '#9fb4d8'; g.lineWidth = H * 0.012; g.beginPath(); g.arc(fx(f), sy(s), H * 0.05, 0, 7); g.stroke(); } }
     fv.caption = [e && e.info.kind === 'note' && !fv.dots.some(d => d.kind === 'target') ? t('stage.fromMemory') : '', fv.dots.some(d => d.kind === 'hint') ? t('stage.heardRing') : ''].filter(Boolean).slice(0, stageCue() ? 1 : 2).join('  ·  '); // one part while the corner cue shares this row
-    if (fv.caption) { g.fillStyle = '#93a0bd'; font(H * 0.05, 600); g.textAlign = 'left'; g.fillText(fv.caption, x0, H * 0.085, x1 - x0); }
+    if (fv.caption) { g.fillStyle = '#93a0bd'; font(H * 0.05, 600); g.textAlign = 'left'; g.fillText(fv.caption, Math.min(mx(x0), mx(x1)), H * 0.085, x1 - x0); }
     if (e && e.info.kind === 'chord') { g.fillStyle = '#e9edf6'; font(H * 0.2); g.textAlign = 'center'; g.fillText(e.info.sym, W * 0.5, H * 0.56); if (typeof e.score === 'number') { g.fillStyle = '#05070c'; rr(W * 0.3, H * 0.66, W * 0.4, H * 0.04, 4); g.fill(); g.fillStyle = e.score > 0.5 ? '#5be08a' : accent(); rr(W * 0.3, H * 0.66, W * 0.4 * c01(e.score), H * 0.04, 4); g.fill(); } }
   }
   // `offScale` (a reading beyond +-50 cents) draws a triangle pointing off

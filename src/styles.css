@@ -524,6 +524,9 @@
   .panel-fingerings .fing-note-btn { flex: none; padding: 6px 8px; font-size: 0.8125rem; }
   .panel-fingerings .fing-note-btn[aria-pressed="true"] { background: #f3c52f; border-color: #f3c52f; color: #06101d; }
   .panel-fingerings .fing-diagram-host, .how-inline .fing-diagram-host { overflow-x: auto; }
+  /* left-handed: the nut is at the diagram's right end, so its scroller opens there (an rtl box starts at its right edge); the diagram itself reads left to right */
+  .fing-lefty-scroll { overflow-x: auto; max-width: 100%; direction: rtl; }
+  .fing-lefty-scroll > * { direction: ltr; }
   .panel-fingerings .fing-fretboard, .how-inline .fing-fretboard { display: flex; flex-direction: column; gap: 2px; min-width: max-content; }
   .panel-fingerings .fing-string, .how-inline .fing-string { display: flex; align-items: center; gap: 2px; }
   .panel-fingerings .fing-string-label, .how-inline .fing-string-label { width: 3.2em; flex: none; font-size: 0.75rem; color: var(--muted); }
