@@ -19,6 +19,7 @@
     "test": "node --test --test-concurrency=$(node tests/helpers/browser.mjs) \"tests/*.test.mjs\" \"tests/build/*.test.mjs\" \"tests/characterization/*.test.mjs\" \"tests/unit/*.test.mjs\" \"tests/unit/notation/*.test.mjs\"",
     "posttest": "npm run gate",
     "gate": "npm run test:release",
+    "test:files": "node --test --test-concurrency=$(node tests/helpers/browser.mjs)",
     "test:unit": "npm run build && node --test --test-concurrency=$(node tests/helpers/browser.mjs) \"tests/unit/*.test.mjs\" \"tests/unit/notation/*.test.mjs\"",
     "test:build": "npm run build && node --test --test-concurrency=$(node tests/helpers/browser.mjs) \"tests/build/*.test.mjs\"",
     "test:char": "npm run build && node --test --test-concurrency=$(node tests/helpers/browser.mjs) \"tests/characterization/*.test.mjs\"",

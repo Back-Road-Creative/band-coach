@@ -260,6 +260,7 @@ needs a separate `npm run build`; a test that opens a page whose file is missing
 | `npm run test:browser` | `tests/characterization/*.test.mjs` plus `tests/build/pages-offline.test.mjs`: the files whose whole job is to drive the page | yes |
 | `npm run test:release` | builds the dev build, then `dist/release/band-coach.html` (one release test opens the dev build; a dev build clears `dist/`, so it goes first), then `tests/release/*.test.mjs` (`npm run gate` is an alias) | every file |
 | `npm run test:all` | build, then every family above in `npm test`'s order, then `test:release` | |
+| `npm run test:files -- <file> ...` | just the files named, with `npm test`'s runner flags; build first (`npm run build`). CI's development lanes run their share of the files this way | the files named |
 
 `npm test` is unchanged: `pretest` (build), every family in one run, `posttest` (`npm run gate`).
 
@@ -269,7 +270,9 @@ families (`src/core/**` and `tests/unit/**` select `test:unit`; a test directory
 family; `src/**`, `build/**` and the shared test helpers select every family). `node build/ci-select.mjs
 [--base <ref>] [file ...]` prints the scripts for the changed files (default: `git diff --name-only
 origin/main...HEAD`); an unknown path, an empty list or an unreadable diff prints `test:all`, so a gap
-in the manifest costs time, never coverage. A push to `main` always runs the full `npm test`.
+in the manifest costs time, never coverage. A push to `main` always selects every family.
+CI then splits the selected development files across three parallel jobs by the seconds each file
+took in CI (`tests/ci-timings.json`); release acceptance is its own job. `docs/ci.md` has the details.
 `build/ci-summary.mjs` still requires the release block whenever the release family was selected, and
 reports "not run (narrow selection)" when a pull request's selection left it out on purpose.
 
@@ -312,8 +315,8 @@ Six kinds of tests live under `tests/`:
 
 Some npm setups run with `ignore-scripts` on (check `npm config get ignore-scripts`), which skips
 `pretest`/`posttest` entirely — run `npm run build`, `npm test`, and `npm run gate` as separate
-commands there. CI runs the full `pretest` → `test` → `posttest` chain on every push to `main`; a pull
-request runs the families its changed files select (above).
+commands there. CI runs every family on every push to `main`, split across parallel jobs (above and
+`docs/ci.md`); a pull request runs the families its changed files select.
 
 `npm run coverage` measures unit-test line coverage of `src/core`, `src/song` and `src/audio`, writes
 `coverage/lcov.info` (git-ignored) and fails if any of them falls below its floor in

@@ -100,6 +100,10 @@ summary of that release's notes; the full list is on the release page.
   separately.
 - CI: a known-answer separation check with the real models, and the packaged app's launch check
   now separates a short synthetic song. The throwaway separation spike is removed.
+- CI: the development tests run in three parallel jobs, split by how long each test file took
+  (26 minutes in one job before, against a 30-minute limit); the weekly current-browser run uses the
+  same split on stable Chrome and Chrome beta, and a run that is cancelled or runs out of time now
+  opens its issue too. Every CI job fails with a plain message once it uses 80% of its time limit.
 
 ## 1.11.0 - 2026-10-26
 
