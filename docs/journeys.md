@@ -420,7 +420,8 @@ Real clicks through the built page, proof
   only fault is an extra drum hit while it waited fails with the line "The extra notes you played while
   it waited are what failed this one. Play only what it is waiting for."
 - **J-W8** The marks row has a key (each mark in use with its word: "On time", "Wrong one", "Heard"
-  on a keyboard), and after a pass the next step shows no marks row from the try before
+  on a keyboard; "Right" instead of "On time" on an untimed step and on a beat Wait for me held,
+  `tests/characterization/songs-marks-words.test.mjs`), and after a pass the next step shows no marks row from the try before
   (`tests/characterization/songs-drum-play-view.test.mjs`).
 - **J-W9** Wait for me off, every beat right and on time, one extra tom hit: the step is not passed,
   the line says "The extra hits you played are what failed this one. Play only the written hits.",

@@ -114,3 +114,16 @@ test('firstCorrection precedence: a miss AND a late note both present -> the mis
   };
   assert.equal(firstCorrection(result, passRule), 'Missed the C4 — 1 of 2 notes.');
 });
+
+// C8 (21 Dec 2026): on a clapped step ("Clap the rhythm") the microphone still reports a pitch for
+// an extra sound, and the headline named it ("An extra G4 crept in"), on a step with no pitches.
+test('an extra sound on a clapped step is named as a clap, never as a pitch', () => {
+  const result = {
+    hitRate: 1, meanErrorMs: 10, meanAbsCents: null, durationScore: null, judgedCount: 2, hitCount: 2,
+    matches: [hitMatch({ midi: 60 }), hitMatch({ midi: 60 })],
+    extras: { count: 1, list: [{ midi: 67, atSec: 0.3 }] },
+  };
+  const rule = { hitRate: 0.8, maxMeanErrorMs: 120, maxExtras: 0 };
+  assert.equal(firstCorrection(result, rule, { clapped: true }), 'An extra clap crept in — just the written beats.');
+  assert.equal(firstCorrection(result, rule), 'An extra G4 crept in — just the written notes.', 'a pitched step still names the note');
+});

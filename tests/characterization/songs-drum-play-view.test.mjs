@@ -183,7 +183,8 @@ test('the marks row has a key: each mark shown, with its word, and only those in
   assert.deepEqual(await key(), [['wrong', 'Wrong one', true]]);
   await midiNoteOn(page, 'kit-1', GM_NOTE['hihat-closed']);
   await page.waitFor("document.querySelectorAll('.panel-songs-marks li')[1].dataset.verdict === 'on-time'", 3000);
-  assert.deepEqual(await key(), [['on-time', 'On time', true], ['wrong', 'Wrong one', true]], 'in a fixed order');
+  // Changed 21 Dec 2026 (screen fixes C8): this is the untimed in-order step, so a right beat reads "Right", not "On time".
+  assert.deepEqual(await key(), [['right', 'Right', true], ['wrong', 'Wrong one', true]], 'in a fixed order');
   assert.equal(await page.evaluate("document.querySelector('.panel-songs-marks-key').getAttribute('aria-hidden')"), 'true', 'each mark already says its word to a screen reader');
   assert.deepEqual(page.exceptions, []);
 });

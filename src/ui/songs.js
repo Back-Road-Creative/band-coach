@@ -77,6 +77,7 @@ import { resumeRuns, waitAllowed } from '../song/wait-gate.js';
 import { judgeTry, verdictOf, cueMarks } from '../song/live-marks.js';
 import { playChoice, kitPicture, fretPicture, keysPicture, chordBoxes, sayCue, followCues } from './songs/play-view.js';
 import { kitLayout } from '../instruments/how/drum-kit.js';
+import { holdsCue } from '../song/wait-clock.js';
 import { createBeatGuide } from './songs/beat-guide.js';
 import { classifyAddFile, ADD_ACCEPT, ADD_HELP_LINE } from './songs/add-source.js';
 import { createRecordDoor, transcribeAudioFile, refuseNoNotes } from './songs/record-door.js';
@@ -1805,7 +1806,7 @@ function mountSongsPanel(hostEl, api) {
     renderVerdict();
     // The last try's marks, one per cue, as they stood at its end (they live and go with the bar strip).
     if (practice.lastHeat && practice.lastMarks) {
-      const row = marksRow(practice.lastMarks.cues, false);
+      const row = marksRow(practice.lastMarks.cues, false, practice.lastMarks.right);
       row.update({ cues: practice.lastMarks.marks });
       row.el.classList.add('panel-songs-marks-final');
       practiceSection.appendChild(row.el);
@@ -2711,7 +2712,7 @@ function mountSongsPanel(hostEl, api) {
       // microphone's left-over is detection noise the judge forgives, so it gets no mark.
       const ev = practice.lastFed, m = ev && marks.result.matches.find((x) => x.played === ev);
       const v = !ev ? null : m ? verdictOf(m) : ev.source === 'mic' ? null : practice.instrument.kit || run.step.kind === 'rhythm' ? 'extra' : 'wrong';
-      practice.marksView.update(marks, v && { verdict: v, settled: !m });
+      practice.marksView.update(marks, v && { verdict: v, settled: !m, cue: m && run.list.cues.find((c) => c.targets.some((x) => run.notes[x.n] === m.note)) });
       if (practice.kitPic && practice.kitPic.svg.dataset.mark !== (ev ? ev.piece + ' ' + v : undefined)) padMark(practice.kitPic.svg, ev && ev.piece, v);
       // The guitar or keyboard picture: the same mark on the note played last (at the place the judge paired it
       // with); a microphone blip with no mark leaves the last one.
@@ -2806,7 +2807,10 @@ function mountSongsPanel(hostEl, api) {
     const notes = handSplit(step).step.notes, run = practice.run = createTryRun({ list, notes, judgeOptions: judgeOptionsFor(step), passRule: step.passRule, wait: waitOnFor(step), startSec: practice.recordStartSec, latencyMs: practiceLatencyMs(), now: api.now, midiKit: () => kit && api.midiConnected() });
     Object.assign(run, { list, step, notes });
     practice.lastFed = null;
-    practice.marksView = marksOnFor(step) && !step.strum ? marksRow(list.cues, !kit && !onsetsOnly) : null;
+    // Judged on order, not timing: every cue of an untimed step, and each cue Wait for me holds.
+    const right = (c) => !timed || (run.wait && holdsCue(c));
+    practice.marksRight = right;
+    practice.marksView = marksOnFor(step) && !step.strum ? marksRow(list.cues, !kit && !onsetsOnly, right) : null;
     // Wait mode: the backing plays in runs between held cues, each once its cue is played.
     if (backingOn(step) && run.wait) {
       const scale = effectiveBpm(step) / practice.clock.bpmAt(step.originTick);
@@ -2918,7 +2922,7 @@ function mountSongsPanel(hostEl, api) {
     // judgeTry: the judge's result with its marks and the count the result line states (one reading).
     const result = judgeTry(notes, events, opts);
     // The marks the try showed, from this result: equal to the live ones by construction (live-marks.js cueMarks).
-    practice.lastMarks = showMarks ? { cues: run.list.cues, marks: cueMarks(run.list.cues, notes, result, result.verdicts), pitched: false } : null;
+    practice.lastMarks = showMarks ? { cues: run.list.cues, marks: cueMarks(run.list.cues, notes, result, result.verdicts), pitched: false, right: practice.marksRight } : null;
     // Feed this attempt's outcome to the tempo ladder BEFORE passesRule()
     // (below) reads step.passRule for `passed` -- rate only affects the
     // NEXT attempt's backing and judging (effectiveBpm() above already ran
@@ -2985,12 +2989,12 @@ function mountSongsPanel(hostEl, api) {
     // a miss keeps it -- try again, same isolated notes.
   function advanceRepair(passed, result, elapsedMs) {
     const repairStep = practice.repair.step;
-    sayVerdict(passed ? t('songs.say.verdictGood') : (firstCorrection(result, repairStep.passRule) || t('songs.say.verdictRetry')), passed ? 'ok' : 'no');
+    sayVerdict(passed ? t('songs.say.verdictGood') : (firstCorrection(result, repairStep.passRule, { clapped: repairStep.kind === 'rhythm' }) || t('songs.say.verdictRetry')), passed ? 'ok' : 'no');
     if (result) {
       practice.lastHeat = barHeat(practice.song, result.matches);
       practice.lastHeatBars = repairStep.bars;
       const { dims, unassessed, extras } = dimsFromStep(repairStep, result, { assess: capabilityFor(practice.instrument).assess });
-      practice.lastAssessed = assessmentLines(dims, unassessed, { step: repairStep, instrument: practice.instrument, extras });
+      practice.lastAssessed = assessmentLines(dims, unassessed, { step: repairStep, instrument: practice.instrument, extras, verdicts: result.verdicts });
       // A repair try is never independent evidence -- it is the isolated
       // redo of the one worst note AFTER the step already failed twice --
       // so it always logs assistance 'guided' (src/core/learning-events.js
@@ -3070,14 +3074,14 @@ function mountSongsPanel(hostEl, api) {
     // ONE thing to work on next.
     const strumFix = !passed && result && step.strum ? strumCorrection(result) : null;
     // A fail that came only from extra hits says so (the pass rule stands): while it waited, or on drums.
-    const correction = !passed && result ? (step.strum ? (strumFix && t(strumFix.key, strumFix.params)) : practice.tryWaited && heldExtrasOnly(result, step.passRule) ? t('wait.heldExtras') : practice.instrument.kit && extrasOnly(result, step.passRule) ? t('songs.extraHits') : firstCorrection(result, step.passRule)) : null;
+    const correction = !passed && result ? (step.strum ? (strumFix && t(strumFix.key, strumFix.params)) : practice.tryWaited && heldExtrasOnly(result, step.passRule) ? t('wait.heldExtras') : practice.instrument.kit && extrasOnly(result, step.passRule) ? t('songs.extraHits') : firstCorrection(result, step.passRule, { clapped: step.kind === 'rhythm' })) : null;
     sayVerdict(passed
       ? (result ? t(step.strum ? 'songs.say.verdictNiceChords' : 'songs.say.verdictNiceNotes', { hit: result.marked ?? result.hitCount, judged: result.judgedCount }) : t('songs.say.verdictNice'))
       : correction || t('songs.say.verdictRetry'), passed ? 'ok' : 'no');
     if (result) {
       practice.lastHeat = barHeat(practice.song, result.matches);
       practice.lastHeatBars = step.bars;
-      practice.lastAssessed = assessmentLines(dims, unassessed, { step: shownStep, instrument: practice.instrument, extras });
+      practice.lastAssessed = assessmentLines(dims, unassessed, { step: shownStep, instrument: practice.instrument, extras, verdicts: result.verdicts });
     }
     // A check-phase step's SECOND consecutive miss on the SAME thing
     // (failedDimension, inside repairFor) becomes a short repair on just

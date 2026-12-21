@@ -107,12 +107,15 @@ const DIM_ORDER = ['pitch', 'onset', 'hold', 'tune'];
 // instrument's own fret (family 'fretted', fretted: true) has a fixed pitch
 // and a fixed length once struck, so "not judged" would be true but less
 // helpful than saying why.
-function reasonFor(dim, step, instrument) {
-  if (dim === 'pitch') return 'a clapped rhythm has no pitches';
+function reasonFor(dim, step, instrument, isPercussion) {
+  if (dim === 'pitch') return isPercussion ? 'drums have no pitches; Which drum is judged instead' : 'a clapped rhythm has no pitches';
   if (dim === 'onset') return step && step.waited ? 'Wait for me was on' : 'an untimed step';
   if (dim === 'hold') return instrument && instrument.family === 'keys' ? "a keyboard key can't be judged for length here" : 'not judged on this step';
   if (dim === 'drum') return "the microphone can't tell toms and cymbals apart";
-  return instrument && (instrument.family === 'keys' || instrument.fretted) ? 'keyboards are always in tune' : 'not judged on this step';
+  // "In tune" judges how far each note sits from the middle of its pitch: a key's pitch is fixed,
+  // and a fretted note's is set by the fret (tuning the open strings is the tuner's job).
+  if (instrument && instrument.fretted) return "the fret sets each note's pitch";
+  return instrument && instrument.family === 'keys' ? 'keyboards are always in tune' : 'not judged on this step';
 }
 
 // `dims`/`unassessed` straight from dimsFromStep(); `{step, instrument}` is
@@ -132,15 +135,19 @@ function reasonFor(dim, step, instrument) {
 // `extras` (dimsFromStep's, when the try had too many extra notes): the lines show
 // the dims as they were before the extras were folded into one, and a last line
 // names the extras.
-export function assessmentLines(dims, unassessed, { step, instrument, extras } = {}) {
+// `verdicts` (the try's marks, live-marks.js judgeTry): a step passes on its average timing while
+// a single mark is late from 60 ms, so a pass that had early or late marks says "Close enough"
+// rather than "Right" under a row of "Late" marks. The judging is unchanged.
+export function assessmentLines(dims, unassessed, { step, instrument, extras, verdicts } = {}) {
   if (extras) ({ dims, unassessed } = extras);
   const isPercussion = dims.drum !== undefined || unassessed.includes('drum');
   const order = isPercussion ? DIM_ORDER.concat('drum') : DIM_ORDER;
   const nothingHeard = Object.keys(dims).length === 0 && DIM_ORDER.every((d) => unassessed.includes(d));
   const lines = order.map((dim) => {
     const label = DIM_LABEL[dim];
-    if (dims[dim]) return { dim, state: dims[dim], text: label + ': ' + (dims[dim] === 'ok' ? 'Right' : 'Miss') };
-    const reason = nothingHeard ? 'nothing was heard this try' : reasonFor(dim, step, instrument);
+    const roughly = dim === 'onset' && (verdicts || []).some((v) => v === 'early' || v === 'late');
+    if (dims[dim]) return { dim, state: dims[dim], text: label + ': ' + (dims[dim] === 'ok' ? (roughly ? 'Close enough' : 'Right') : 'Miss') };
+    const reason = nothingHeard ? 'nothing was heard this try' : reasonFor(dim, step, instrument, isPercussion);
     return { dim, state: 'not-assessed', text: label + ': Not assessed (' + reason + ')' };
   });
   if (extras) lines.push({ dim: 'extras', state: 'miss', text: (isPercussion ? 'Extra hits' : 'Extra notes') + ': Miss (' + extras.over + ' more than this step allows)' });

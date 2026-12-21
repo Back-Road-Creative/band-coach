@@ -55,10 +55,32 @@ test('a keyboard says In tune: Not assessed', () => {
   assert.equal(tune.text, 'In tune: Not assessed (keyboards are always in tune)');
 });
 
-test('a fretted instrument also gets the fixed-pitch In tune reason', () => {
+// Changed 21 Dec 2026 (screen fixes C8): a guitar was told "keyboards are always in tune". A fretted
+// note's pitch is set by the fret, so it gets its own reason.
+test('a fretted instrument gets its own In tune reason: the fret sets the pitch', () => {
   const { dims, unassessed } = dimsFromStep(step({ passRule: rule({ maxMeanAbsCents: undefined }) }), result({ meanAbsCents: undefined }));
   const lines = assessmentLines(dims, unassessed, { step: step(), instrument: gtr });
-  assert.equal(lines.find((l) => l.dim === 'tune').text, 'In tune: Not assessed (keyboards are always in tune)');
+  assert.equal(lines.find((l) => l.dim === 'tune').text, 'In tune: Not assessed (the fret sets each note\'s pitch)');
+});
+
+// W2: drums are not clapped, so a drum step's Notes line does not say "a clapped rhythm".
+test('a drum step names its own reason for Notes: drums have no pitches', () => {
+  const drumStep = step({ kind: 'rhythm', passRule: rule({ minPieceRate: 0.8 }) });
+  const { dims, unassessed } = dimsFromStep(drumStep, result({ pieceRate: 1 }));
+  const lines = assessmentLines(dims, unassessed, { step: drumStep, instrument: { id: 'drum-kit', family: 'percussion', kit: true } });
+  assert.equal(lines.find((l) => l.dim === 'pitch').text, 'Notes: Not assessed (drums have no pitches; Which drum is judged instead)');
+});
+
+// C8: a mark is late from 60 ms, a step passes on its average; a pass with early or late marks
+// says "close enough" so the summary never reads as the opposite of the marks above it.
+test('a passing timing with early or late marks reads "close enough", a clean one "Right"', () => {
+  const { dims, unassessed } = dimsFromStep(step(), result());
+  const line = (verdicts) => assessmentLines(dims, unassessed, { step: step(), instrument: kbd, verdicts }).find((l) => l.dim === 'onset');
+  assert.equal(line(['on-time', 'late', 'on-time']).text, 'Timing: Close enough');
+  assert.equal(line(['on-time', 'late', 'on-time']).state, 'ok');
+  assert.equal(line(['on-time', 'early']).text, 'Timing: Close enough');
+  assert.equal(line(['on-time', 'on-time']).text, 'Timing: Right');
+  assert.equal(line(undefined).text, 'Timing: Right');
 });
 
 test('an instrument that can be judged for tune gets the plain reason instead', () => {

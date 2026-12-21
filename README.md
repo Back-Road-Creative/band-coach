@@ -746,7 +746,11 @@ step also shows a plain-word Easy/Medium/Hard difficulty (`src/song/phrase-diffi
 after a judged try the panel states the verdict ("Missed the D4", "Nice. 7 of 7 notes.") right under Your turn, where it is on screen, and draws a small bar-by-bar strip (`src/song/bar-heat.js`) naming which
 bars went well and which need another pass, plus a plain-word list (`src/ui/songs/assessed.js`)
 saying what each dimension — notes, timing, holding notes, in tune — showed, or, for one this step
-never grades (a clapped rhythm's pitch, a keyboard's fixed pitch and length), Not assessed and why.
+never grades (a clapped rhythm's pitch, a drum's pitch, a keyboard's fixed pitch and length, a
+fretted note's pitch, which the fret sets), Not assessed and why. A step that passed on its average
+timing while some marks read Early or Late says "Timing: Close enough", not "Right". On a step that
+is not timed ("in order, any speed") and on a beat Wait for me held, a right note or drum is marked
+"Right" rather than "On time", since timing is not judged there.
 The strip's "Work on bar N next" line carries a "Loop bar N" button: it repeats that one bar from 60% speed and speeds up after each clean try through the Riff Repeater ladder below, and "Back to the lesson" returns (`tests/characterization/songs-loop-backing.test.mjs`).
 A drum part practises the same way, on its own kit staff instead of a pitched one, "Play it"
 sounding real drum hits, and hits heard from an e-kit's MIDI or a real kit through the microphone

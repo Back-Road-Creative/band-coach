@@ -16,17 +16,21 @@ const SHAPE = {
   cross: 'M2 2L8 8M8 2L2 8', diamond: 'M5 1L9 5L5 9L1 5Z', plus: 'M5 1.5V8.5M1.5 5H8.5', ring: 'M5 1.5A3.5 3.5 0 1 1 4.99 1.5',
 };
 const NEUTRAL = '#c4d0e6';
-const KEY = ['on-time', 'early', 'late', 'missed', 'wrong', 'heard'];
+const KEY = ['on-time', 'right', 'early', 'late', 'missed', 'wrong', 'heard'];
 const NS = 'http://www.w3.org/2000/svg';
 
-// What a mark looks like: { id (a verdict id or 'heard'), shape, ink, token, word } or null (nothing yet).
-function markStyle(verdict, settled, pitched) {
+// What a mark looks like: { id (a verdict id, 'right' or 'heard'), shape, ink, token, word } or null (nothing yet).
+// `right`: the cue is not judged on timing (an untimed step, a cue Wait for me held), so its good
+// mark says "Right" (right drum or note, in the right order), never "On time".
+function markStyle(verdict, settled, pitched, right = false) {
   if (!verdict) return null;
-  if (pitched && !settled) return { id: 'heard', shape: 'ring', ink: NEUTRAL, token: null, word: t('marks.heard') };
+  if (pitched && !settled) return { id: 'heard', keyId: 'heard', shape: 'ring', ink: NEUTRAL, token: null, word: t('marks.heard') };
   const v = VERDICTS[verdict];
-  return { id: verdict, shape: v.shape, ink: v.ink, token: v.token, word: t(v.key) };
+  // data-verdict stays the judge's verdict ('on-time'); only the word and the key entry change.
+  if (right && verdict === 'on-time') return { id: verdict, keyId: 'right', shape: v.shape, ink: v.ink, token: v.token, word: t('marks.right') };
+  return { id: verdict, keyId: verdict, shape: v.shape, ink: v.ink, token: v.token, word: t(v.key) };
 }
-const cueMark = (c, pitched) => markStyle(c.verdict, c.targets.every((x) => x.settled), pitched);
+const cueMark = (c, pitched, right) => markStyle(c.verdict, c.targets.every((x) => x.settled), pitched, right);
 
 function glyph(style, size) {
   const svg = document.createElementNS(NS, 'svg');
@@ -45,8 +49,8 @@ function glyph(style, size) {
 // The row: one mark per cue (chords excluded), and in words the mark of the
 // newest input (`last`: { verdict, settled }, or null for none yet). Its state
 // is on data-* for tests: each li's data-verdict ('' none yet, 'heard'
-// unsettled pitched) and data-settled.
-export function marksRow(cues, pitched) {
+// unsettled pitched) and data-settled. `right(cue)`: the cue is judged on order, not timing (markStyle).
+export function marksRow(cues, pitched, right = () => false) {
   const shown = cues.filter((c) => c.kind !== 'chord');
   const last = el('p', { class: 'panel-songs-mark-last', 'aria-live': 'polite' });
   const list = el('ol', { class: 'panel-songs-marks' });
@@ -59,21 +63,21 @@ export function marksRow(cues, pitched) {
     el: box,
     update(marks, newest = null) {
       shown.forEach((c, k) => {
-        const m = marks.cues[c.i], style = cueMark(m, pitched), id = style ? style.id : '', settled = String(m.targets.every((x) => x.settled));
-        const li = items[k];
-        if (li.dataset.verdict === id && li.dataset.settled === settled) return;
-        li.dataset.verdict = id; li.dataset.settled = settled;
+        const m = marks.cues[c.i], style = cueMark(m, pitched, right(c)), id = style ? style.id : '', settled = String(m.targets.every((x) => x.settled));
+        const li = items[k], word = style ? style.keyId : '';
+        if (li.dataset.verdict === id && li.dataset.settled === settled && li.dataset.word === word) return;
+        li.dataset.verdict = id; li.dataset.settled = settled; li.dataset.word = word;
         li.replaceChildren(...(style ? [glyph(style, 18)] : []));
         li.setAttribute('aria-label', t('marks.note', { n: k + 1, verdict: style ? style.word : t('marks.pending') }));
       });
-      const used = KEY.filter((k) => items.some((li) => li.dataset.verdict === k)), ids = used.join(' ');
+      const used = KEY.filter((k) => items.some((li) => li.dataset.word === k)), ids = used.join(' ');
       if (key.dataset.ids !== ids) {
         key.dataset.ids = ids;
-        key.replaceChildren(...used.map((k) => { const st = k === 'heard' ? markStyle(k, false, true) : markStyle(k, true, false); return el('span', { 'data-key': k }, [glyph(st, 14), el('span', { text: st.word })]); }));
+        key.replaceChildren(...used.map((k) => { const st = k === 'heard' ? markStyle(k, false, true) : k === 'right' ? markStyle('on-time', true, false, true) : markStyle(k, true, false); return el('span', { 'data-key': k }, [glyph(st, 14), el('span', { text: st.word })]); }));
       }
-      const style = newest && markStyle(newest.verdict, newest.settled, pitched), id = style ? style.id : '';
-      if (last.dataset.verdict === id) return;
-      last.dataset.verdict = id;
+      const style = newest && markStyle(newest.verdict, newest.settled, pitched, !!newest.cue && right(newest.cue)), id = style ? style.id : '', word = style ? style.word : '';
+      if (last.dataset.verdict === id && last.dataset.word === word) return;
+      last.dataset.verdict = id; last.dataset.word = word;
       last.replaceChildren(...(style ? [glyph(style, 26), el('span', { text: style.word })] : []));
     },
   };

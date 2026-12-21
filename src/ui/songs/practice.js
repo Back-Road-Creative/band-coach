@@ -508,7 +508,8 @@ export function holdTuneFeedback(result, passRule) {
 // generic "try that again" src/ui/songs.js used to always fall back to.
 // Returns null when the try passed, or when there is no passRule to judge
 // against (the "listen" step kind).
-export function firstCorrection(result, passRule) {
+// `clapped`: a step with no pitches ("Clap the rhythm"), whose extra sound is named as a clap.
+export function firstCorrection(result, passRule, { clapped = false } = {}) {
   if (!passRule) return null;
   if (passesRule(result, passRule)) return null;
   const { dim } = failedDimension(result, passRule);
@@ -549,6 +550,7 @@ export function firstCorrection(result, passRule) {
   if (dim === 'extras') {
     const first = result.extras.list && result.extras.list[0];
     const midi = first && first.midi;
+    if (clapped) return 'An extra clap crept in — just the written beats.';
     return midi != null
       ? 'An extra ' + noteName(midi) + ' crept in — just the written notes.'
       : 'An extra note crept in — just the written notes.';

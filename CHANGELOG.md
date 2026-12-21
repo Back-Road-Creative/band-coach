@@ -5,6 +5,12 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- Fix: result words that did not fit. A clapped step's extra sound is "an extra clap", never a note
+  name; a guitar is no longer told "keyboards are always in tune" (a fretted note's pitch is set by
+  the fret); a drum step's Notes line says drums have no pitches instead of calling them clapped; a
+  passing timing with Early or Late marks reads "Timing: Close enough".
+- Fix: on a step that is not timed, and on a beat Wait for me held, a right note or drum is marked
+  "Right" (in the row, its key and the line above it), not "On time".
 - Fix: an untimed step ("in order, any speed", drums and chord shapes) no longer shows an empty black
   strip during a try; the count-in is heard only.
 - Fix: a timed step shows its strip, still, from the start, so pressing Play it or Your turn no longer
