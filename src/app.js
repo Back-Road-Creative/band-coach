@@ -2217,7 +2217,7 @@ import { register as registerPathway } from './ui/pathway.js';
   $('tuneDriftSkip').addEventListener('click', () => { $('tuneDrift').hidden = true; });
   function startSession() {
     if (askInstrumentFirst()) return;
-    $('tuneFirst').hidden = true; $('tuneDrift').hidden = true; driftCents = []; driftAsked = false; $('inputProof').hidden = true;
+    $('tuneFirst').hidden = true; $('tuneDrift').hidden = true; driftCents = []; driftAsked = false; $('inputProof').hidden = true; $('kitAsk').hidden = true;
     document.body.classList.add('practising'); refreshModelClock(); ensureAudio(); sess = newSession(); kitRep = null; recent = []; streak = 0; errCount = 0; task = null; lastItem = null; lastInputAt = now(); chunk = 0; say('');
     // Session length E7c: the learner's own choice (DB.prefs.sessionMinutes,
     // 0 meaning no limit) sets today's target before the tired check below,
@@ -2289,7 +2289,7 @@ import { register as registerPathway } from './ui/pathway.js';
     if (exploring) line = t('coach.exploreEnded');
     if (sess.judged >= 8 && Date.now() - lastBackupAt > 7 * 86400000) showBackupNudge(t('side.backupNudge'));
     if (sess.judged >= 8) askToKeep();
-    sess = null; playing = false; paused = false; task = null; bar = null; breakTrap.deactivate(); $('breakCard').hidden = true; $('playBtn').textContent = t('stage.start'); $('endBtn').hidden = true; $('choices').hidden = true; $('prompt').textContent = ''; $('hint').textContent = ''; say(''); $('timeFill').style.width = '0%'; $('showMeBtn').hidden = true; $('howPeekHost').hidden = true; coach(line); save(); showAll(); wakeLock.release();
+    sess = null; playing = false; paused = false; task = null; bar = null; breakTrap.deactivate(); $('breakCard').hidden = true; $('playBtn').textContent = t('stage.start'); $('endBtn').hidden = true; $('choices').hidden = true; $('prompt').textContent = ''; $('hint').textContent = ''; say(''); $('timeFill').style.width = '0%'; $('showMeBtn').hidden = true; $('howPeekHost').hidden = true; coach(line); save(); showAll(); wakeLock.release(); refreshKitAsk();
   }
   const BREAKS = {
     user: ['Paused', 'Take your time. A pause of 90 seconds or more counts as a break and resets your energy.', 0], away: ['You stepped away', 'Nothing came in for a while, so I paused. The exercise you left does not count against you.', 0], hidden: ['Paused', 'The page was hidden, so I stopped the clock. Nothing was counted while you were gone.', 0],
@@ -2425,7 +2425,7 @@ import { register as registerPathway } from './ui/pathway.js';
     const first = $('kitType'); if (first) first.focus({ preventScroll: true });
   }
   // Asked once, the first time drums are chosen; never blocks anything, Skip stores no type.
-  function refreshKitAsk() { $('kitAsk').hidden = !(instrumentChosen && MODS[mod] && MODS[mod].kit && !DB.prefs.kitAsked); }
+  function refreshKitAsk() { $('kitAsk').hidden = !(instrumentChosen && !sess && MODS[mod] && MODS[mod].kit && !DB.prefs.kitAsked); } // out of the way during a session, back after it until answered
   function answerKitAsk(type) {
     DB.prefs.kitAsked = true;
     if (type) { const kit = { ...(DB.prefs.kit || {}) }; delete kit.type; DB.prefs.kit = sanitizeKitPrefs(type === 'electronic' ? { ...kit, type } : kit); }

@@ -27,7 +27,8 @@ for (const c of CASES) {
       const before = await rowTitles(page);
       assert.ok(!before.includes(c.title), `${c.title} is not in the list before the pick`);
       await page.clickSelector('.add-song-row button');
-      const added = await chooseFile(page, '#songsFileInput', c.file);
+      // Changed 21 Dec 2026 (screen fixes W6): the file picker is the "Choose a file" button (a label holding the input).
+      const added = await chooseFile(page, 'label[for="songsFileInput"]', c.file);
       assert.deepEqual(added.dialogs, [], 'adding a song raises no dialog');
       await page.waitFor("document.querySelector('.panel-learn-result') && document.querySelector('.panel-learn-result').hidden === false");
       assert.equal(await page.evaluate("document.querySelector('.panel-learn-result h4').textContent"), c.title, 'the review names the song');
@@ -49,7 +50,7 @@ test('Español: removing a song says so in Spanish, not English', async (t) => {
     await page.clickSelector('#mainNav button[data-route="songs"]');
     await page.waitFor("document.querySelector('.add-song-row')");
     await page.clickSelector('.add-song-row button');
-    await chooseFile(page, '#songsFileInput', FX + 'midi/beat.mid');
+    await chooseFile(page, 'label[for="songsFileInput"]', FX + 'midi/beat.mid');
     await page.waitFor("Array.from(document.querySelectorAll('.panel-songs-row button')).some((b) => b.textContent.trim() === 'beat')");
     await page.waitFor("!!document.querySelector('.panel-songs-remove')");
     await page.evaluate("document.querySelector('.panel-songs-remove').click()");

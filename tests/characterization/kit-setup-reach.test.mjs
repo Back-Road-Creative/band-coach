@@ -50,6 +50,13 @@ test('first time drums are chosen: asked once, nothing blocked, the answer saved
   assert.equal(await askShown(page), true, 'asked');
   assert.match(await page.evaluate(`${ASK}.textContent`), /What kind of kit\?/);
   assert.equal(await page.evaluate("!document.getElementById('playBtn').hidden && !document.getElementById('playBtn').disabled"), true, 'Start is still there');
+  // A session moves it out of the way (the practice screen must fit a phone); it is back after.
+  await page.evaluate("document.getElementById('playBtn').click()");
+  await page.waitFor('window.__coach.task()');
+  assert.equal(await askShown(page), false, 'not during a session');
+  await page.evaluate("document.getElementById('endBtn').click()");
+  await page.waitFor("document.getElementById('endBtn').hidden");
+  assert.equal(await askShown(page), true, 'back once the session ends, still unanswered');
   await page.evaluate(`Array.from(${ASK}.querySelectorAll('button')).find(b => b.textContent === 'Electronic kit').click()`);
   assert.equal(await page.evaluate('window.__coach.db().prefs.kit.type'), 'electronic');
   assert.equal(await askShown(page), false, 'gone once answered');

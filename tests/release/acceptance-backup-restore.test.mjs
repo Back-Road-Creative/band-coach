@@ -149,7 +149,8 @@ test('A09 T1: save a backup, move on, restore it through the file chooser: the s
     await page.waitFor("document.querySelector('.add-song-row')");
     await page.clickSelector('.add-song-row button');
     // The input itself is clicked: its label wraps over two lines and the middle of its box is the gap between them.
-    const added = await chooseFile(page, '#songsFileInput', TUNE);
+    // Changed 21 Dec 2026 (screen fixes W6): the file picker is the "Choose a file" button (a label holding the input).
+    const added = await chooseFile(page, 'label[for="songsFileInput"]', TUNE);
     assert.deepEqual(added.dialogs, [], 'adding a song raises no dialog');
     await page.waitFor("document.querySelector('.panel-learn-result') && document.querySelector('.panel-learn-result').hidden === false");
     assert.equal(await page.evaluate("document.querySelector('.panel-learn-result h4').textContent"), 'Backup Test Tune');
