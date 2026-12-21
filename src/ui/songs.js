@@ -2186,6 +2186,7 @@ function mountSongsPanel(hostEl, api) {
       if (kind === 'kit') { const pieces = [...new Set(list.cues.flatMap(cuePieces))]; pic = practice.kitPic = kitPicture(kitLayout(api.db().prefs.kit, pieces), pieces); }
       else pic = kind === 'fret' ? fretPicture(list, { leftHanded: leftHanded() }) : keysPicture(list, { hands: !!practice.hands });
       wrap.appendChild(pic.svg);
+      if (pic.fit) pic.fit();
       practice.pics.push(pic);
     }
     // Not your kit? The same set-up as "Set up input", one tap from here.

@@ -296,7 +296,9 @@
   .panel-songs-play { display: flex; flex-direction: column; gap: 5px; }
   .panel-songs-play-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
   .panel-songs-play .panel-songs-beat-guide, .panel-songs-play .panel-songs-strip-rest { max-width: 560px; }
-  .panel-songs-kit { display: block; width: min(100%, 560px, 68vh); aspect-ratio: 1.5 / 1.1; background: var(--ground); border: 1px solid var(--line); border-radius: 8px; }
+  .panel-songs-play:has(> .panel-songs-kit) > :is(.panel-songs-beat-guide, .panel-songs-strip-rest) { max-width: min(100%, 860px, 88vh); }
+  /* Wide screens: the kit takes the panel's width up to 860 px, held to the screen's height. */
+  .panel-songs-kit { display: block; width: min(100%, 860px, 88vh); aspect-ratio: 1.5 / 1.1; background: var(--ground); border: 1px solid var(--line); border-radius: 8px; }
   .panel-songs-kit .kit-pc { fill: var(--panel-2); stroke: var(--line); }
   .panel-songs-kit .kit-pc.fing-cymbal { fill: none; }
   .panel-songs-kit .kit-lab { fill: var(--text); font-weight: 700; }

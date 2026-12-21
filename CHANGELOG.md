@@ -5,6 +5,9 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- Fix: on a wide screen the Songs kit picture uses the panel's width (up to 860 px, held to the
+  screen's height) instead of 560 px; High tom, Mid tom and Floor tom are written on two lines inside
+  their rims instead of running over them.
 - Fix: the Songs kit picture's hidden "next" tags no longer carry the word; only the tags on show do.
 - Fix: Practice on drums no longer has an empty dark band above the kit on a phone.
 - Change: the instrument cards and the "How this one works" line no longer show "Chart not yet

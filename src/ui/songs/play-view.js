@@ -107,6 +107,29 @@ export function kitPicture(layout, inStep) {
       Object.assign(svg.dataset, { cue: state.now === null ? '' : state.now, nextCue: state.next === null ? '' : state.next, now: lit('is-now'), next: lit('is-next') });
     },
     stamp: () => ({ cue: svg.dataset.cue, now: svg.dataset.now, next: svg.dataset.next }),
+    // Once on the page: a name wider than its circle allows (inside a drum's rim, a cymbal's edge)
+    // goes onto two lines ("High" / "tom"), then, if still too wide, is drawn smaller to fit. Text
+    // widths are in the picture's own units, so this holds at every screen size.
+    fit() {
+      for (const p of layout) {
+        const tx = parts.text[p.id];
+        if (p.r === undefined || !tx || !tx.getComputedTextLength || !tx.getComputedTextLength()) continue;
+        const edge = p.shape === 'drum' ? 0.8 * p.r : p.r, size = +tx.getAttribute('font-size'), y0 = +tx.getAttribute('y');
+        const room = (lines, sz) => { const half = lines * sz * 0.6, dy = Math.abs(y0 - sz * 0.35 - p.y) + half; return 2 * Math.sqrt(Math.max(0, edge * edge - dy * dy)) - 0.16 * edge; };
+        let w = tx.getComputedTextLength(), lines = 1;
+        const words = tx.textContent.split(' ');
+        if (w > room(1, size) && words.length === 2) {
+          const gap = size * 0.55, at = (k) => String(+(y0 + (k ? gap : -gap)).toFixed(4));
+          const a = mk('tspan', { x: p.x, y: at(0) }), b = mk('tspan', { x: p.x, y: at(1) });
+          a.textContent = words[0]; b.textContent = words[1];
+          const space = mk('tspan', { 'font-size': '0' }); space.textContent = ' '; // keeps the name's text whole ("High tom") without moving either line
+          tx.replaceChildren(a, space, b);
+          w = Math.max(a.getComputedTextLength(), b.getComputedTextLength()); lines = 2;
+        }
+        const fits = room(lines, size);
+        if (w > fits) tx.setAttribute('font-size', String(+(size * fits / w).toFixed(4)));
+      }
+    },
   };
 }
 
