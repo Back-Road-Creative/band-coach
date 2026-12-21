@@ -5,6 +5,9 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- Change: guitar, bass and the other fretted instruments no longer show "Written for Guitar: an
+  octave higher than it sounds." on every lesson (they read the picture and the tab, by fret). A
+  capo or tuning still has its line, and a B flat clarinet still says it is written a tone higher.
 - New: a short **Play a real song** line under Add a song: a real song comes in as its tab or sheet
   music file (Guitar Pro, MusicXML, MIDI or ABC).
 - Change: Add a song says its name once, starts with one **Choose a file** button and a plain line
