@@ -7,11 +7,18 @@
 // Seen on main 3f9a0b1 with Wait for me on: "Notes heard so far" read 3 before
 // any hit, and a try with one wrong drum and every other beat skipped failed on
 // "Extra hits: Miss (13 more than this step allows)".
-// A mic hit with no drum name, heard while a MIDI kit is connected, is now not
-// counted at all. Named mic hits and an acoustic kit (no MIDI) are unchanged.
+// A mic hit with no drum name, heard while a MIDI drum kit is connected, is now
+// not counted at all. A connected port is a drum kit when its pads were learned
+// (Hit each pad, saved per device name) or it has sent a note on MIDI channel 10;
+// a MIDI keyboard beside an acoustic kit is not one, and there the mic counts as
+// before, with the microphone's own screen. Named mic hits and an acoustic kit
+// with nothing plugged in are unchanged.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CUES, GM_NOTE, H4, KIT, btn, openDrumSong, toTurn, countedIn } from '../helpers/drum-play.mjs';
+import { midiNoteOn } from '../helpers/fake-midi.mjs';
+
+const MIC_LINE = "!!document.querySelector('.panel-songs-mic-limit')";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const heard = (page) => page.evaluate("Number(document.querySelector('.panel-songs-count').textContent.match(/(\\d+)\\s*$/)[1])");
@@ -76,10 +83,38 @@ test('Wait for me with a MIDI kit and no hit at all: mic sounds alone are not ex
   assert.deepEqual(page.exceptions, []);
 });
 
-test('the in-order step with a MIDI kit: mic sounds before the first drum do not shift the order', async (t) => {
+test('a learned kit (openDrumSong midi: true) before its first hit: mic sounds before the first drum do not shift the order', async (t) => {
   const page = await openDrumSong(t, { midi: true });
-  const { passed } = await passInOrder(page);
+  const { before, passed } = await passInOrder(page);
+  assert.equal(before, 0, 'no mic sound counted');
   assert.ok(passed, 'every drum right and in order: the step is passed');
+  assert.deepEqual(page.exceptions, []);
+});
+
+test('an unlearned port that has sent a channel-10 note is a kit: mic sounds are not counted', async (t) => {
+  const page = await openDrumSong(t, { midi: 'unknown' });
+  await midiNoteOn(page, 'kit-1', GM_NOTE.kick, 100, 9); // MIDI channel 10, before any try
+  const { before, passed } = await passInOrder(page);
+  assert.equal(before, 0, 'no mic sound counted');
+  assert.ok(passed);
+  assert.deepEqual(page.exceptions, []);
+});
+
+test('a MIDI keyboard beside an acoustic kit: unnamed mic hits still count, on the microphone\'s screen', async (t) => {
+  const page = await openDrumSong(t, { midi: 'unknown' }); // a port never learned and never heard on channel 10
+  const { before, passed } = await passInOrder(page);
+  assert.ok(before > 0, 'the microphone is the kit, so its sounds count');
+  assert.equal(passed, false, 'they take their place in the order, as on an acoustic kit');
+  await toTurn(page);
+  assert.equal(await page.evaluate(MIC_LINE), true, 'the step says what a microphone cannot tell apart');
+  assert.deepEqual(page.exceptions, []);
+});
+
+test('a learned kit gets the MIDI screen: no microphone line', async (t) => {
+  const page = await openDrumSong(t, { midi: true });
+  await passInOrder(page);
+  await toTurn(page);
+  assert.equal(await page.evaluate(MIC_LINE), false);
   assert.deepEqual(page.exceptions, []);
 });
 

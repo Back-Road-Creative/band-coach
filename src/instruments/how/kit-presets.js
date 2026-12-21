@@ -76,6 +76,12 @@ function kitMapFor(rawKit, device) {
   return maps && typeof maps === 'object' && key && has(maps, key) ? maps[key] : undefined;
 }
 
+// A connected MIDI input is a drum kit when its pads were learned (Hit each pad saves a list per
+// device name) or it has sent a note on the GM drum channel (10) this session. A MIDI keyboard beside
+// an acoustic kit is neither, so Songs keeps the microphone as the kit (#638).
+// port: { name, drumChannel } -- drumChannel: it has sent a channel-10 note.
+export const isMidiKit = (rawKit, port) => !!port && (port.drumChannel === true || kitMapFor(rawKit, port.name) !== undefined);
+
 // A note from `device`, read through its learned map: a learned note comes back as the General MIDI note of the piece it was taught as, so the trainer, the Songs drum practice and the reference all hear the piece without knowing about maps. Anything else comes back unchanged.
 export function kitNoteFor(rawKit, device, note) {
   const map = kitMapFor(rawKit, device);

@@ -1828,8 +1828,11 @@ function mountSongsPanel(hostEl, api) {
     return !!(practice && practice.backing && !practice.backing.off && step && step.bpm > 0 && step.kind !== 'drum-order' && step.kind !== 'pitches');
   }
   // A drum kit's mic stops counting once an e-kit is connected (kitMicOff); a MIDI instrument never uses it.
+  // One rule with listenDrumKit and the try's wait clock (#638): a connected port is an e-kit only when
+  // api.midiKitConnected() says so (learned pads or a channel-10 note), so a MIDI keyboard beside an
+  // acoustic kit leaves the microphone as the kit, on screen and in the judge.
   function backingUsesMic() {
-    if (practice.instrument.kit) return !(kitMicOff() || api.midiConnected());
+    if (practice.instrument.kit) return !(kitMicOff() || api.midiKitConnected());
     return practice.instrument.input !== 'midi';
   }
   function practiceLatencyMs() {
@@ -2510,12 +2513,13 @@ function mountSongsPanel(hostEl, api) {
         const hopAtSec = (t - c * (DRUM_HOP / audio.sampleRate)) - practice.recordStartSec;
         capture.push(chunk, hopAtSec).forEach((hit) => {
           if (kitMicOff()) return;
-          // #638: with a MIDI kit connected, a mic onset the classifier could not
-          // name is room noise or the e-kit's own sound, not a drum the mic can
+          // #638: with a MIDI drum kit connected, a mic onset the classifier could
+          // not name is room noise or the e-kit's own sound, not a drum the mic can
           // vouch for: it would count as an extra (judgeOnsets) or take a beat's
           // place in the order (judgeDrumOrder) before the first MIDI hit. With no
-          // MIDI connected (an acoustic kit) it still counts, as before.
-          if (hit.piece == null && api.midiConnected()) return;
+          // kit connected (an acoustic kit, maybe beside a MIDI keyboard) it still
+          // counts, as before.
+          if (hit.piece == null && api.midiKitConnected()) return;
           heard({ piece: hit.piece, atSec: hit.atSec, source: 'mic' });
           got = true;
         });
@@ -2792,7 +2796,7 @@ function mountSongsPanel(hostEl, api) {
     stopFollow();
     if (practice.beatGuide) practice.beatGuide.stop();
     const list = stepCueList(step), cueList = step.strum ? undefined : list;
-    const notes = handSplit(step).step.notes, run = practice.run = createTryRun({ list, notes, judgeOptions: judgeOptionsFor(step), passRule: step.passRule, wait: waitOnFor(step), startSec: practice.recordStartSec, latencyMs: practiceLatencyMs(), now: api.now, midiKit: () => kit && api.midiConnected() });
+    const notes = handSplit(step).step.notes, run = practice.run = createTryRun({ list, notes, judgeOptions: judgeOptionsFor(step), passRule: step.passRule, wait: waitOnFor(step), startSec: practice.recordStartSec, latencyMs: practiceLatencyMs(), now: api.now, midiKit: () => kit && api.midiKitConnected() });
     Object.assign(run, { list, step, notes });
     practice.lastFed = null;
     practice.marksView = marksOnFor(step) && !step.strum ? marksRow(list.cues, !kit && !onsetsOnly) : null;

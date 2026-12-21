@@ -755,7 +755,7 @@ The strip's "Work on bar N next" line carries a "Loop bar N" button: it repeats 
 A drum part practises the same way, on its own kit staff instead of a pitched one, "Play it"
 sounding real drum hits, and hits heard from an e-kit's MIDI or a real kit through the microphone
 both counted, except that once a real MIDI hit lands the microphone stops counting (it would only hear the pads
-again), through retries and later steps, until the e-kit is unplugged (`tests/characterization/songs-kit-mic-after-midi.test.mjs`); a fifth "Which drum" line reads Not assessed when the mic heard a hit but could not
+again), through retries and later steps, until the e-kit is unplugged (`tests/characterization/songs-kit-mic-after-midi.test.mjs`). Before that first hit, while a port the app knows is a drum kit is connected (its pads were learned with Hit each pad, or it has sent a note on MIDI channel 10), a sound the microphone hears but cannot name is not counted, so room noise is not an extra hit; a MIDI keyboard beside an acoustic kit is not a kit, and there the microphone stays the kit, on screen too (`tests/characterization/songs-kit-mic-unnamed.test.mjs`); a fifth "Which drum" line reads Not assessed when the mic heard a hit but could not
 tell which drum (a tom, crash or ride) from another. Drums struck together (bass drum and hi-hat
 on one beat) are each checked against the hit that named them. Before any timing is asked for, each phrase of a drum part has its own
 untimed step, "Play the drums in order, any speed" (`kind: 'drum-order'`, right after Listen and before
