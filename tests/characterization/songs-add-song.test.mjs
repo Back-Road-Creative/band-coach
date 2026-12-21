@@ -3,7 +3,8 @@
 //   song in (every extension it names really imports) and where such files come from, no website;
 // - opened, it says "Add a song" once; a file comes first, as one clear button with one plain line
 //   naming the kinds (not a list of extensions); the recorder second, with no "Or" and no empty
-//   space before Record; "More than one note at a time" stays on one line with its box;
+//   space before Record; the "more than one note at a time" box says it is for a recording (it only
+//   changes how a recording is written down) and stays on one line, inside the screen, with its box;
 // - its file picker and the backing-track picker are the app's own buttons, not the browser's
 //   unstyled control, and stay reachable by keyboard.
 import { test } from 'node:test';
@@ -54,6 +55,7 @@ test('Add a song: said once, a file first as one button, the recorder second wit
       fileFirst: !!pick && !!mic && r(pick).top < r(mic).top, micTitle: mic && mic.textContent,
       gapBeforeRecord: Math.round(r(rec).top - r(bpm).bottom), meterShown: !!sec.querySelector('.panel-songs-meter') && sec.querySelector('.panel-songs-meter').offsetParent !== null,
       polyLines: poly.getClientRects().length, polyOneRow: Math.abs(r(poly).top - r(box).top) < 12 && r(poly).height < 34,
+      polyText: poly.textContent.trim(), polyInside: r(poly).right <= innerWidth,
       firstFocus: document.activeElement && document.activeElement.id,
       rawList: /\\.wav, \\.mp3|\\.mid, \\.midi/.test(sec.textContent),
     };
@@ -73,6 +75,8 @@ test('Add a song: said once, a file first as one button, the recorder second wit
   assert.equal(l.meterShown, false, 'no empty level bar before recording');
   assert.equal(l.polyLines, 1, 'the checkbox label is one line');
   assert.ok(l.polyOneRow, 'beside its box');
+  assert.match(l.polyText, /recording/i, 'the box says it is for a recording: ' + l.polyText);
+  assert.ok(l.polyInside, 'the box\'s words fit on the screen');
   assert.equal(l.firstFocus, 'songsFileInput', 'opening lands on the first choice');
   assert.deepEqual(page.exceptions, []);
 });

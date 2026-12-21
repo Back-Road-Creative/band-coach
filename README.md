@@ -519,7 +519,7 @@ saved — recording and file import both happen only there now; "Record a tune" 
 edits an already-transcribed song and carries no record controls of its own. Like the rest of this
 app's pitch tracking, it is monophonic by default: a chord or a second voice reads as whichever
 single pitch the detector locks onto, not as separate notes — so this writes down one melody line
-at a time, from a file the same as from the mic — unless "More than one note at a time" is
+at a time, from a file the same as from the mic — unless "Recording file has more than one note at a time" is
 checked, in which case a multipitch detector (`src/audio/analysis/multipitch.js`) splits the file
 into a melody/bass/inner part per voice it hears, each shown as its own labelled lane once opened
 for editing.
@@ -580,7 +580,8 @@ under it: a real song comes in as its tab or sheet music file, and it names the 
 are not read). The button opens one section: first **Choose a file** (the app's own button around
 the file input, `fileButton` in `src/ui/dom.js`) for a score, a recording, a teacher's challenge or
 a band pack, with one plain line naming those kinds (`ADD_ACCEPT`, `src/ui/songs/add-source.js`)
-and "More than one note at a time" for a recording; then "Sing, hum or play into the mic" (the
+and "Recording file has more than one note at a time" (it changes only how a recording file is
+written down); then "Sing, hum or play into the mic" (the
 count-in, level meter, shown only while listening, and capture in `src/ui/songs/record-door.js`). A recording or a score lands on the same review screen "Learn this"
 shows (`src/ui/songs/review.js`) without leaving Songs: "Practise this" opens the lesson (a
 multi-part song shows its part choice first), "Edit notes" (was "Fix it up") opens "Record a tune"
@@ -1286,9 +1287,9 @@ picking a different instrument loads that instrument's remembered capo, tuning a
   chord boxes, and a test checks all four face the same way
   (`tests/characterization/left-handed-agreement.test.mjs`). The underlying pitches, strings and
   frets never change.
-
 - Practice's fretboard names each string at the nut at least 11 CSS px tall on a phone, either
   hand, clear of the open-string dot (`tests/characterization/fret-labels-phone.test.mjs`).
+
 The choices are remembered per instrument across reloads. Every change is saved to
 `api.store('fingerings')`, which `src/app.js`'s `store(id)` keeps in `DB.panels.fingerings` (not
 `DB.prefs`), shaped `{ byInstrument: { [instrumentId]: { capo, tuning, leftHanded } } }`. When
@@ -1610,11 +1611,11 @@ table in `src/instruments/how/drum-kit.js`.
 
 To match your kit, press **Set up my kit**: it sits under the kit in Practice and beside the kit
 picture in a Songs lesson, and opens the same set-up as **Drum kit → Set up input → My drum kit**.
+A change there redraws an open Songs lesson's kit picture at once
+(`tests/characterization/songs-kit-setup-redraw.test.mjs`).
 The first time you choose the drum kit, a line under the input row asks **What kind of kit?** once
 (**Acoustic kit**, **Electronic kit** or **Skip**); it blocks nothing, the answer is the same
 setting as below, and it is not asked again (`tests/characterization/kit-setup-reach.test.mjs`). First say
-A change there redraws an open Songs lesson's kit picture at once
-(`tests/characterization/songs-kit-setup-redraw.test.mjs`).
 **What kind of kit?**: **Acoustic kit** (the default) or **Electronic kit**. The
 choice only changes the words in How to play it and the Songs help: an electronic
 kit is described as pads with a kick pedal and a hi-hat pedal, and the words never

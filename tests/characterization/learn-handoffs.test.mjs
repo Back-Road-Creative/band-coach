@@ -170,7 +170,7 @@ test('a recording with unresolved check items disables "Practice this" and "Edit
   const checkLines = await page.evaluate("Array.from(document.querySelectorAll('.panel-learn-result ul.panel-learn-checklist li')).map((li) => li.textContent)");
   assert.ok(checkLines.some((line) => /I heard \d+ voices?/.test(line)), 'the review lists the voice-count item the polyphonic read always adds: ' + JSON.stringify(checkLines));
 
-  // The "More than one note at a time" box guarantees a check item: the
+  // The "Recording file has more than one note at a time" box guarantees a check item: the
   // polyphonic read always lists how many voices it heard, whatever the clip
   // sounds like (a confident single-line recording has none:
   // tests/release/acceptance-file-transcription.test.mjs). With an item,

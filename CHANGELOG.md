@@ -21,6 +21,8 @@ summary of that release's notes; the full list is on the release page.
   lesson's kit picture at once.
 - Fix: Practice's fretboard string names are readable on a phone (at least 11 px, they were about 7),
   still clear of the open-string dot.
+- Change: Add a song's box reads "Recording file has more than one note at a time": it only changes
+  how a recording file is written down.
 - Change: left-handed guitar, bass, ukulele, mandolin, banjo and bowed strings now show the usual left-handed view, flipped left to right (nut and first fret on the right, string 1 still on top), in Practice, Songs, the chord boxes (low string on the right) and How to play it; the Songs strip keeps string 1 on top.
 - Change: Spanish is removed (English only) because it was half-done, unreviewed, and every change had to add it; a saved Spanish choice or backup loads in English.
 - Fix: the banjo's short 5th string is drawn the same way everywhere: Practice's fretboard starts it

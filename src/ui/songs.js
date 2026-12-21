@@ -464,7 +464,7 @@ function mountSongsPanel(hostEl, api) {
   // learner importing just one instrument should get the plain monophonic
   // path unless they ask for more.
   const polyphonicCheckbox = el('input', { type: 'checkbox', id: 'songsPolyphonic' });
-  const polyphonicLabel = el('label', { for: 'songsPolyphonic', class: 'panel-songs-poly' }, [polyphonicCheckbox, document.createTextNode('More than one note at a time')]);
+  const polyphonicLabel = el('label', { for: 'songsPolyphonic', class: 'panel-songs-poly' }, [polyphonicCheckbox, document.createTextNode('Recording file has more than one note at a time')]);
   const importMsg = el('div', { class: 'panel-songs-msg', role: 'status' });
   // E6c: a single-song notation import's own plain-words notice for what
   // changed to fit the KEYBOARD specifically (fidelityNoticeFor above) --
@@ -2069,12 +2069,12 @@ function mountSongsPanel(hostEl, api) {
     renderStepBody(step);
     if (!practice.beatGuide) practice.beatGuide = restStrip(step);
     attachBeatGuide(); // above the transport, which is fixed to the bottom of a phone's screen
+    renderMarksSlot(step);
     renderStepTempo(step);
     renderStepTransport(step);
     renderWaitControl(step);
     renderModeControl();
     renderHandsControl(step);
-    renderMarksSlot(step);
     if (step.kind !== 'drum-order') renderSpeedControl(); // untimed: no tempo to follow, so nothing to slow down
     renderStepFeedback(stepIndex);
     // A9: moved from ahead of titleRow/the notation/the transport (playBtn
@@ -2141,9 +2141,21 @@ function mountSongsPanel(hostEl, api) {
     // "Wait for me": what it waits for, and Skip this one (Space and the foot switch press it too).
     if (run && run.wait) {
       practice.waitEl = el('p', { class: 'panel-songs-waiting', 'aria-live': 'polite' });
-      at.appendChild(el('div', { class: 'panel-songs-wait-row' }, [practice.waitEl, el('button', { type: 'button', 'data-hands-free': 'skip', text: t('wait.skip'), onclick: () => { if (practice.run) { practice.run.skip(); practice.lastFed = null; tryTick(); } } })]));
+      slot.appendChild(el('div', { class: 'panel-songs-wait-row' }, [practice.waitEl, el('button', { type: 'button', 'data-hands-free': 'skip', text: t('wait.skip'), onclick: () => { if (practice.run) { practice.run.skip(); practice.lastFed = null; tryTick(); } } })]));
     }
-    if (practice.marksView) at.appendChild(practice.marksView.el);
+    if (practice.marksView) slot.appendChild(practice.marksView.el);
+    else if (practice.lastHeat && practice.lastMarks) {
+      const row = marksRow(practice.lastMarks.cues, false, practice.lastMarks.right);
+      row.update({ cues: practice.lastMarks.marks });
+      row.el.classList.add('panel-songs-marks-final');
+      slot.appendChild(row.el);
+    } else slot.appendChild(marksRest(list.cues, keys));
+    if (wait) {
+      const what = list.cues.map((c) => c.label || '').reduce((a, b) => (b.length > a.length ? b : a), '');
+      slot.appendChild(el('div', { class: 'panel-songs-wait-row panel-songs-space-wait', 'aria-hidden': 'true' }, [el('p', { class: 'panel-songs-space-waiting', text: t('wait.waiting', { what }) }), el('span', { class: 'panel-songs-space-btn', text: t('wait.skip') })]));
+    }
+    slot.appendChild(marksSpace(list.cues, keys));
+    (practice.playWrap || practiceSection).appendChild(slot);
   }
 
   // ---- Play view (plan Part B): ONE cue list per step, built here and handed
@@ -2335,6 +2347,7 @@ function mountSongsPanel(hostEl, api) {
       practiceSection.appendChild(el('p', { text: 'Just these notes, then back to the phrase.' }));
     }
     attachBeatGuide();
+    renderMarksSlot(step);
     if (practice.mode !== 'check') {
       practiceSection.appendChild(el('button', { type: 'button', text: t('songs.step.play'), onclick: () => playPhrase(step) }));
     }
@@ -2352,7 +2365,6 @@ function mountSongsPanel(hostEl, api) {
       practiceSection.appendChild(renderBarStrip(practice.lastHeat, practice.lastHeatBars, false));
     }
     if (practice.lastAssessed) {
-    renderMarksSlot(step);
       practiceSection.appendChild(renderAssessedList(practice.lastAssessed));
     }
     if (isLoop) practiceSection.appendChild(el('button', { type: 'button', text: t('songs.loopBar.back'), onclick: () => { stopRecording(); practice.repair = null; practice.playedEvents = []; practice.lastHeat = practice.lastHeatBars = practice.lastAssessed = practice.lastVerdict = null; renderPractice(); } }));
