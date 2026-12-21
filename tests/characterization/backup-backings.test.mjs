@@ -44,7 +44,7 @@ test('a backup holds the backing recording only when asked, and restores it unde
   t.after(() => page.close());
   await openBuns(page);
   await page.evaluate(`${BTN('Add backing track')}.click()`);
-  await chooseFile(page, '.panel-songs-backing-add input[type=file]', WAV);
+  await chooseFile(page, '.panel-songs-backing-add label.file-button', WAV);
   await page.waitFor(`${backingLine}.includes('Backing track: buns-band.wav')`, { timeoutMs: 60000 });
 
   assert.equal(await page.evaluate("document.getElementById('backupIncludeBackings').checked"), false, 'off by default');

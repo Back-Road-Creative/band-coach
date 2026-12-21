@@ -79,11 +79,11 @@ import { playChoice, kitPicture, fretPicture, keysPicture, chordBoxes, sayCue, f
 import { kitLayout } from '../instruments/how/drum-kit.js';
 import { holdsCue } from '../song/wait-clock.js';
 import { createBeatGuide } from './songs/beat-guide.js';
-import { classifyAddFile, ADD_ACCEPT, ADD_HELP_LINE } from './songs/add-source.js';
+import { classifyAddFile, ADD_ACCEPT } from './songs/add-source.js';
 import { createRecordDoor, transcribeAudioFile, refuseNoNotes } from './songs/record-door.js';
 import { renderReview, makeHandoffs } from './songs/review.js';
 import { requestOpenInEditor } from './editor.js';
-import { el } from './dom.js';
+import { el, fileButton } from './dom.js';
 // Gap 2: backing tracks under song lessons.
 import { createBackingStore, BACKING_DB } from '../song/backing-store.js';
 import { alignedSong } from '../song/backing-align.js';
@@ -444,22 +444,23 @@ function mountSongsPanel(hostEl, api) {
     type: 'button', text: t('songs.addRow'), 'aria-expanded': 'false',
     onclick: () => toggleAddSong(),
   });
-  const addSongRow = el('div', { class: 'add-song-row', role: 'group', 'aria-label': t('songs.addRow') }, [addSongToggleBtn]);
+  // "Play a real song": how a real song gets in (its tab or sheet music file), right with the button.
+  const realSongGuide = el('p', { class: 'panel-songs-real' }, [el('strong', { text: t('songs.real.title') }), document.createTextNode(' ' + t('songs.real.body'))]);
+  const addSongRow = el('div', { class: 'add-song-row', role: 'group', 'aria-label': t('songs.addRow') }, [addSongToggleBtn, realSongGuide]);
   hostEl.appendChild(addSongRow);
 
   // Focus target once the section opens (plain-language equivalent of a
   // dialog's own initial focus, without an actual <dialog> -- this section
   // never traps focus or blocks the rest of the panel).
-  const addSongHeading = el('h3', { text: 'Add a song', tabindex: '-1' });
-  const importLabel = el('label', { for: 'songsFileInput', text: ADD_HELP_LINE });
-  const importInput = el('input', { type: 'file', id: 'songsFileInput', accept: ADD_ACCEPT });
+  const { label: importLabel, input: importInput } = fileButton({ id: 'songsFileInput', text: t('songs.chooseFile'), accept: ADD_ACCEPT });
+  const fileKinds = el('p', { class: 'panel-songs-file-kinds small', text: t('songs.fileKinds') });
   // P3-12: moved from Edit notes' own file-import path (src/ui/editor.js) --
   // off by default, since multipitch detection (src/song/transcribe.js's
   // opts.polyphonic) costs real accuracy on a single clean melody line, so a
   // learner importing just one instrument should get the plain monophonic
   // path unless they ask for more.
-  const polyphonicLabel = el('label', { for: 'songsPolyphonic', text: 'More than one note at a time' });
   const polyphonicCheckbox = el('input', { type: 'checkbox', id: 'songsPolyphonic' });
+  const polyphonicLabel = el('label', { for: 'songsPolyphonic', class: 'panel-songs-poly' }, [polyphonicCheckbox, document.createTextNode('More than one note at a time')]);
   const importMsg = el('div', { class: 'panel-songs-msg', role: 'status' });
   // E6c: a single-song notation import's own plain-words notice for what
   // changed to fit the KEYBOARD specifically (fidelityNoticeFor above) --
@@ -513,8 +514,8 @@ function mountSongsPanel(hostEl, api) {
   const chartTitleInput = el('input', { type: 'text', id: 'songsChordChartTitle', value: 'My chord chart' });
   const chartBtn = el('button', { type: 'button', class: 'panel-songs-chart-btn', text: 'Strum along to this chart', onclick: () => { addChordChart(); } });
   const addSongSection = el('section', { class: 'add-song-section', hidden: 'hidden', 'aria-label': 'Add a song' }, [
-    addSongHeading, door.el, importLabel, importInput, polyphonicLabel, polyphonicCheckbox,
-    addSongCancelBtn, el('div', { class: 'panel-songs-chart' }, [chartLabel, chartInput, chartTitleLabel, chartTitleInput, chartBtn]), importMsg, fidelityMsg, bandPackPartsEl, resultEl,
+    importLabel, fileKinds, polyphonicLabel,
+    addSongCancelBtn, door.el, el('div', { class: 'panel-songs-chart' }, [chartLabel, chartInput, chartTitleLabel, chartTitleInput, chartBtn]), importMsg, fidelityMsg, bandPackPartsEl, resultEl,
   ]);
 
   async function addChordChart() {
@@ -534,7 +535,7 @@ function mountSongsPanel(hostEl, api) {
     addSongOpen = !addSongOpen;
     addSongSection.hidden = !addSongOpen;
     addSongToggleBtn.setAttribute('aria-expanded', String(addSongOpen));
-    if (addSongOpen) addSongHeading.focus();
+    if (addSongOpen) importInput.focus();
   }
 
   // F2 (src/app.js's focusDestination()): id + tabindex so a real nav
@@ -1964,7 +1965,7 @@ function mountSongsPanel(hostEl, api) {
     const box = el('div', { class: 'panel-songs-backing-add', role: 'group', 'aria-label': t('songs.backing.group') });
     box.appendChild(el('p', { class: 'small', text: t('songs.backing.help') }));
     const status = el('p', { role: 'status' });
-    const input = el('input', { type: 'file', accept: 'audio/*,.mp3,.wav,.m4a,.ogg,.flac' });
+    const { label: pickLabel, input } = fileButton({ text: t('songs.backing.choose'), accept: 'audio/*,.mp3,.wav,.m4a,.ogg,.flac' });
     const removeSlot = el('div');
     const restartSame = (b) => {
       if (!(practice && practice.baseSong && practice.baseSong.id === song.id)) return;
@@ -1991,7 +1992,7 @@ function mountSongsPanel(hostEl, api) {
       kept();
     });
     const kept = () => { relabel(); renderRemove(); restartSame(undefined); };
-    box.appendChild(el('label', {}, [el('span', { text: t('songs.backing.pick') + ' ' }), input]));
+    box.appendChild(pickLabel);
     box.appendChild(status);
     box.appendChild(removeSlot);
     renderRemove();

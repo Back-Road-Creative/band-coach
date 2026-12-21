@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import {
   classifyAddFile,
   ADD_ACCEPT,
-  ADD_HELP_LINE,
   UNSUPPORTED_MESSAGE,
 } from '../../src/ui/songs/add-source.js';
 
@@ -55,11 +54,13 @@ test('a notation file carries its routeImportFile route along', () => {
   assert.deepEqual(result.route, { kind: 'midi', readAs: 'bytes' });
 });
 
-test('the accept list and help line name every format', () => {
+// Changed 21 Dec 2026 (screen fixes W5): the help line that listed every extension is gone; Add a
+// song now says the kinds in words, and the "Play a real song" guide names the score files
+// (tests/characterization/songs-add-song.test.mjs checks each one it names imports).
+test('the accept list names every format', () => {
   const extensions = ['mid', 'midi', 'abc', 'xml', 'musicxml', 'mxl', 'gp', 'gp5', 'wav', 'mp3', 'ogg', 'm4a', 'flac', 'webm', 'bandpack', 'json'];
   extensions.forEach((ext) => {
     assert.ok(ADD_ACCEPT.includes('.' + ext), 'ADD_ACCEPT should name .' + ext);
-    assert.ok(ADD_HELP_LINE.includes('.' + ext), 'ADD_HELP_LINE should name .' + ext);
   });
 });
 

@@ -5,6 +5,13 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- New: a short **Play a real song** line under Add a song: a real song comes in as its tab or sheet
+  music file (Guitar Pro, MusicXML, MIDI or ABC).
+- Change: Add a song says its name once, starts with one **Choose a file** button and a plain line
+  naming the kinds of file, then the recorder ("Sing, hum or play into the mic") with no empty bar or
+  gap before Record. The backing-track picker is the same kind of button (no unstyled browser control,
+  which looked broken in dark mode).
+- Change: the two "both hands" starter pieces are listed on keyboards only (they are keyboard pieces).
 - New: **Set up my kit** under the kit in Practice and beside the kit picture in a Songs lesson opens
   the kit set-up in one tap. The first time you choose the drum kit, "What kind of kit?" is asked once
   (it can be skipped and blocks nothing).

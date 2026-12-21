@@ -38,15 +38,13 @@ export function classifyAddFile(fileName, mimeType) {
   return { kind: 'unknown', route };
 }
 
-// The <input accept> value and the plain-language help line next to it --
-// kept as one list by hand so a new extension added to routeImportFile or
+// The <input accept> value -- kept by hand so a new extension added to routeImportFile or
 // LEARN_AUDIO_EXTENSIONS is easy to add here too (there is no automatic way
 // to derive an <input accept> string from those modules' internal branches).
 // .gp3/.gp4/.gpx are accepted only so picking one shows songs.say.unsupportedGp;
 // the help line lists just the formats that import.
 export const ADD_ACCEPT = '.mid,.midi,.abc,.xml,.musicxml,.mxl,.gp,.gp5,.gp3,.gp4,.gpx,.bandpack,.json,.wav,.mp3,.ogg,.m4a,.flac,.webm';
 
-export const ADD_HELP_LINE = 'Add a score (.mid, .midi, .abc, .xml, .musicxml, .mxl, .gp, .gp5), a recording (.wav, .mp3, .ogg, .m4a, .flac, .webm), a band pack (.bandpack) or a challenge (.json).';
 
 // Shown when classifyAddFile returns 'unknown' -- names the two most common
 // things a learner is likely trying to add (a recording, a score file) so

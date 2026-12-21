@@ -44,7 +44,7 @@ test('the backing recording waits with the clock: one stretch per held note, eac
   await page.waitFor(`!!${BTN('Add backing track')}`);
   await page.evaluate(`${BTN('Add backing track')}.click()`);
   await page.waitFor("!!document.querySelector('.panel-songs-backing-add input[type=file]')");
-  await chooseFile(page, '.panel-songs-backing-add input[type=file]', WAV);
+  await chooseFile(page, '.panel-songs-backing-add label.file-button', WAV);
   await page.waitFor("((document.querySelector('.panel-songs-backing') || {}).textContent || '').includes('Backing track: buns-90.wav')", { timeoutMs: 60000 });
   await page.evaluate(`${P('Next')}.click()`);
   await skipDemo(page);

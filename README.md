@@ -575,11 +575,14 @@ on the same capture re-opens the song it already saved instead of adding another
 
 ## Songs
 
-The Songs panel's own "Add a song" button, right at the top, opens one section with both ways to
-add a song: a "Record" door (the count-in, level meter and capture in
-`src/ui/songs/record-door.js`) and an "Open file" input for a score, a recording, a teacher's challenge or a band
-pack — one input, one help line naming every accepted extension (`ADD_ACCEPT`/`ADD_HELP_LINE`,
-`src/ui/songs/add-source.js`). A recording or a score lands on the same review screen "Learn this"
+The Songs panel's own "Add a song" button, right at the top, has a short **Play a real song** line
+under it: a real song comes in as its tab or sheet music file, and it names the files that import
+(Guitar Pro .gp and .gp5, MusicXML .musicxml and .mxl, MIDI .mid, ABC .abc; .gp3, .gp4 and .gpx
+are not read). The button opens one section: first **Choose a file** (the app's own button around
+the file input, `fileButton` in `src/ui/dom.js`) for a score, a recording, a teacher's challenge or
+a band pack, with one plain line naming those kinds (`ADD_ACCEPT`, `src/ui/songs/add-source.js`)
+and "More than one note at a time" for a recording; then "Sing, hum or play into the mic" (the
+count-in, level meter, shown only while listening, and capture in `src/ui/songs/record-door.js`). A recording or a score lands on the same review screen "Learn this"
 shows (`src/ui/songs/review.js`) without leaving Songs: "Practise this" opens the lesson (a
 multi-part song shows its part choice first), "Edit notes" (was "Fix it up") opens "Record a tune"
 with the song loaded — recording and file import happen only in Add a song; "Record a tune" only
@@ -678,7 +681,8 @@ the step it belongs to), with a **Play it through** button beside it on every st
 it jumps to the lesson's own last step, the whole piece with the picture, judged by the same rule
 as when the steps lead you there (`tests/characterization/songs-lesson-steps.test.mjs`).
 
-On keyboard, a song whose notes name both hands (the two "both hands" starters, or an imported
+On keyboard, a song whose notes name both hands (the two "both hands" starters, which only keyboards
+list since their left-hand part is a keyboard part, or an imported
 score with hand marks) also shows a Hands control under the lesson modes — **Both hands**,
 **Right hand** or **Left hand** — plus a line naming each hand's starting note. With Right hand or
 Left hand chosen, only that hand's notes are judged; in Learn and Rehearse the app plays the other

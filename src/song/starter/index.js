@@ -275,7 +275,9 @@ export function starterById(id) {
 export function startersFor(instrument) {
   const bandFirst = instrument.family === 'brass' || instrument.transposition !== 0;
   const fits = [], others = [];
-  families.forEach((f) => {
+  // The "both hands" pieces are keyboard pieces (their left-hand part is the keyboard's left hand,
+  // arranged for no other instrument), so only a keyboard lists them.
+  families.filter((f) => instrument.family === 'keys' || !isTwoHand(f.home)).forEach((f) => {
     const candidates = (bandFirst ? [f.bFlat, f.eFlat, f.home] : [f.home, f.bFlat, f.eFlat]).filter(Boolean);
     const levelOf = (song) => feasibility(song, song.parts[0].id, instrument).level;
     const levels = candidates.map(levelOf);
