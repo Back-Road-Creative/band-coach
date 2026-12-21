@@ -82,7 +82,9 @@ test('the "next" tag is as wide as its word, in English and in Spanish', async (
     const pieces = ['hihat-closed', 'kick', 'snare'];
     const { svg } = kitPicture(kitLayout({ preset: 'standard', leftHanded: false, hiddenPieces: [] }, pieces), pieces);
     const tag = svg.children.find((c) => c.tag === 'g' && c.attrs.class === 'play-next-tag');
-    return { rect: +tag.children[0].attrs.width, text: tag.children[1].text.length * +tag.children[1].attrs['font-size'] * 0.55 };
+    // Changed 21 Dec 2026 (screen fixes C9 b): the word is written into a tag only while it shows, so
+    // its width is checked against the word itself.
+    return { rect: +tag.children[0].attrs.width, text: t('play.nextTag').length * +tag.children[1].attrs['font-size'] * 0.55 };
   };
   const en = width();
   assert.equal(en.rect, 0.12, 'English keeps its tag');
