@@ -92,7 +92,11 @@ test('T3 the release lane runs once, as npm test\'s posttest, and the file it te
   const rec = tests[0][1] + 1;
   assert.match(all[rec].run, /sha256sum dist\/release\/band-coach\.html > "\$RUNNER_TEMP\/tested\.sha256"/, 'the step right after npm test records the hash of the file the lane tested');
   const pubAt = named('publish GitHub release');
-  assert.equal(pubAt, rec + 1, `publish is step ${pubAt}, the record is step ${rec}: no step may run between them`);
+  // Only the time alarm may run between them: it reads the clock and writes nothing
+  // (tests/unit/ci-time-alarm.test.mjs), and publish re-checks the hash anyway.
+  assert.equal(pubAt, rec + 2, `publish is step ${pubAt}, the record is step ${rec}: only the time alarm may run between them`);
+  assert.equal(all[rec + 1].name, 'time alarm');
+  assert.equal(all[rec + 1].run, 'node build/ci-time-alarm.mjs', 'the alarm runs nothing else');
   const pub = all[pubAt].run;
   const check = pub.indexOf('sha256sum -c "$RUNNER_TEMP/tested.sha256"');
   assert.ok(check >= 0 && check < pub.indexOf('gh release create'), 'publish verifies the recorded hash before gh release create');

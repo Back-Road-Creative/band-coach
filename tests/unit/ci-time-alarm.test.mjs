@@ -50,8 +50,22 @@ test('the CLI exits 1 with a GitHub error annotation and a step-summary line whe
   assert.match(quiet.stdout, /development-1 took 1m00s, 5% of its 20-minute limit\./);
 });
 
+test('warn-only mode annotates and passes, for a check that must not fail its run', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'bc-alarm-warn-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const r = spawnSync(process.execPath, [CLI], { encoding: 'utf8', env: {
+    PATH: process.env.PATH, GITHUB_STEP_SUMMARY: join(dir, 's.md'), ALARM_WARN_ONLY: '1',
+    ALARM_JOB: 'release', ALARM_STARTED_AT: '1000', ALARM_LIMIT_MINUTES: '60', ALARM_NOW: String(1000 + 50 * 60) } });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^::warning title=Time alarm::release took 50m00s, over 80% of its 60-minute limit/m);
+  assert.doesNotMatch(r.stdout, /::error/);
+});
+
 // Every job with a timeout starts the clock first and checks it last (before a
-// failure-only upload), with the job's own limit.
+// failure-only upload), with the job's own limit. release.yml checks it just
+// before it publishes, so a slow run fails while nothing is out yet; after
+// publishing it only warns: a failed run there would hold back Pages and the
+// Store package, which wait for it, and leave a release half out.
 const files = ['ci.yml', 'test-lane.yml', 'weekly-current-browser.yml', 'release.yml'];
 function jobs(text) {
   const body = text.slice(text.search(/^jobs:\n/m));
@@ -79,9 +93,24 @@ test('every CI job with a timeout runs the time alarm against its own limit', ()
       assert.ok(alarm.includes(`ALARM_LIMIT_MINUTES: ${limit[1].trim()}`), `${file} ${name}: the alarm's limit is the job's timeout-minutes (${limit[1]})`);
       assert.match(alarm, /ALARM_JOB: \S+/, `${file} ${name}: the alarm names the job`);
       assert.match(alarm, /run: node build\/ci-time-alarm\.mjs$/);
+      assert.doesNotMatch(alarm, /ALARM_WARN_ONLY|continue-on-error/, `${file} ${name}: the alarm fails its job`);
       const checkout = steps.findIndex((s) => /uses: actions\/checkout@/.test(s));
       assert.ok(checkout > 0 && checkout < at, `${file} ${name}: the alarm script needs the checkout`);
-      for (const later of steps.slice(at + 1)) assert.match(later, /if: failure\(\) \|\| cancelled\(\)/, `${file} ${name}: only failure evidence may follow the alarm`);
+      let rest = steps.slice(at + 1);
+      if (file === 'release.yml') {
+        const publish = steps.findIndex((s) => s.startsWith('name: publish GitHub release '));
+        assert.equal(at, publish - 1, 'release.yml: the alarm runs just before the first publishing step');
+        const warn = steps.findIndex((s) => s.startsWith('name: time check after publishing '));
+        assert.ok(warn > publish, 'release.yml: a time check after publishing');
+        const w = steps[warn];
+        assert.match(w, /\bif: always\(\)/);
+        assert.match(w, /\bcontinue-on-error: true\b/, 'it cannot fail the run');
+        assert.match(w, /ALARM_WARN_ONLY: 1\b/, 'it only warns');
+        assert.ok(w.includes(`ALARM_LIMIT_MINUTES: ${limit[1].trim()}`));
+        assert.match(w, /run: node build\/ci-time-alarm\.mjs$/);
+        rest = steps.slice(warn + 1);
+      }
+      for (const later of rest) assert.match(later, /if: failure\(\) \|\| cancelled\(\)/, `${file} ${name}: only failure evidence may follow the alarm`);
       checked++;
     }
   }

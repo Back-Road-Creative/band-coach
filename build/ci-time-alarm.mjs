@@ -8,6 +8,8 @@
 // failure-only upload) runs this. ALARM_NOW (epoch s) replaces the clock in
 // tests. Prints a GitHub ::error annotation and a step-summary line and exits 1
 // when it fires; tests/unit/ci-time-alarm.test.mjs pins the wiring in every job.
+// ALARM_WARN_ONLY=1 prints a ::warning instead and exits 0: release.yml's check
+// after publishing, which must not fail a run that has already published.
 // Only `node:` built-ins.
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +41,8 @@ function main() {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${r.ok ? '' : '**Time alarm:** '}${r.message}\n`);
   if (r.ok) {
     process.stdout.write(r.message + '\n');
+  } else if (process.env.ALARM_WARN_ONLY === '1') {
+    process.stdout.write(`::warning title=Time alarm::${r.message}\n`);
   } else {
     process.stdout.write(`::error title=Time alarm::${r.message}\n`);
     process.exitCode = 1;
