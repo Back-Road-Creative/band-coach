@@ -67,7 +67,8 @@ the tag it was given. Do not re-run it for a withdrawn tag; it will fail, correc
 ## 2. The Pages copy and `version.json`
 
 The phone copy at `https://back-road-creative.github.io/band-coach/` and the `version.json` the
-update button reads are deployed by `pages.yml`. It runs on a `v*` tag push and by hand.
+update button reads are deployed by `pages.yml`. It runs on a `v*` tag push, on every push to
+`main` (which also publishes the preview of `main` under `/band-coach/preview/`) and by hand.
 
 To put the last good build back:
 
@@ -87,9 +88,15 @@ Things to know:
   `build/pages.mjs`). A different version means a different `sw.js`, so installed copies pick up
   the redeployed build on a later visit and delete the old cache. A page already open keeps the
   old build until it is reloaded.
+- A push to `main` never changes which release is live: it rebuilds the release the live
+  `version.json` names and checks it file for file against the live site (README "Preview of
+  main"). So once step 2 has put the last good tag back, later pushes to `main` keep it there.
+  While the live site still serves a release you have turned into a draft (section 1) but not yet
+  replaced (step 2 above), a push to `main` stops at "choose the live release" and publishes
+  nothing, not even the preview; do step 2 and re-run it.
 - If the run is refused or the deploy step fails, look at the `github-pages` environment's
-  deployment rules under repo Settings. Whether a tag ref is allowed there is a setting this repo
-  does not record: **confirm with the maintainer**.
+  deployment rules under repo Settings. Whether a tag ref, and `main`, are allowed there is a
+  setting this repo does not record: **confirm with the maintainer**.
 
 ## 3. The Store build
 

@@ -3,7 +3,7 @@
   "all": "test:all",
   "families": {
     "root": { "script": "test:root", "globs": ["tests/*.test.mjs"], "needsBuild": true, "needsRelease": false, "browser": false },
-    "build": { "script": "test:build", "globs": ["tests/build/*.test.mjs"], "needsBuild": true, "needsRelease": false, "browser": true, "browserFiles": ["tests/build/pages-offline.test.mjs"] },
+    "build": { "script": "test:build", "globs": ["tests/build/*.test.mjs"], "needsBuild": true, "needsRelease": false, "browser": true, "browserFiles": ["tests/build/pages-offline.test.mjs", "tests/build/preview-isolation.test.mjs"] },
     "char": { "script": "test:char", "globs": ["tests/characterization/*.test.mjs"], "needsBuild": true, "needsRelease": false, "browser": true },
     "unit": { "script": "test:unit", "globs": ["tests/unit/*.test.mjs", "tests/unit/notation/*.test.mjs"], "needsBuild": true, "needsRelease": false, "browser": false, "browserFiles": ["about a dozen files under tests/unit launch Chromium: see tests/helpers/browser.mjs imports"] },
     "release": { "script": "test:release", "globs": ["tests/release/*.test.mjs"], "needsBuild": true, "needsRelease": true, "browser": true }

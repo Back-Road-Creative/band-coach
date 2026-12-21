@@ -429,6 +429,13 @@ export function spawnBrowser(bin, userDataDir, extraArgs = [], { launchTimeoutMs
 // `'file://' + path` the driver always used (pathToFileURL would percent-encode
 // it, which is a change on Linux).
 export function htmlTarget(htmlPath, { windows = process.platform === 'win32' } = {}) {
+  // A loopback http page (a test's own server, e.g. tests/build/preview-isolation.test.mjs). Never
+  // another host: the suite makes no outside network calls.
+  if (/^https?:/i.test(htmlPath)) {
+    const u = new URL(htmlPath);
+    if (u.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(u.hostname)) throw new Error(`only a loopback http:// page can be opened, not ${htmlPath}`);
+    return { url: u.href, file: null, origin: u.origin };
+  }
   if (/^file:/i.test(htmlPath)) return { url: htmlPath, file: fileURLToPath(htmlPath, { windows }) };
   if (windows) return { url: pathToFileURL(htmlPath, { windows: true }).href, file: htmlPath };
   return { url: 'file://' + htmlPath, file: htmlPath };
@@ -637,7 +644,7 @@ export function launchPage(htmlPath, options = {}) {
   // A file that is not there can never boot: say so now, before any browser starts and outside
   // the boot retry (three 60 s attempts ending BOOT_DEADLINE told nobody the build was missing).
   const { file } = htmlTarget(htmlPath);
-  if (!existsSync(file)) return Promise.reject(new Error(`the page to open does not exist: ${file}. Build it first with \`npm run build\` (dev build, dist/band-coach.html) or \`node build/build.mjs --release\` (dist/release/band-coach.html).`));
+  if (file !== null && !existsSync(file)) return Promise.reject(new Error(`the page to open does not exist: ${file}. Build it first with \`npm run build\` (dev build, dist/band-coach.html) or \`node build/build.mjs --release\` (dist/release/band-coach.html).`));
   return retryOnBootDeadline(() => launchPageOnce(htmlPath, options));
 }
 
@@ -809,6 +816,8 @@ async function launchPageOnce(htmlPath, options = {}) {
   }
 
   const { url, file: htmlFile } = htmlTarget(htmlPath);
+  // What "our document" starts with: any file:// page, or the given page itself over http.
+  let bootPrefix = htmlFile === null ? url : 'file://';
 
   // Poll for the page actually BEING our document AND having finished boot,
   // rather than sleeping and hoping. Three things went wrong before: under
@@ -822,12 +831,13 @@ async function launchPageOnce(htmlPath, options = {}) {
   // for. A sleep is not a readiness check, and neither is a readiness check
   // that was already true.
   async function waitForBoot() {
+    const prefix = bootPrefix;
     const deadline = Date.now() + BOOT_DEADLINE_MS;
     let last = null;
     while (Date.now() < deadline) {
       const r = await send('Runtime.evaluate', {
         expression:
-          "(location.href.indexOf('file://') === 0) && document.readyState === 'complete' && document.documentElement.getAttribute('data-coach-ready') === '1'",
+          `(location.href.indexOf(${JSON.stringify(prefix)}) === 0) && document.readyState === 'complete' && document.documentElement.getAttribute('data-coach-ready') === '1'`,
         returnByValue: true,
       });
       last = r && r.result && r.result.value;
@@ -861,6 +871,17 @@ async function launchPageOnce(htmlPath, options = {}) {
     const reloaded = nextLoad();
     await send('Page.reload', {});
     await reloaded;
+    await waitForBoot();
+  }
+
+  // Opens another page in the same tab and profile (same origin, same storage) and waits for it to
+  // boot: a loopback http URL, or a file path.
+  async function goto(target) {
+    const next = htmlTarget(target);
+    const loaded = nextLoad();
+    await send('Page.navigate', { url: next.url });
+    await loaded;
+    bootPrefix = next.file === null ? next.url : 'file://';
     await waitForBoot();
   }
 
@@ -1109,6 +1130,7 @@ async function launchPageOnce(htmlPath, options = {}) {
   return {
     evaluate,
     reload,
+    goto,
     waitFor,
     setFileInput,
     setViewport,

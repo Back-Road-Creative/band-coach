@@ -11,6 +11,7 @@
   "scripts": {
     "build": "node build/build.mjs",
     "pages": "node build/build.mjs --pages",
+    "preview": "node build/build.mjs --preview",
     "stage": "node build/build.mjs && node build/build.mjs --release && node build/stage.mjs",
     "shots": "node build/shots.mjs",
     "review-packet": "node build/review-packet.mjs",
@@ -23,7 +24,7 @@
     "test:build": "npm run build && node --test --test-concurrency=$(node tests/helpers/browser.mjs) \"tests/build/*.test.mjs\"",
     "test:char": "npm run build && node --test --test-concurrency=$(node tests/helpers/browser.mjs) \"tests/characterization/*.test.mjs\"",
     "test:root": "npm run build && node --test --test-concurrency=$(node tests/helpers/browser.mjs) \"tests/*.test.mjs\"",
-    "test:browser": "npm run build && node --test --test-concurrency=$(node tests/helpers/browser.mjs) \"tests/characterization/*.test.mjs\" tests/build/pages-offline.test.mjs",
+    "test:browser": "npm run build && node --test --test-concurrency=$(node tests/helpers/browser.mjs) \"tests/characterization/*.test.mjs\" tests/build/pages-offline.test.mjs tests/build/preview-isolation.test.mjs",
     "test:release": "node build/build.mjs && node build/build.mjs --release && node --test --test-concurrency=$(node tests/helpers/browser.mjs) \"tests/release/*.test.mjs\"",
     "test:all": "npm run build && node --test --test-concurrency=$(node tests/helpers/browser.mjs) \"tests/*.test.mjs\" \"tests/build/*.test.mjs\" \"tests/characterization/*.test.mjs\" \"tests/unit/*.test.mjs\" \"tests/unit/notation/*.test.mjs\" && npm run test:release",
     "coverage": "node tests/unit/coverage-floor.mjs --prepare coverage && node --test --test-concurrency=$(node tests/helpers/browser.mjs) --experimental-test-coverage --test-coverage-include=\"src/core/**\" --test-coverage-include=\"src/song/**\" --test-coverage-include=\"src/audio/**\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"tests/unit/*.test.mjs\" \"tests/unit/notation/*.test.mjs\" && node tests/unit/coverage-floor.mjs coverage/lcov.info"

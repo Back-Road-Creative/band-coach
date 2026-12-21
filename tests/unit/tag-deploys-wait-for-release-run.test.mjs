@@ -98,9 +98,12 @@ for (const { file, job: gated } of GATED) {
   });
 }
 
-test('pages.yml: a manual run on a branch builds but never deploys, because no release run exists to wait for', () => {
+// A push to main also deploys (the preview of main, with the live part rebuilt from the release
+// live now): release-gate then waits for ci.yml on that commit instead
+// (tests/unit/pages-preview-workflow.test.mjs). A branch run by hand never deploys.
+test('pages.yml: a manual run on a branch never deploys; only a tag or a push to main does', () => {
   const dep = job(workflow('pages.yml'), 'deploy');
-  assert.match(dep, /^ {4}if: github\.ref_type == 'tag'[ \t]*$/m, 'deploy must run only on a tag, where release-gate has a run to read');
+  assert.match(dep, /^ {4}if: github\.ref_type == 'tag' \|\| \(github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\)[ \t]*$/m, 'deploy runs on a tag, where release-gate read release.yml, or on a main push, where it read ci.yml');
 });
 
 // A branch dispatch skips the gate, so the .appx it uploads has had no test

@@ -254,10 +254,10 @@ needs a separate `npm run build`; a test that opens a page whose file is missing
 | script | runs | drives a browser |
 |---|---|---|
 | `npm run test:unit` | `tests/unit/*.test.mjs`, `tests/unit/notation/*.test.mjs` | a dozen files here launch Chromium (the harness's own tests, drum-kit, preference-sanitiser, file-chooser and CI-summary tests) |
-| `npm run test:build` | `tests/build/*.test.mjs` | `pages-offline.test.mjs` only |
+| `npm run test:build` | `tests/build/*.test.mjs` | `pages-offline.test.mjs` and `preview-isolation.test.mjs` only |
 | `npm run test:char` | `tests/characterization/*.test.mjs` | every file |
 | `npm run test:root` | `tests/*.test.mjs` | no |
-| `npm run test:browser` | `tests/characterization/*.test.mjs` plus `tests/build/pages-offline.test.mjs`: the files whose whole job is to drive the page | yes |
+| `npm run test:browser` | `tests/characterization/*.test.mjs` plus `tests/build/pages-offline.test.mjs` and `tests/build/preview-isolation.test.mjs`: the files whose whole job is to drive the page | yes |
 | `npm run test:release` | builds the dev build, then `dist/release/band-coach.html` (one release test opens the dev build; a dev build clears `dist/`, so it goes first), then `tests/release/*.test.mjs` (`npm run gate` is an alias) | every file |
 | `npm run test:all` | build, then every family above in `npm test`'s order, then `test:release` | |
 
@@ -309,6 +309,12 @@ Six kinds of tests live under `tests/`:
   precache list, that it never changes the one-file release build, and — in headless Chromium
   against a throwaway loopback HTTP server — that the service worker actually activates and the
   app still renders after the server is stopped and the page reloaded.
+- `tests/build/preview-build.test.mjs` and `tests/build/preview-isolation.test.mjs` check the
+  preview of main (below, "Preview of main"): its files, label and worker, and, with the live and
+  preview builds served from one loopback server, that each one's progress, songs and Erase all
+  leave the other's data alone. `BAND_COACH_PREVIEW_SITE=<dir>` makes it drive an assembled site
+  instead (live at the root, `preview/` inside, as `pages.yml` uploads it), such as the rebuilt
+  released live part beside a preview.
 
 Some npm setups run with `ignore-scripts` on (check `npm config get ignore-scripts`), which skips
 `pretest`/`posttest` entirely — run `npm run build`, `npm test`, and `npm run gate` as separate
@@ -2150,10 +2156,36 @@ iPhone grants and sustains microphone access the way this app expects is a separ
 question; the plan's later phase tests that on real phones. Until then, don't tell a learner it
 works on their phone — only that a phone copy exists to try.
 
-`.github/workflows/pages.yml` builds and deploys `dist/pages/` when a `v*` release tag is pushed
-(and by hand via "Run workflow"), using `actions/upload-pages-artifact` and
-`actions/deploy-pages`. **One manual step the repo owner has to click once, that this workflow
+`.github/workflows/pages.yml` deploys the site on a `v*` release tag push (that release becomes
+the live copy) and on every push to `main` (see "Preview of main" below), using
+`actions/upload-pages-artifact` and `actions/deploy-pages`. "Run workflow" on a tag redeploys
+that tag; on a branch it deploys nothing. **One manual step the repo owner has to click once, that this workflow
 cannot do for you:** Settings → Pages → Source: GitHub Actions.
+
+### Preview of main
+
+The next version can be tried on a phone before it is released, at
+`https://back-road-creative.github.io/band-coach/preview/`. Every push to `main` whose `ci.yml`
+run passes publishes the newest such commit there (`npm run preview`: `node build/build.mjs
+--preview` → `dist/preview/`). It is the release build of `main` with three differences:
+
+- A "PREVIEW: test copy, not the release" strip across the top of every screen, the page title
+  "Band Coach Preview", and a footer naming the commit ("preview of main at `abc1234`").
+- Its own data. It shares the live copy's web address, so it stores under its own names
+  (`bcpreview.v1`, `bcpreview-songs`, `bcpreview-backings`, caches `bcpreview-pages-…`;
+  `src/core/app-names.js`). Released copies erase and clean up only names starting
+  `bandcoach`/`band-coach-pages-v`, so the live app's Erase all never touches the preview, and the
+  preview's Erase all never touches the live app. Progress made in the preview does not carry over.
+- No update check and no "new version is ready" bar. Its service worker asks the network first, so
+  each load while online is the newest preview; offline it opens the last one it saw.
+
+The live copy at `/band-coach/` is unchanged by a push to `main`: the workflow rebuilds the
+release that is live now from its tag, checks that its page is the published `band-coach.html`
+byte for byte and that every file equals what the live site serves, and keeps the live
+`version.json` as served (`build/live-site.mjs`). Only a release tag changes the live copy.
+[docs/real-use-run-sheet.md](docs/real-use-run-sheet.md) is the 15-minute sheet for running the
+release's real-use rows on the preview.
+
 ## Releasing
 
 The file a learner downloads is one page, built from `src/` in release mode: minified,

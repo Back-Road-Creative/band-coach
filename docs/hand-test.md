@@ -6,6 +6,9 @@ README: [Before announcing a release: a five-minute human check](../README.md#be
 Run them on the file the record's "Candidate artifact" row names. Fill in every row you can; write
 `not run: <why>` for a row you could not do, never leave it blank.
 
+For the nine every-release rows (sections 2b, 2c and "Mute a part"), [real-use-run-sheet.md](real-use-run-sheet.md)
+puts them in one 15-minute order on the preview of main.
+
 ## 1. Person-only README steps
 
 The README holds the wording and what failure looks like. Write Pass or Fail, with one line on
