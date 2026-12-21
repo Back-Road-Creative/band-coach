@@ -1,7 +1,8 @@
 // A try's marks row ("How each note went", src/ui/songs/try-marks.js) and Wait for me's line keep
 // one place on the page, reserved from the start on every step that will show them, the way the
 // strip's place is (songs-strip-space.test.mjs). So pressing Your turn, the marks coming in (each
-// new word in the key, the newest mark's line) and the try ending move no button below the lesson.
+// new word in the key, the newest mark's line) and the try ending (its result line takes the newest
+// mark's line) move no button below the lesson.
 // Check shows no strip at all: its count-in is heard, not drawn (it used to show the count-in, then
 // hide the strip, so everything below jumped down and back up).
 import { test } from 'node:test';
@@ -84,8 +85,13 @@ for (const [name, viewport] of [['phone', VIEWPORTS.phone], ['desktop', { width:
     t.after(() => page.close());
     await open(page, 'kbd', buns.title, stepOf(buns, buns.parts[0].id, 'kbd', 'phrase-slow'), null, viewport);
     assert.ok(await page.evaluate("!!document.querySelector('.panel-songs-marks-slot')"), 'the marks row has its place before the try');
-    await tryAndWatch(page, [note(64), note(61), note(62), note(70)]);
+    const rest = await tryAndWatch(page, [note(64), note(61), note(62), note(70)]);
     assert.ok(await page.evaluate("!!document.querySelector('.panel-songs-marks-slot .panel-songs-marks-final')"), 'the try\'s marks stay in that place');
+    // The result line sits on the marks row's top line, right above the marks and Your turn, and a
+    // long one (two lines on a phone) still fits the place.
+    assert.ok(await page.evaluate("!!document.querySelector('.panel-songs-marks-slot .panel-songs-marks-final .panel-songs-verdict')"), 'the result line is above the try\'s marks');
+    await page.evaluate("document.querySelector('.panel-songs-verdict').textContent = 'The extra notes you played while it waited are what failed this one.'");
+    same('with a two-line result', rest, await places(page));
     assert.deepEqual(page.exceptions, []);
   });
 }

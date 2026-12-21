@@ -6,8 +6,9 @@ summary of that release's notes; the full list is on the release page.
 ## Unreleased
 
 - Fix: a Songs try's marks row ("How each note went") and Wait for me's line keep their place from
-  the start (an empty row at rest, the try's marks after it), so pressing Your turn, the marks coming
-  in and the try ending no longer push the Learn / Rehearse / Check row and the buttons under it down.
+  the start (an empty row at rest, the try's marks after it, with the result line on top), so pressing
+  Your turn, the marks coming in and the try ending no longer push the Learn / Rehearse / Check row
+  and the buttons under it down.
 - Change: Check draws no strip during a try; the count-in is heard and "Counting in…" shows under
   Your turn (the strip used to show the count-in and then disappear).
 - Fix: a drum step's result no longer reads "Notes: Miss" beside "Which drum: Right". It lists

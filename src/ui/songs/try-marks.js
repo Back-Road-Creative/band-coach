@@ -91,14 +91,14 @@ function keyEntry(k) {
 
 // The row before a try (songs.js, in its reserved place): a dashed box per note, and every word the
 // key can show, so the room kept for the key says what each mark means instead of standing empty.
-// Hidden from a screen reader: nothing has been marked yet.
 export function marksRest(cues, keys) {
   const box = marksRow(cues, false).el;
   box.classList.replace('panel-songs-marks-box', 'panel-songs-marks-rest');
   box.querySelector('.panel-songs-marks-key').replaceChildren(...keys.map((k) => { const e = keyEntry(k); e.removeAttribute('data-key'); return e; }));
+  // Hidden from a screen reader but for the line on top, where songs.js puts the last result.
   box.removeAttribute('role'); box.removeAttribute('aria-label');
+  for (const e of box.children) if (!e.classList.contains('panel-songs-mark-last')) e.setAttribute('aria-hidden', 'true');
   box.querySelector('.panel-songs-mark-last').removeAttribute('aria-live');
-  box.setAttribute('aria-hidden', 'true');
   return box;
 }
 

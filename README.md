@@ -757,7 +757,7 @@ call involved. Between the step title and "Play it", each step also shows its ow
 a keyboard reads a grand staff, a B flat clarinet reads its part a tone higher than it sounds, with
 a plain-language text alternative on the canvas for a screen reader. Each phrase
 step also shows a plain-word Easy/Medium/Hard difficulty (`src/song/phrase-difficulty.js`), and
-after a judged try the panel states the verdict ("Missed the D4", "Nice. 7 of 7 notes.") right under Your turn, where it is on screen, and draws a small bar-by-bar strip (`src/song/bar-heat.js`) naming which
+after a judged try the panel states the verdict ("Missed the D4", "Nice. 7 of 7 notes.") where it is on screen: on the top line of the marks row, right above the try's marks and Your turn (under the lesson's controls on a step with no marks row, such as Check), and draws a small bar-by-bar strip (`src/song/bar-heat.js`) naming which
 bars went well and which need another pass, plus a plain-word list (`src/ui/songs/assessed.js`)
 saying what each dimension — notes, timing, holding notes, in tune — showed, or, for one this step
 never grades (a clapped rhythm's pitch, a keyboard's fixed pitch and length, a fretted note's pitch,

@@ -663,8 +663,10 @@ function mountSongsPanel(hostEl, api) {
     practice.lastVerdict = { text, kind };
   }
 
+  const verdictLine = () => el('p', { class: 'panel-songs-verdict', 'data-state': practice.lastVerdict.kind, text: practice.lastVerdict.text });
+  // Where no marks row has the line for it (renderMarksSlot): under the lesson's controls.
   function renderVerdict() {
-    if (practice.lastVerdict) practiceSection.appendChild(el('p', { class: 'panel-songs-verdict', 'data-state': practice.lastVerdict.kind, text: practice.lastVerdict.text }));
+    if (practice.lastVerdict && !practice.verdictInSlot) practiceSection.appendChild(verdictLine());
   }
 
   // The library read is async and mount + show() each call this back to back, so
@@ -2031,6 +2033,7 @@ function mountSongsPanel(hostEl, api) {
 
   function renderPractice() {
     countEl = null;
+    practice.verdictInSlot = false;
     practiceSection.innerHTML = '';
     practice.pics = []; practice.kitPic = practice.cueLineEl = practice.playWrap = null;
     const shown = practice.interlude || (practice.repair && practice.repair.step) || practice.plan.steps[practice.stepIndex];
@@ -2069,7 +2072,7 @@ function mountSongsPanel(hostEl, api) {
     renderStepBody(step);
     if (!practice.beatGuide) practice.beatGuide = restStrip(step);
     attachBeatGuide(); // above the transport, which is fixed to the bottom of a phone's screen
-    renderMarksSlot(step);
+    practice.verdictInSlot = renderMarksSlot(step);
     renderStepTempo(step);
     renderStepTransport(step);
     renderWaitControl(step);
@@ -2143,19 +2146,27 @@ function mountSongsPanel(hostEl, api) {
       practice.waitEl = el('p', { class: 'panel-songs-waiting', 'aria-live': 'polite' });
       slot.appendChild(el('div', { class: 'panel-songs-wait-row' }, [practice.waitEl, el('button', { type: 'button', 'data-hands-free': 'skip', text: t('wait.skip'), onclick: () => { if (practice.run) { practice.run.skip(); practice.lastFed = null; tryTick(); } } })]));
     }
+    let shownVerdict = false;
     if (practice.marksView) slot.appendChild(practice.marksView.el);
-    else if (practice.lastHeat && practice.lastMarks) {
-      const row = marksRow(practice.lastMarks.cues, false, practice.lastMarks.right);
-      row.update({ cues: practice.lastMarks.marks });
-      row.el.classList.add('panel-songs-marks-final');
-      slot.appendChild(row.el);
-    } else slot.appendChild(marksRest(list.cues, keys));
+    else {
+      let box;
+      if (practice.lastHeat && practice.lastMarks) {
+        const row = marksRow(practice.lastMarks.cues, false, practice.lastMarks.right);
+        row.update({ cues: practice.lastMarks.marks });
+        box = row.el;
+        box.classList.add('panel-songs-marks-final');
+      } else box = marksRest(list.cues, keys);
+      // The last try's result line takes the newest mark's line, right above the marks and Your turn.
+      if (practice.lastVerdict) { box.querySelector('.panel-songs-mark-last').replaceWith(verdictLine()); shownVerdict = true; }
+      slot.appendChild(box);
+    }
     if (wait) {
       const what = list.cues.map((c) => c.label || '').reduce((a, b) => (b.length > a.length ? b : a), '');
       slot.appendChild(el('div', { class: 'panel-songs-wait-row panel-songs-space-wait', 'aria-hidden': 'true' }, [el('p', { class: 'panel-songs-space-waiting', text: t('wait.waiting', { what }) }), el('span', { class: 'panel-songs-space-btn', text: t('wait.skip') })]));
     }
     slot.appendChild(marksSpace(list.cues, keys));
     (practice.playWrap || practiceSection).appendChild(slot);
+    return shownVerdict;
   }
 
   // ---- Play view (plan Part B): ONE cue list per step, built here and handed
@@ -2347,7 +2358,7 @@ function mountSongsPanel(hostEl, api) {
       practiceSection.appendChild(el('p', { text: 'Just these notes, then back to the phrase.' }));
     }
     attachBeatGuide();
-    renderMarksSlot(step);
+    practice.verdictInSlot = renderMarksSlot(step);
     if (practice.mode !== 'check') {
       practiceSection.appendChild(el('button', { type: 'button', text: t('songs.step.play'), onclick: () => playPhrase(step) }));
     }
