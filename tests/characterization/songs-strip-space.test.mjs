@@ -2,7 +2,7 @@
 // - an untimed step ("in order, any speed") has nothing to slide toward a beat line, so a try
 //   shows no strip at all (it used to leave an empty black box);
 // - a step that does use the strip keeps its place from the start, so pressing Play it or
-//   Your turn does not push the Learn / Rehearse / Check row down (a try's marks row still adds its own height).
+//   Your turn does not push the Learn / Rehearse / Check row down (the marks row keeps a place of its own: songs-marks-space.test.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HTML_PATH } from '../helpers/html-path.mjs';

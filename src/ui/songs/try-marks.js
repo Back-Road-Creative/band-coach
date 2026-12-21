@@ -73,7 +73,7 @@ export function marksRow(cues, pitched, right = () => false) {
       const used = KEY.filter((k) => items.some((li) => li.dataset.word === k)), ids = used.join(' ');
       if (key.dataset.ids !== ids) {
         key.dataset.ids = ids;
-        key.replaceChildren(...used.map((k) => { const st = k === 'heard' ? markStyle(k, false, true) : k === 'right' ? markStyle('on-time', true, false, true) : markStyle(k, true, false); return el('span', { 'data-key': k }, [glyph(st, 14), el('span', { text: st.word })]); }));
+        key.replaceChildren(...used.map(keyEntry));
       }
       const style = newest && markStyle(newest.verdict, newest.settled, pitched, !!newest.cue && right(newest.cue)), id = style ? style.id : '', word = style ? style.word : '';
       if (last.dataset.verdict === id && last.dataset.word === word) return;
@@ -81,6 +81,44 @@ export function marksRow(cues, pitched, right = () => false) {
       last.replaceChildren(...(style ? [glyph(style, 26), el('span', { text: style.word })] : []));
     },
   };
+}
+
+// One word of the key, with its mark.
+function keyEntry(k) {
+  const st = k === 'heard' ? markStyle(k, false, true) : k === 'right' ? markStyle('on-time', true, false, true) : markStyle(k, true, false);
+  return el('span', { 'data-key': k }, [glyph(st, 14), el('span', { text: st.word })]);
+}
+
+// The row before a try (songs.js, in its reserved place): a dashed box per note, and every word the
+// key can show, so the room kept for the key says what each mark means instead of standing empty.
+// Hidden from a screen reader: nothing has been marked yet.
+export function marksRest(cues, keys) {
+  const box = marksRow(cues, false).el;
+  box.classList.replace('panel-songs-marks-box', 'panel-songs-marks-rest');
+  box.querySelector('.panel-songs-marks-key').replaceChildren(...keys.map((k) => { const e = keyEntry(k); e.removeAttribute('data-key'); return e; }));
+  box.removeAttribute('role'); box.removeAttribute('aria-label');
+  box.querySelector('.panel-songs-mark-last').removeAttribute('aria-live');
+  box.setAttribute('aria-hidden', 'true');
+  return box;
+}
+
+// The room the row takes at its fullest, never seen (songs.js reserves it on a step that will show
+// marks, so the row coming, filling in and going moves nothing below it): a mark in every place, the
+// newest mark's line, and every word of the key in `keys`. Its classes are its own, so nothing that
+// reads the real row can find it; `.panel-songs-space` shares the row's rules in styles.css.
+const SPACE = { 'panel-songs-marks-box': 'panel-songs-space', 'panel-songs-mark-last': 'panel-songs-space-last', 'panel-songs-marks': 'panel-songs-space-marks', 'panel-songs-marks-key': 'panel-songs-space-key' };
+export function marksSpace(cues, keys) {
+  const row = marksRow(cues, false), marks = [];
+  cues.forEach((c) => { marks[c.i] = { verdict: 'missed', targets: c.targets.map(() => ({ settled: true })) }; });
+  row.update({ cues: marks }, { verdict: 'early', settled: true });
+  const box = row.el;
+  box.querySelector('.panel-songs-marks-key').replaceChildren(...keys.map(keyEntry));
+  for (const e of [box, ...box.querySelectorAll('*')]) {
+    for (const [from, to] of Object.entries(SPACE)) if (e.classList && e.classList.contains(from)) e.classList.replace(from, to);
+    for (const a of ['role', 'aria-label', 'aria-live', 'data-cue', 'data-verdict', 'data-settled', 'data-word', 'data-key', 'data-ids']) e.removeAttribute(a);
+  }
+  box.setAttribute('aria-hidden', 'true');
+  return box;
 }
 
 // The strip's hook (createBeatGuide's `decorate`): a glyph over every block whose

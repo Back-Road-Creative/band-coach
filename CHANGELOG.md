@@ -5,6 +5,11 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- Fix: a Songs try's marks row ("How each note went") and Wait for me's line keep their place from
+  the start (an empty row at rest, the try's marks after it), so pressing Your turn, the marks coming
+  in and the try ending no longer push the Learn / Rehearse / Check row and the buttons under it down.
+- Change: Check draws no strip during a try; the count-in is heard and "Counting in…" shows under
+  Your turn (the strip used to show the count-in and then disappear).
 - Change: left-handed guitar, bass, ukulele, mandolin, banjo and bowed strings now show the usual left-handed view, flipped left to right (nut and first fret on the right, string 1 still on top), in Practice, Songs, the chord boxes (low string on the right) and How to play it; the Songs strip keeps string 1 on top.
 - Change: Spanish is removed (English only) because it was half-done, unreviewed, and every change had to add it; a saved Spanish choice or backup loads in English.
 - Fix: the banjo's short 5th string is drawn the same way everywhere: Practice's fretboard starts it

@@ -1857,9 +1857,12 @@ them is late or early.
   one eighth away shows a nearly closed ring while a snare three eighths away shows a wide one.
 - **Songs: the beat guide** (`src/ui/songs/beat-guide.js`). During a "Your turn" a strip shows the beat
   number and a runway of the notes sliding toward a "now" line: higher notes on higher rows, one named
-  row per drum on a kit, one row for a rhythm step, so it shows the shape without naming a note. Check
-  shows the count-in number and then nothing, to keep its no-help promise. Steps with no clock (notes
-  in order, drums in order) show only the count-in too.
+  row per drum on a kit, one row for a rhythm step, so it shows the shape without naming a note. Check,
+  to keep its no-help promise, and steps with no clock (notes in order, drums in order) have no strip:
+  the count-in is heard, and "Counting in…" shows under Your turn. The marks row under the strip
+  ("How each note went") and Wait for me's line keep their place from the start, at their fullest
+  size (an empty row of dashed boxes at rest, the try's marks after it), so Your turn, the marks
+  coming in and the try ending move no button below them (`tests/characterization/songs-marks-space.test.mjs`).
 - **Clicks through the bar.** Rhythm reading has always clicked through its bar. The metronome now also
   keeps going on the drum kit and rhythm vocabulary, up to the last level, where keeping time alone is
   the point. It stays off while a

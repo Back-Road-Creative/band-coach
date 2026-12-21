@@ -10,20 +10,6 @@ import { starterById } from '../../src/song/starter/index.js';
 const GUIDE = "document.querySelector('.panel-songs-beat-guide')";
 const btn = (text) => `Array.from(document.querySelectorAll('.panel-songs-practice button')).find(b => b.textContent === '${text}')`;
 
-// Wait until the guide on the page reports `phase`, and hand back that same frame's
-// attributes. A re-render can swap in a fresh canvas (hidden=false, no phase yet), so a
-// wait on the phase followed by a separate read of `hidden` could straddle the swap.
-async function guideAt(page, phase, timeoutMs) {
-  const read = `(() => { const g = ${GUIDE}; return g && g.dataset.phase === '${phase}' ? { hidden: g.hidden, ...g.dataset } : null; })()`;
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const seen = await page.evaluate(`JSON.stringify(${read})`);
-    if (seen !== 'null') return JSON.parse(seen);
-    if (Date.now() > deadline) throw new Error(`guide never reached phase ${phase} within ${timeoutMs}ms`);
-    await new Promise((r) => setTimeout(r, 50));
-  }
-}
-
 async function toTurn(page, mod, mode, title = 'Hot Cross Buns') {
   await page.evaluate(`window.__coach.setMod('${mod}')`);
   await page.evaluate("window.__coach.openPanel('songs')");
@@ -68,17 +54,18 @@ test('closing the panel ends the try, so the guide cannot keep clicking behind i
   assert.deepEqual(page.exceptions, []);
 });
 
-test('Check keeps its no-help promise: the count-in shows, then nothing to follow', async (t) => {
+// Changed 21 Dec 2026 (screen fixes, PR 3b): Check draws no strip at all; the count-in is heard and
+// "Counting in…" shows under Your turn. The strip used to show the count-in and then hide, so
+// everything under it moved down and back up (songs-marks-space.test.mjs).
+test('Check keeps its no-help promise: the count-in is heard, with nothing drawn to follow', async (t) => {
   const page = await launchPage(HTML_PATH);
   t.after(() => page.close());
   await toTurn(page, 'kbd', 'check');
   await page.evaluate(`${btn('Your turn')}.click()`);
-  await page.waitFor(`${GUIDE} && ${GUIDE}.dataset.phase === 'count'`, 10000);
-  assert.equal(await page.evaluate(`${GUIDE}.dataset.runway`), 'off');
+  await page.waitFor("document.querySelector('.panel-songs-count').textContent === 'Counting in…'", 10000);
+  assert.equal(await page.evaluate(`!${GUIDE} && !document.querySelector('.panel-songs-strip-rest')`), true, 'no strip while counting in');
   await page.waitFor("document.querySelector('.panel-songs-count').textContent.startsWith('Notes heard so far')", 10000);
-  const done = await guideAt(page, 'done', 5000);
-  assert.equal(done.blocks, '0');
-  assert.equal(done.clicks, '0', 'no click to lean on');
+  assert.equal(await page.evaluate(`!${GUIDE}`), true, 'no strip while listening');
 });
 
 // Changed 21 Dec 2026 (screen fixes C1): the count-in is heard, not drawn. A strip that only ever

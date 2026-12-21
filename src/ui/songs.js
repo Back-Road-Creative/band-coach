@@ -72,7 +72,7 @@ import { cuePieces, cueNames, untimedCues, orderCue } from '../song/cue-follow.j
 import { judgePitch } from '../core/judge.js';
 // Part C: wait mode, live marks and the end on its own, on the step's one cue list.
 import { createTryRun, heldExtrasOnly, extrasOnly } from './songs/try-run.js';
-import { marksRow, stripMarks, padMark } from './songs/try-marks.js';
+import { marksRow, marksRest, marksSpace, stripMarks, padMark } from './songs/try-marks.js';
 import { resumeRuns, waitAllowed } from '../song/wait-gate.js';
 import { judgeTry, verdictOf, cueMarks } from '../song/live-marks.js';
 import { playChoice, kitPicture, fretPicture, keysPicture, chordBoxes, sayCue, followCues } from './songs/play-view.js';
@@ -1826,13 +1826,7 @@ function mountSongsPanel(hostEl, api) {
     // screen until the learner starts another try (startRecording() clears
     // it) so they can read it while deciding what to do next.
     renderVerdict();
-    // The last try's marks, one per cue, as they stood at its end (they live and go with the bar strip).
-    if (practice.lastHeat && practice.lastMarks) {
-      const row = marksRow(practice.lastMarks.cues, false, practice.lastMarks.right);
-      row.update({ cues: practice.lastMarks.marks });
-      row.el.classList.add('panel-songs-marks-final');
-      practiceSection.appendChild(row.el);
-    }
+    // The last try's marks stay in the marks row's own place (renderMarksSlot), with the bar strip.
     if (practice.lastHeat) {
       practiceSection.appendChild(renderBarStrip(practice.lastHeat, practice.lastHeatBars, practice.mode !== 'check'));
     }
@@ -2075,6 +2069,7 @@ function mountSongsPanel(hostEl, api) {
     renderWaitControl(step);
     renderModeControl();
     renderHandsControl(step);
+    renderMarksSlot(step);
     if (step.kind !== 'drum-order') renderSpeedControl(); // untimed: no tempo to follow, so nothing to slow down
     renderStepFeedback(stepIndex);
     // A9: moved from ahead of titleRow/the notation/the transport (playBtn
@@ -2123,10 +2118,23 @@ function mountSongsPanel(hostEl, api) {
     return createBeatGuide({ rest: true, countTimes: [], originSec: 0, spec: guideSpec({ song: practice.song, cueList: list, kit: !!practice.instrument.kit, leftHanded: leftHanded(), hands: !!practice.hands }), now: () => 0, latencyMs: 0, click: () => {}, clicksOn: false });
   }
   function attachBeatGuide() {
-    const at = practice.playWrap || practiceSection;
-    if (practice.beatGuide) practice.beatGuide.attach(at, !!practice.playWrap);
-    // "Wait for me": what it waits for, and Skip this one (Space and the foot switch press it too), right under the strip.
-    if (practice.recording && practice.run && practice.run.wait) {
+    if (practice.beatGuide) practice.beatGuide.attach(practice.playWrap || practiceSection, !!practice.playWrap);
+  }
+  // The marks row's place (try-marks.js), right under the strip, on every step a try will mark: held
+  // from the start at the row's fullest size (marksSpace, never seen), with Wait for me's line above
+  // it when that is on, so Your turn, the marks coming in and the try ending move nothing below it.
+  // At rest it shows the empty row (a dashed box per note) with every word of the key, during a try
+  // the live row and Wait for me's line, after a try that try's marks.
+  const marksSlotFor = (step) => !!step.passRule && step.notes.length > 0 && handSplit(step).assessed && marksOnFor(step);
+  function renderMarksSlot(step) {
+    if (!marksSlotFor(step)) return;
+    const run = practice.recording ? practice.run : null, list = run ? run.list : stepCueList(step), wait = run ? run.wait : waitOnFor(step);
+    const timed = isTimedStep(step) && step.bpm > 0, kit = !!practice.instrument.kit, pitched = !kit && step.kind !== 'rhythm';
+    const slot = el('div', { class: 'panel-songs-marks-slot' });
+    // Every word the key can show on this step.
+    const keys = [timed && 'on-time', (!timed || wait) && 'right', timed && 'early', timed && 'late', 'missed', 'wrong', pitched && 'heard'].filter(Boolean);
+    // "Wait for me": what it waits for, and Skip this one (Space and the foot switch press it too).
+    if (run && run.wait) {
       practice.waitEl = el('p', { class: 'panel-songs-waiting', 'aria-live': 'polite' });
       at.appendChild(el('div', { class: 'panel-songs-wait-row' }, [practice.waitEl, el('button', { type: 'button', 'data-hands-free': 'skip', text: t('wait.skip'), onclick: () => { if (practice.run) { practice.run.skip(); practice.lastFed = null; tryTick(); } } })]));
     }
@@ -2339,6 +2347,7 @@ function mountSongsPanel(hostEl, api) {
       practiceSection.appendChild(renderBarStrip(practice.lastHeat, practice.lastHeatBars, false));
     }
     if (practice.lastAssessed) {
+    renderMarksSlot(step);
       practiceSection.appendChild(renderAssessedList(practice.lastAssessed));
     }
     if (isLoop) practiceSection.appendChild(el('button', { type: 'button', text: t('songs.loopBar.back'), onclick: () => { stopRecording(); practice.repair = null; practice.playedEvents = []; practice.lastHeat = practice.lastHeatBars = practice.lastAssessed = practice.lastVerdict = null; renderPractice(); } }));
@@ -2845,10 +2854,12 @@ function mountSongsPanel(hostEl, api) {
     } else if (backingOn(step)) playBackingFor(step, practice.recordStartSec);
     // The beat guide (src/ui/songs/beat-guide.js). Clicks carry on through the
     // try only where nothing can hear them as notes: a mic or a kit's listener
-    // would. Check (the no-help contract below) gets only the count-in.
+    // would. Check (the no-help contract below) gets no strip, only the heard count-in.
     practice.order = (kit ? step.kind === 'drum-order' : step.kind === 'pitches' && hasPlayView(step)) ? { i: 0 } : null;
     // An untimed step ("in order, any speed") has no beat line to follow: no strip (it was an empty box).
-    practice.beatGuide = !timed ? null : createBeatGuide({
+    // Check has nothing to follow either: its count-in is heard, not drawn (the strip used to show the
+    // count, then hide, so everything below it jumped down and back up).
+    practice.beatGuide = !timed || !help ? null : createBeatGuide({
       cues: cueList && cueList.cues,
       decorate: practice.marksView ? stripMarks(() => practice.run && practice.run.marks(), list.cues, !kit && !onsetsOnly) : undefined,
       countTimes: times.map((x) => at0 + x),

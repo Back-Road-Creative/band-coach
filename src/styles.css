@@ -320,11 +320,18 @@
   .panel-songs-mic-limit { color: var(--warn); }
   .panel-songs-wait-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 560px; }
   .panel-songs-waiting { font-weight: 600; min-height: 1.3em; margin: 2px 0; flex: 1 1 12em; }
-  .panel-songs-marks-box { display: flex; flex-direction: column; gap: 2px; }
+  /* The marks row's place (renderMarksSlot): the row, Wait for me's line and the room they take at their fullest (.panel-songs-space, never seen) share one grid cell each, so the place is always the fullest size. */
+  .panel-songs-marks-slot { display: grid; }
+  .panel-songs-marks-slot > * { grid-column: 1; grid-row: 2; min-width: 0; }
+  .panel-songs-marks-slot > .panel-songs-wait-row { grid-row: 1; }
+  .panel-songs-space, .panel-songs-space-wait { visibility: hidden; }
+  .panel-songs-space-btn { font: 600 0.9375rem var(--body); padding: 9px 14px; border: 1px solid transparent; }
+  .panel-songs-space-waiting { font-weight: 600; min-height: 1.3em; margin: 2px 0; flex: 1 1 12em; }
+  :is(.panel-songs-marks-box, .panel-songs-marks-rest, .panel-songs-space) { display: flex; flex-direction: column; gap: 2px; }
   .panel-songs-marks-final .panel-songs-mark-last { display: none; }
-  .panel-songs-mark-last { display: flex; align-items: center; gap: 6px; min-height: 28px; margin: 0; font-weight: 600; font-size: 1.1em; }
-  .panel-songs-marks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
-  .panel-songs-marks li { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 4px; }
+  :is(.panel-songs-mark-last, .panel-songs-space-last) { display: flex; align-items: center; gap: 6px; min-height: 28px; margin: 0; font-weight: 600; font-size: 1.1em; }
+  :is(.panel-songs-marks, .panel-songs-space-marks) { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px; }
+  :is(.panel-songs-marks, .panel-songs-space-marks) li { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 4px; }
   .panel-songs-marks li[data-verdict=""] { border-style: dashed; }
   /* Guitar family, keyboard and chord boxes (play-view.js): NOW is filled inside a solid ring, NEXT a dashed ring with the word next. */
   .panel-songs-fret, .panel-songs-keys { display: block; width: 100%; max-width: 560px; height: auto; background: var(--ground); border: 1px solid var(--line); border-radius: 8px; }
@@ -383,8 +390,8 @@
   .panel-songs-tab .tab-note.is-now .tab-mark { stroke: var(--accent); stroke-width: 3; }
   .panel-songs-tab .tab-note.is-next:not(.is-now) .tab-mark { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 4 3; }
   .panel-songs-mic-note { color: var(--muted); margin: 0; }
-  .panel-songs-marks-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 0; }
-  .panel-songs-marks-key span { display: inline-flex; align-items: center; gap: 4px; }
+  :is(.panel-songs-marks-key, .panel-songs-space-key) { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 0; }
+  :is(.panel-songs-marks-key, .panel-songs-space-key) span { display: inline-flex; align-items: center; gap: 4px; }
   .panel-songs-transport .panel-songs-count { margin: 0; align-self: center; }
   .panel-songs-play-on-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
   .panel-songs-instrument-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 10px; }
