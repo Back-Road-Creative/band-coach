@@ -166,7 +166,14 @@ test('the voices budget fails loudly if its module is renamed away', async () =>
 // 946,966 (+2,959). 1.57MB leaves about 5KB for the drum and tidy-up fixes measured separately.
 // With both halves of fix pass 2 merged the dev build is 1,645,504 bytes. The last translated
 // lines and the Play view / Wait for me switches took it to 1,647,099 (+1,595): 1.575MB, about 4.4KB left.
-const TOTAL_BUDGET_BYTES = Math.floor(1.575 * 1024 * 1024);
+// Raised to 1.585MB (2026-12-21), measured the same way: the screen fixes (fix/screens: the still strip,
+// Step N of M and Play it through, the file actions below the lesson, Set up my kit and the one-time kit
+// question, the Play a real song line and the reworked Add a song, the result and mark wording, the
+// wider kit picture, the banjo 5th string in Practice and How to play it, English and Spanish strings;
+// the detection-figure list and its eleven strings removed) took the dev build from 1,647,099 to
+// 1,656,304 (+9,205, 4,797 over) and the release file from 951,253 to 957,443 (+6,190). 1.585MB leaves
+// about 5.7KB. (This ceiling is being replaced by one on the release file.)
+const TOTAL_BUDGET_BYTES = Math.floor(1.585 * 1024 * 1024);
 
 test('the built single-file app stays under its total size ceiling', async () => {
   const outDir = mkdtempSync(join(tmpdir(), 'band-coach-total-budget-'));
