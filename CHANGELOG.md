@@ -5,6 +5,14 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- New, preview only: a **Run sheet** button in the PREVIEW strip. It lists the release's real-use
+  rows for the device it is open on, with Pass / Fail and a note each, a Ready check (commit, MIDI
+  kit and learned pads, microphone, headphones, test song), and **Copy results**, which copies every
+  answered row under its exact name with the commit, browser, device, date and the kit's saved pad
+  list. **Load test song** adds a drum chart with its recording as the backing track
+  ("Extraordinary", from Extraordinary by Tom McKenzie, CC BY 4.0), published as a file beside the
+  preview. None of it is in the released file. `node build/build.mjs --test-app` writes the same
+  page and song for a Windows test build.
 - Fix: a try's result shows once, in the lesson. The line above the panel still carries it for screen
   readers, but no longer repeats it on screen or pushes the page down.
 - Fix: on a phone, Practice's fret numbers and the note name inside a dot are at least 10 px (they were

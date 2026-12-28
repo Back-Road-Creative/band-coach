@@ -7,7 +7,8 @@ Run them on the file the record's "Candidate artifact" row names. Fill in every 
 `not run: <why>` for a row you could not do, never leave it blank.
 
 For the nine every-release rows (sections 2b, 2c and "Mute a part"), [real-use-run-sheet.md](real-use-run-sheet.md)
-puts them in one 15-minute order on the preview of main.
+puts them in one 15-minute order on the preview of main: its Run sheet screen lists them, loads a
+test song with its recording, and copies the results.
 
 ## 1. Person-only README steps
 
