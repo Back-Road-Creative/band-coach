@@ -563,7 +563,7 @@ disabled until any unresolved check items are fixed) lives in `src/ui/songs/revi
 ## Capture a melody
 
 The "Capture a melody" tool (`TOOLS.capture` in `src/app.js`) is the fast, no-file path from a sound
-to something practisable: press "Set up input", then "Connect microphone", then Listen, and play, sing, hum or whistle a tune, or hold the
+to something practisable: press Listen (one press: it asks for the microphone itself when none is connected, and says why if the browser blocks it; `tests/characterization/capture-tool-feedback.test.mjs`), and play, sing, hum or whistle a tune, or hold the
 microphone up to a recording of one instrument playing one note at a time. Like the rest of this
 app's pitch tracking it is monophonic and hears one note at a time — it cannot pull a separate part
 out of a full band recording. Once notes are captured, two buttons turn them into practice: "Make
@@ -1300,6 +1300,13 @@ picking a different instrument loads that instrument's remembered capo, tuning a
   frets never change.
 - Practice's fretboard names each string at the nut at least 11 CSS px tall on a phone, either
   hand, clear of the open-string dot (`tests/characterization/fret-labels-phone.test.mjs`).
+- Every word on Practice's display is at least 11 CSS px tall on a phone, inside the display and
+  clear of other words, for every instrument and tool in the picker: not started, running, and with
+  a heard note and the answer shown (`tests/characterization/canvas-text-floor-phone.test.mjs`).
+  The one exception is the two digits of the time signature on the drum bar's staff, which are
+  notation sized to the staff. With Show: Staff the display is taller, so the words under the staff
+  keep that size and stay apart; on a guitar, bass or ukulele the staff's tab number still sits on
+  top of the staff's own signs.
 
 The choices are remembered per instrument across reloads. Every change is saved to
 `api.store('fingerings')`, which `src/app.js`'s `store(id)` keeps in `DB.panels.fingerings` (not
@@ -1626,7 +1633,7 @@ A change there redraws an open Songs lesson's kit picture at once
 (`tests/characterization/songs-kit-setup-redraw.test.mjs`).
 The first time you choose the drum kit, a line under the input row asks **What kind of kit?** once
 (**Acoustic kit**, **Electronic kit** or **Skip**); it blocks nothing, the answer is the same
-setting as below, and it is not asked again (`tests/characterization/kit-setup-reach.test.mjs`). First say
+setting as below, and it is not asked again (`tests/characterization/kit-setup-reach.test.mjs`). It shows on Practice only, not above Songs, Progress or Settings (`tests/characterization/phone-header-compact.test.mjs`). First say
 **What kind of kit?**: **Acoustic kit** (the default) or **Electronic kit**. The
 choice only changes the words in How to play it and the Songs help: an electronic
 kit is described as pads with a kick pedal and a hi-hat pedal, and the words never
@@ -1661,6 +1668,16 @@ and the Songs diagrams. Dragging the hi-hat, its open tab or its pedal moves all
 On a phone each drum's name sits against its own drum, never nearer another piece.
 Preset transforms, placement validation and preference validation live in
 `src/instruments/how/kit-presets.js`.
+
+With the drum kit chosen, a MIDI device whose pads the app has not learned gets one line under the
+input row, naming it, with **Hit each pad** (opens the kit set-up and starts the walk-through) and
+**Not now**. It shows once per device name, whichever button is pressed, before **What kind of kit?** (one
+question at a time), and never for a device with learned pads. If the first two pads you hit send the General MIDI drum notes those pads would have
+(kick 35 or 36, snare 37, 38 or 40, closed hi-hat 42, and so on), the sheet offers **Your kit uses
+the standard layout. Use it?**: **Use it** saves the whole standard map for that device in one tap
+and ends the walk-through. Nothing is accepted without that tap, you can carry on pad by pad, and a
+pad on any other note withdraws the offer (`tests/characterization/kit-standard-and-new-device.test.mjs`,
+`tests/unit/kit-standard-layout.test.mjs`). No real electronic kit has been tried with either yet.
 
 To teach the app which note each pad sends, connect your electronic kit under
 **Set up input**, then press **Hit each pad** on the same sheet. It lights each
@@ -2452,7 +2469,7 @@ refuses the release when one is missing, open, or marked device-only.
   scroll position, drum kit one scroll position; 390x844: keyboard no scrolling after Start, drum
   kit no scrolling after Start (the feedback shows over the level card, so no slot is held under it); 844x390: keyboard no scrolling after Start, drum kit no scrolling after Start;
   640x400: keyboard one scroll position, drum kit one scroll position. (On a screen 600 px tall or less the
-  tagline is hidden and the menu is one row; while a session runs on a phone the tagline is hidden, and on a
+  tagline is hidden and the menu is one row; on a phone (600 px wide or less) the title is small, the tagline goes once an instrument is chosen, the menu is one row from 381 px wide, and the menu buttons and Set up input are 44 px tall, so an open song's lesson title sits in the top third of a 390x844 screen (`tests/characterization/phone-header-compact.test.mjs`; desktop is unchanged); and on a
   wide short screen the playing surface sits beside Start/End and the feedback. All of it returns at End.) A fretted or microphone
   instrument (guitar) is held to the same screen at 390x844 only, in
   `tests/release/acceptance-phone-fit-mic-fretted.test.mjs`: after Start, the prompt and the whole

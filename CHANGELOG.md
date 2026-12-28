@@ -5,6 +5,29 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
+- Fix: every word on Practice's display is at least 11 px tall on a phone, on every instrument and
+  tool (keyboard hand labels were 6, harmonica hole notes 5 to 6, voice note names 7 to 8). The
+  harmonica's rows, the voice ladder's half-step names and the tuner's string rows are laid out to
+  fit at that size.
+- Fix: on a phone the drum kit's names sit inside their drums ("High" over "tom"), and the
+  computer-key letters (R, U, I...) show only where a keyboard is likely: not on a touch-only
+  device, and always once a key has been pressed.
+- Change: on a phone the title is small, the tagline goes once an instrument is chosen, the menu is
+  one row and its buttons and Set up input are 44 px tall. With a song open, the note about adding
+  a real song steps aside. The lesson's title now sits in the top third of the first screen. Desktop
+  is unchanged.
+- Fix: Practice names the level once before Start (the heading), not again in the line under it.
+- Fix: "What kind of kit?" shows on Practice only, not above Songs.
+- Change: Capture a melody starts with one press. Listen asks for the microphone itself.
+- Change: an empty Progress says "Nothing has been practiced a second time on a later day yet, so
+  nothing is counted as remembered."
+- New: with drums chosen, a MIDI device whose pads are not learned gets one line with Hit each pad,
+  once per device. In Hit each pad, a kit whose first two pads send the standard drum notes is
+  offered the whole standard layout in one tap.
+- Fix: the tuner no longer flashes "undefined" between connecting the microphone and the first
+  reading; pressing the hidden Start in Tuner or Capture a melody does nothing instead of throwing.
+- Change: on a desktop, Tuner and Capture a melody show how to use them in the right half of the
+  page, which was empty.
 - Fix: a try's result shows once, in the lesson. The line above the panel still carries it for screen
   readers, but no longer repeats it on screen or pushes the page down.
 - Fix: on a phone, Practice's fret numbers and the note name inside a dot are at least 10 px (they were
