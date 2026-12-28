@@ -44,7 +44,7 @@ if ($installed) {
   Write-Host 'The Band Coach test build is not installed.'
 }
 
-if ((Get-Trusted).Count -eq 0) {
+if (@(Get-Trusted).Count -eq 0) {
   Write-Host 'This PC does not trust the test certificate. Nothing else to do.'
   exit 0
 }
@@ -57,7 +57,7 @@ try {
   Write-Host 'You chose No on the Windows prompt, so the test certificate is still trusted. Run this again and choose Yes to remove it.'
   exit 4
 }
-if ($elevated.ExitCode -ne 0 -or (Get-Trusted).Count -ne 0) {
+if ($elevated.ExitCode -ne 0 -or @(Get-Trusted).Count -ne 0) {
   Write-Host 'The certificate could not be removed. Run this again.'
   exit 4
 }

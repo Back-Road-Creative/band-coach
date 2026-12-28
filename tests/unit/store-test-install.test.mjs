@@ -66,6 +66,9 @@ test('install.ps1 runs on Windows PowerShell 5.1: none of PowerShell 7\'s syntax
     assert.doesNotMatch(code, /\?\?|\?\.|\s&&\s|\s\|\|\s/, 'null-coalescing, null-conditional and pipeline chains are PowerShell 7 only');
     assert.doesNotMatch(code, /\?\s*[^:\n]+\s:\s/, 'the ternary operator is PowerShell 7 only');
     assert.doesNotMatch(code, /Get-Error|-Parallel|ConvertFrom-Json -AsHashtable/);
+    // Under Set-StrictMode, 5.1 has no .Count on the single object a function's one-item array
+    // unrolls to (the runner's first Remove failed on it, 2026-12-28): wrap the call in @( ).
+    assert.doesNotMatch(code, /(?<!@)\((Get|Test)-[A-Za-z]+\)\.Count/);
   }
 });
 
