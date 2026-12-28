@@ -2274,10 +2274,14 @@ screen, for whoever runs them on real hardware.
 None of this is in the released file: `src/app.js` mounts the Run sheet only under the preview
 build flag, and `tests/release/run-sheet-excluded.test.mjs` fails if any of its code, words or the
 test song's name reaches `dist/release/band-coach.html`. The timing check passes only when the mean
-distance is under 30 ms and clearly better than hits placed at random would score. What has NOT
-been checked: the fetch from Zenodo and the chart made from the real stems have not run yet (tests
-use made-up stems), and the Run sheet has not been opened in the packaged Windows app on Windows or
-on a real phone. The test-app page and its song did load in the shell's own Electron on Linux.
+distance is under 30 ms and clearly better than hits placed at random would score (30 ms at this
+tempo). On the real song (fetched from Zenodo by a `store-package` run, 2026-12-28; 7,311,404 bytes)
+the chart's 119 kicks are 7.9 ms and its 88 snares 9.8 ms from the drums on average, the worst 27 ms.
+A hit counts only when every mic on that drum has it: one snare stem has bursts of its own, which
+first made 22 snare notes nobody played. The same runs open the Run sheet in the packaged Windows
+test build, load the song and open it as a lesson (`store/scripts/check-test-song.mjs`). Hi-hat notes
+come from the overheads, so a ride or crash shows as a hi-hat, and toms are left out. What has NOT
+been checked: how the chart feels to play, and the Run sheet on a real phone.
 
 ## Releasing
 

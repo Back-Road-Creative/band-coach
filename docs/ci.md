@@ -79,7 +79,8 @@ cancelled by GitHub and says nothing about why; the alarm fires first.
 `release.yml` still runs the whole suite and the release lane one after the other
 in one 60-minute job; its budget test reads the same measurements. Its alarm runs
 just before the first publishing step, on the time so far, so a tag run past 48
-minutes fails before anything is published. After publishing it only adds a
+minutes fails before anything is published. A dry run on 2026-12-28 (52398550096)
+took 36 minutes from start to end. After publishing it only adds a
 warning (`ALARM_WARN_ONLY=1`, `continue-on-error`): failing there would hold back
 `pages.yml` and `store-package.yml`, which wait for this run, with the release
 already out.
