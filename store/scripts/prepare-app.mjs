@@ -13,7 +13,7 @@
 // An unset variable or a missing file is an error, never a fall back to
 // another build. (An environment variable, not an argument: npm runs scripts
 // through cmd.exe on Windows, which would not expand one in package.json.)
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
@@ -54,11 +54,26 @@ export function resolveSourceHtml({
   );
 }
 
+// Copies `src` to appDir/band-coach.html. A test page (`test: true`) also brings the folder named
+// test-song beside it, if there is one (the Run sheet's test song, written by the preview build),
+// to appDir/test-song. Any other staging removes a test-song folder left by an earlier test build in
+// the same checkout; the Store package's file list names the page alone either way
+// (electron-builder.json), and only the test package's adds app/test-song (apply-identity.mjs).
+export function stageApp({ src, appDir = APP_DIR, test = false }) {
+  mkdirSync(appDir, { recursive: true });
+  copyFileSync(src, join(appDir, 'band-coach.html'));
+  const songTo = join(appDir, 'test-song'), songFrom = join(dirname(src), 'test-song');
+  rmSync(songTo, { recursive: true, force: true });
+  const testSong = test && existsSync(songFrom);
+  if (testSong) cpSync(songFrom, songTo, { recursive: true });
+  return { html: join(appDir, 'band-coach.html'), testSong };
+}
+
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
-  const testHtml = process.argv.includes('--test') ? (process.env.BC_TEST_HTML ? resolve(process.env.BC_TEST_HTML) : '') : null;
+  const test = process.argv.includes('--test');
+  const testHtml = test ? (process.env.BC_TEST_HTML ? resolve(process.env.BC_TEST_HTML) : '') : null;
   const src = resolveSourceHtml({ requireRelease: process.argv.includes('--require-release'), html: testHtml });
-  mkdirSync(APP_DIR, { recursive: true });
-  copyFileSync(src, OUT_HTML);
-  console.log('staged ' + src + ' -> ' + OUT_HTML);
+  const staged = stageApp({ src, test });
+  console.log('staged ' + src + ' -> ' + staged.html + (test ? (staged.testSong ? ' with its test-song folder' : ' (no test-song folder beside it)') : ''));
 }

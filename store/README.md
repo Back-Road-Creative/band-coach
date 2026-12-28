@@ -417,8 +417,11 @@ What the zip is, and is not:
   policy, it says so and points at the no-install copy. A failed install leaves
   `install-log.txt` in the folder.
 - **With or without the test-only screens.** The workflow's `test_build` input (on by default, and
-  on for a pull request) packages the preview build (`npm run preview`), which carries the Run
-  sheet, the Ready check and the test song; off, the zip's app is the release page. The Store
+  on for a pull request) packages the preview build, which carries the Run sheet and the Ready
+  check; off, the zip's app is the release page. The Run sheet's test song is a folder named
+  `test-song` beside the test page (`node build/build.mjs --test-app` writes both into
+  `dist/test-app`); `scripts/prepare-app.mjs --test` copies it to `store/app/test-song`, and only
+  the test package's file list includes it. The Store
   package is the release page either way: `scripts/assert-no-test-screens.mjs` fails the run before
   the Store `.appx` is uploaded if the packaged page is a preview build, on every event
   (`tests/build/store-test-screens.test.mjs`).

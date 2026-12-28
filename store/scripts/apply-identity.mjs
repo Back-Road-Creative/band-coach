@@ -138,6 +138,8 @@ export function applyTestIdentity(env = process.env, { rootVersion = readRootPac
   config.productName = TEST_IDENTITY.productName;
   config.appId = config.appId + '.test';
   config.directories = { ...config.directories, output: TEST_IDENTITY.output };
+  // The Run sheet's test song, when the test page came with one (prepare-app.mjs --test).
+  config.files = [...config.files, 'app/test-song/**'];
   config.appx = { ...config.appx, identityName: TEST_IDENTITY.identityName, publisher: TEST_IDENTITY.publisher, publisherDisplayName: TEST_IDENTITY.publisherDisplayName, displayName: TEST_IDENTITY.displayName };
   return { config };
 }

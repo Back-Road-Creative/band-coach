@@ -71,3 +71,36 @@ test('prepare-app --test stages only the named file, and never falls back to ano
   // Without it, nothing changes: the release file, as before.
   assert.equal(resolveSourceHtml({ releaseHtml: release, requireRelease: true }), release);
 });
+
+// The Run sheet's test song (a folder named test-song beside the test page, written by the
+// preview build) goes into the TEST package's app folder beside the page, and nowhere else.
+test('staging a test page takes the test-song folder beside it; staging the Store page removes one left behind', async () => {
+  const { stageApp } = await import('../../store/scripts/prepare-app.mjs');
+  const { existsSync, mkdirSync } = await import('node:fs');
+  const { release, preview } = await built();
+  const from = tmp('bc-ts-testapp-'), appDir = join(tmp('bc-ts-app-'), 'app');
+  writeFileSync(join(from, 'band-coach.html'), readFileSync(preview));
+  mkdirSync(join(from, 'test-song'));
+  writeFileSync(join(from, 'test-song', 'song.json'), '{}');
+  writeFileSync(join(from, 'test-song', 'extraordinary.wav'), 'RIFF');
+  const staged = stageApp({ src: join(from, 'band-coach.html'), appDir, test: true });
+  assert.equal(staged.testSong, true);
+  assert.deepEqual(readFileSync(join(appDir, 'band-coach.html')), readFileSync(preview));
+  assert.equal(readFileSync(join(appDir, 'test-song', 'song.json'), 'utf8'), '{}');
+  assert.ok(existsSync(join(appDir, 'test-song', 'extraordinary.wav')));
+  // The same checkout then stages the Store page: the song must not stay.
+  const store = stageApp({ src: release, appDir, test: false });
+  assert.equal(store.testSong, false);
+  assert.equal(existsSync(join(appDir, 'test-song')), false);
+  assert.deepEqual(readFileSync(join(appDir, 'band-coach.html')), readFileSync(release));
+  // A test page with no song beside it is staged alone.
+  assert.equal(stageApp({ src: preview, appDir, test: true }).testSong, false);
+});
+
+test('only the test package\'s file list takes app/test-song; the Store package\'s list is the page alone', async () => {
+  const { applyIdentity, applyTestIdentity } = await import('../../store/scripts/apply-identity.mjs');
+  const storeFiles = applyIdentity({}, { rootVersion: '1.2.3' }).config.files;
+  assert.ok(storeFiles.includes('app/band-coach.html'));
+  assert.ok(!storeFiles.some((f) => /test-song|app\/\*\*|^app$|^app\/$/.test(f)), 'the Store package lists the page by name, never the folder');
+  assert.ok(applyTestIdentity({}, { rootVersion: '1.2.3' }).config.files.includes('app/test-song/**'));
+});

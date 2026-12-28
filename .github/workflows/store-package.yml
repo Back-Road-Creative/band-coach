@@ -365,8 +365,17 @@ jobs:
           TEST_BUILD: ${{ (github.event_name == 'pull_request' || inputs.test_build) && '1' || '0' }}
         run: |
           if [ "$TEST_BUILD" = 1 ]; then
-            npm run preview
-            echo "BC_TEST_HTML=../dist/preview-build/release/band-coach.html" >> "$GITHUB_ENV"
+            # --test-app (build/build.mjs) writes the preview page and the Run
+            # sheet's test song side by side in dist/test-app; prepare-app
+            # --test takes both. A tree whose build has no --test-app yet
+            # packages the preview page alone.
+            if grep -q -- "--test-app" build/build.mjs; then
+              node build/build.mjs --test-app
+              echo "BC_TEST_HTML=../dist/test-app/band-coach.html" >> "$GITHUB_ENV"
+            else
+              npm run preview
+              echo "BC_TEST_HTML=../dist/preview-build/release/band-coach.html" >> "$GITHUB_ENV"
+            fi
           else
             echo "BC_TEST_HTML=../dist/release/band-coach.html" >> "$GITHUB_ENV"
           fi
@@ -496,7 +505,7 @@ jobs:
             echo "$ZIP_URL"
             echo
             echo "- Size: $(( $(stat -c %s store/band-coach-windows-test.zip) / 1048576 )) MB, sha256 $(sha256sum store/band-coach-windows-test.zip | cut -d' ' -f1)"
-            echo "- Built from $GITHUB_SHA ($GITHUB_REF_NAME). Test-only screens (Run sheet, Ready check, test song): $([ "$TEST_BUILD" = 1 ] && echo included || echo 'not included (release page)')"
+            echo "- Built from $GITHUB_SHA ($GITHUB_REF_NAME). Test-only screens: $([ "$TEST_BUILD" = 1 ] && echo 'included (preview build)' || echo 'not included (release page)'). Test song in the package: $([ -f store/app/test-song/song.json ] && echo yes || echo no)"
             echo "- Checked on this runner with no Windows SDK on PATH: installed by Install Band Coach test.cmd as $REGISTERED; started from the Start menu entry: $LAUNCHED; no-install copy passed the smoke check; Remove Band Coach test.cmd took the package and the certificate off again."
             echo '- Not a release candidate and not the Store package: its own name (Band Coach Test), its own data.'
             echo '- To use it: extract the zip, open README.txt.'
