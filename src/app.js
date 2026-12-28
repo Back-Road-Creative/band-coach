@@ -118,6 +118,8 @@ import { keyLayout } from './instruments/how/keyboard.js';
 //
 import { register as registerPlayalong } from './ui/playalong.js';
 import { register as registerPathway } from './ui/pathway.js';
+// Last on purpose: every module the Run sheet uses is already imported above, so adding it moves nothing in a release build.
+import { mountRunSheet } from './ui/run-sheet.js';
 //
 //
 // slot:import:w-fixes
@@ -3138,6 +3140,9 @@ import { register as registerPathway } from './ui/pathway.js';
     document.body.insertBefore(badge, document.body.firstChild); document.body.classList.add('is-preview');
     $('updateCheckBtn').hidden = true; $('updateCheckResult').hidden = true;
   }
+  // The Run sheet (src/ui/run-sheet.js): preview and test builds only. The build flag is tested here itself, not through PREVIEW, so a release build drops this call and the bundler drops the module with it (tests/release/run-sheet-excluded.test.mjs).
+  /* global __PREVIEW__ */
+  if (typeof __PREVIEW__ !== 'undefined' && __PREVIEW__ === true) mountRunSheet({ kit: () => DB.prefs.kit, midiPorts: () => midiPorts.map(p => p.name), midiAccess: () => midiAccessP, connectMidi: () => { ensureAudio(); connectMidi(); }, openKitSetup, micReady: () => micReady, openMic: () => { ensureAudio(); return openMic(); }, songsChanged: () => { if (panels.current() === 'songs') panels.close(); } });
   // F16: the hosted copy offers Install when the browser allows it (src/core/install-offer.js); the button sits at the foot of Settings so appearing moves no other control.
   const installOffer = watchForInstall(window, (ready) => { $('installBtn').hidden = !ready; });
   $('installBtn').addEventListener('click', () => { if (installOffer) installOffer.install().then(() => {}, () => {}); });

@@ -25,6 +25,7 @@ const root = dirname(here);
 
 const SRC_JS = join(root, 'src', 'app.js');
 const SRC_CSS = join(root, 'src', 'styles.css');
+const SRC_PREVIEW_CSS = join(root, 'src', 'ui', 'run-sheet.css');
 const SRC_HTML = join(root, 'src', 'index.html');
 const OUT_DIR = join(root, 'dist');
 const OUT_FILE = join(OUT_DIR, 'band-coach.html');
@@ -202,7 +203,8 @@ export async function build({ release = false, outDir = OUT_DIR, preview = null 
   const js = out.text.replace(/<\/script/gi, '<\\/script');
   // The stylesheet's comments are notes for whoever edits it; they never reach the built page
   // (about 15KB of every download). No string in styles.css contains "/*" (verbatim.test.mjs).
-  const css = readFileSync(SRC_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*\n+/g, '\n');
+  // A preview also gets the Run sheet's rules (src/ui/run-sheet.css); no other build reads that file.
+  const css = (readFileSync(SRC_CSS, 'utf8') + (preview ? '\n' + readFileSync(SRC_PREVIEW_CSS, 'utf8') : '')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*\n+/g, '\n');
   const shell = readFileSync(SRC_HTML, 'utf8');
 
   if (!shell.includes(CSS_PLACEHOLDER)) {
@@ -253,6 +255,37 @@ export async function build({ release = false, outDir = OUT_DIR, preview = null 
   return outFile;
 }
 
+// The Run sheet's test song (build/test-song.mjs), written beside a preview page. A song that
+// cannot be fetched or made never fails the build: the page is published without it and its Ready
+// check says so.
+const TEST_SONG_DIR = 'test-song';
+async function withTestSong(dir, { env = process.env, log = console.log } = {}) {
+  const { addTestSong } = await import('./test-song.mjs');
+  const r = await addTestSong({ outDir: dir, env, log });
+  if (!r.ok) log('::warning::built without the Run sheet test song: ' + r.reason);
+  return r;
+}
+
+// `npm run preview`: the preview page and its phone-copy files (build/pages.mjs), then the test song.
+export async function buildPreviewSite({ commit, outDir, buildDir = join(OUT_DIR, 'preview-build'), env = process.env, log = console.log } = {}) {
+  const releaseHtml = readFileSync(await build({ release: true, outDir: buildDir, preview: { commit } }), 'utf8');
+  const { writePagesFiles, PREVIEW_DIR } = await import('./pages.mjs');
+  const dir = await writePagesFiles({ releaseHtml, version: PKG.version, outDir: outDir || PREVIEW_DIR, preview: true });
+  await withTestSong(join(dir, TEST_SONG_DIR), { env, log });
+  return dir;
+}
+
+// `node build/build.mjs --test-app`: outDir/band-coach.html (the preview build) and
+// outDir/test-song/. buildDir is the throwaway directory the page is built in.
+export async function buildTestApp({ commit, outDir = join(OUT_DIR, 'test-app'), buildDir = join(OUT_DIR, 'preview-build'), env = process.env, log = console.log } = {}) {
+  const built = await build({ release: true, outDir: buildDir, preview: { commit } });
+  rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, 'band-coach.html'), readFileSync(built));
+  await withTestSong(join(outDir, TEST_SONG_DIR), { env, log });
+  return outDir;
+}
+
 function gitHead() {
   const r = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', timeout: GIT_LOOKUP_TIMEOUT_MS });
   const sha = String(r.stdout || '').trim();
@@ -265,15 +298,19 @@ if (isMain) {
   const release = process.argv.includes('--release');
   const pages = process.argv.includes('--pages');
   const preview = process.argv.includes('--preview');
+  const testApp = process.argv.includes('--test-app');
   try {
     if (preview) {
       // The preview of main: dist/preview/ (published under /band-coach/preview/). Built in its own
       // dist/preview-build/ so it never replaces the download in dist/release/.
+      const outDir = await buildPreviewSite({ commit: process.env.BAND_COACH_PREVIEW_COMMIT || gitHead() });
+      console.log('built ' + outDir);
+    } else if (testApp) {
+      // The page for a Windows app TEST build (never a Store submission): the preview build as one
+      // file, with the Run sheet's test song in a folder beside it. dist/test-app/band-coach.html
+      // and dist/test-app/test-song/ go into the app's folder side by side (store/app/).
       const commit = process.env.BAND_COACH_PREVIEW_COMMIT || gitHead();
-      const releaseFile = await build({ release: true, outDir: join(OUT_DIR, 'preview-build'), preview: { commit } });
-      const releaseHtml = readFileSync(releaseFile, 'utf8');
-      const { writePagesFiles, PREVIEW_DIR } = await import('./pages.mjs');
-      const outDir = await writePagesFiles({ releaseHtml, version: PKG.version, outDir: PREVIEW_DIR, preview: true });
+      const outDir = await buildTestApp({ commit });
       console.log('built ' + outDir);
     } else if (pages) {
       // Build the release file ourselves and hand pages.mjs the finished
