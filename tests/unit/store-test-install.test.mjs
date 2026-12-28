@@ -112,6 +112,18 @@ test('remove.ps1 uninstalls the package and removes exactly the shipped certific
   assert.match(remove, /-Verb RunAs/);
 });
 
+// The install may have to allow apps from outside the Store. That is a security setting of the
+// person's PC, so what it was is noted when it is changed and put back by the remove.
+test('a sideloading setting the install changed is put back by the remove, and only then', () => {
+  assert.match(install, /sideloading-was\.txt/);
+  assert.match(remove, /sideloading-was\.txt/);
+  assert.match(remove, /'AllowAllTrustedApps'/);
+  assert.match(remove, /if \(Test-Path \$was\)/, 'untouched unless the install noted a change');
+  const s = step(/^name: test install from the zip/);
+  assert.match(s, /AllowAllTrustedApps' -Value 0/, 'the runner starts with it off');
+  assert.match(s, /sideloading setting was not put back/);
+});
+
 test('the no-install fallback starts the unpacked app beside it', () => {
   assert.match(runCmd, /start "" "%~dp0app\\/);
   assert.match(runCmd, /if not exist "%~dp0app\\/);

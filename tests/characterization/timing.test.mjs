@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { HTML_PATH } from '../helpers/html-path.mjs';
 import { launchPage } from '../helpers/browser.mjs';
 import { tapAtAudioTime } from '../helpers/tap-at.mjs';
+import { whenBarJudged } from '../helpers/bar-judged.mjs';
 
 const htmlPath = HTML_PATH;
 
@@ -27,8 +28,7 @@ test('CHARACTERIZATION (E4 fix): a tap 200ms after the beat is judged on-time on
   const onsetTime = await playOneBar(page, 200);
   await tapAtAudioTime(page, onsetTime + 0.2);
 
-  await page.waitFor('window.__coach.bar().judged', 12000);
-  const hit = await page.evaluate('window.__coach.bar().onsets[0].hit');
+  const hit = await whenBarJudged(page, 'window.__coach.bar().onsets[0].hit');
   assert.notEqual(hit, null, 'a tap 200ms late should be pulled back on-time by a 200ms latency figure');
   assert.ok(Math.abs(hit) < 0.05, `expected the corrected hit offset near 0s, got ${hit}`);
 });
@@ -40,8 +40,7 @@ test('CHARACTERIZATION (E4 fix): the same 200ms-late tap is judged missed with n
   const onsetTime = await playOneBar(page, 0);
   await tapAtAudioTime(page, onsetTime + 0.2);
 
-  await page.waitFor('window.__coach.bar().judged', 12000);
-  const hit = await page.evaluate('window.__coach.bar().onsets[0].hit');
+  const hit = await whenBarJudged(page, 'window.__coach.bar().onsets[0].hit');
   assert.equal(hit, null, 'a tap 200ms late should stay outside the acceptance window with no latency correction');
 });
 

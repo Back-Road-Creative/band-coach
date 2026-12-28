@@ -26,8 +26,10 @@ work from the new folder. The files do not work from inside the zip.
 
 3. To take it off: "Remove Band Coach test.cmd"
    It uninstalls the test build with its practice data, and asks once
-   (choose Yes) to stop this PC trusting the test build. Then you can
-   delete this folder. If you only used step 2, just delete the folder.
+   (choose Yes) to stop this PC trusting the test build. If the install
+   had to allow apps from outside the Store, that goes back to how it
+   was. Delete this folder only after running it. If you only used
+   step 2, just delete the folder.
 
 Good to know
 - The installed test build and the no-install copy each keep their own

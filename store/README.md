@@ -395,7 +395,8 @@ by hand, no setting to change.
      Start menu as **Band Coach Test**.
    - **`Run Band Coach without installing.cmd`** if the install is refused: it starts the app
      straight from the zip's `app` folder.
-   - **`Remove Band Coach test.cmd`** uninstalls it and stops the PC trusting the test certificate.
+   - **`Remove Band Coach test.cmd`** uninstalls it, stops the PC trusting the test certificate and,
+     if the install had to allow apps from outside the Store, puts that setting back.
 
 What the zip is, and is not:
 

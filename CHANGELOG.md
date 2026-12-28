@@ -179,7 +179,8 @@ and next on a picture of your own instrument. The full list of changes is on the
   at 80% of its time limit.
 - Tests: a retried test now fails at once on a page exception instead of trying again
   (`docs/ci.md`, "Retried tests"); a test that read a mark before the audio clock reached its note is
-  fixed (the weekly Chrome beta failure of 2026-12-28).
+  fixed (the weekly Chrome beta failure of 2026-12-28), and
+  so are the drum tests that could read the next bar's verdict instead of the judged one's.
 - A release dry run (`release.yml`, Run workflow) now runs the whole suite even when the acceptance
   record is not finished, and says what a tag would be refused for.
 

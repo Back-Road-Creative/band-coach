@@ -1,5 +1,6 @@
 # Removes the Band Coach TEST build and stops this PC trusting its throwaway
-# certificate. Started by "Remove Band Coach test.cmd". A Band Coach installed
+# certificate; if the install had to allow apps from outside the Store, that
+# setting goes back to what it was. Started by "Remove Band Coach test.cmd". A Band Coach installed
 # from the Store is a different package and is not touched.
 #
 # Windows PowerShell 5.1, plain ASCII. Exit codes: 0 done, 2 files missing,
@@ -24,6 +25,14 @@ function Get-Trusted {
 if ($MachinePart) {
   try {
     foreach ($c in (Get-Trusted)) { Remove-Item -Path $c.PSPath -Force }
+    $was = Join-Path $here 'sideloading-was.txt'
+    if (Test-Path $was) {
+      $unlockKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+      $before = ([string](Get-Content -Path $was | Select-Object -First 1)).Trim()
+      if ($before -eq 'unset') { Remove-ItemProperty -Path $unlockKey -Name 'AllowAllTrustedApps' -ErrorAction SilentlyContinue }
+      else { Set-ItemProperty -Path $unlockKey -Name 'AllowAllTrustedApps' -Value ([int]$before) -Type DWord }
+      Remove-Item -Path $was -Force
+    }
     exit 0
   } catch { exit 1 }
 }

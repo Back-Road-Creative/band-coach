@@ -61,6 +61,13 @@ if ($MachinePart) {
     Import-Certificate -FilePath $cerPath -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
     if ((Get-Dword $policyKey 'AllowAllTrustedApps') -eq 0) { exit 5 }
     if ((Get-Dword $unlockKey 'AllowAllTrustedApps') -ne 1) {
+      # Noted once, before the change, so remove.ps1 can put it back.
+      $was = Join-Path $here 'sideloading-was.txt'
+      if (-not (Test-Path $was)) {
+        $before = Get-Dword $unlockKey 'AllowAllTrustedApps'
+        if ($null -eq $before) { $before = 'unset' }
+        Set-Content -Path $was -Value $before -Encoding ASCII
+      }
       if (-not (Test-Path $unlockKey)) { New-Item -Path $unlockKey -Force | Out-Null }
       Set-ItemProperty -Path $unlockKey -Name 'AllowAllTrustedApps' -Value 1 -Type DWord
     }

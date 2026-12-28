@@ -12,6 +12,7 @@ import { starterById } from '../../src/song/starter/index.js';
 import { buildLessonPlan } from '../../src/song/lesson.js';
 import { byId } from '../../src/instruments/index.js';
 import { skipDemo } from '../helpers/songs-demo.mjs';
+import { whenBarJudged } from '../helpers/bar-judged.mjs';
 
 const KICK = 36, SNARE = 38, HAT = 42;
 const SINGLE = note => [[note, 100, 0]];
@@ -44,8 +45,7 @@ async function trainerBar(t, level, tick, strikeFor) {
     await page.waitFor(`window.__coach.audioNow() >= ${o.t}`, 20000);
     await page.evaluate(strikeScript(strikeFor(o)));
   }
-  await page.waitFor('window.__coach.bar().judged', 20000);
-  const r = await page.evaluate("({ failed: window.__coach.task().els[0].failed, say: document.getElementById('feedback').textContent, midi: window.__coach.midi() })");
+  const r = await whenBarJudged(page, "({ failed: window.__coach.task().els[0].failed, say: document.getElementById('feedback').textContent, midi: window.__coach.midi() })");
   assert.deepEqual(page.exceptions, []);
   return r;
 }

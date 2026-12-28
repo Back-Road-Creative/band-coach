@@ -428,6 +428,11 @@ jobs:
           function Test-Trusted { [bool](Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object { $_.Thumbprint -eq $thumb }) }
           function Out-Step([string]$line) { [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, $line + "`n") }
           if (Get-AppxPackage -Name $name) { throw "$name is already installed on this runner" }
+          # Off, as on a PC that never allowed apps from outside the Store: the
+          # install has to turn it on, and the remove has to put it back.
+          $unlock = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          if (-not (Test-Path $unlock)) { New-Item -Path $unlock -Force | Out-Null }
+          Set-ItemProperty -Path $unlock -Name 'AllowAllTrustedApps' -Value 0 -Type DWord
           if (Test-Trusted) { throw 'the runner already trusts the test certificate; the install would prove nothing' }
 
           $p = Start-Process -FilePath (Join-Path $dir 'Install Band Coach test.cmd') -Wait -PassThru -NoNewWindow
@@ -475,7 +480,8 @@ jobs:
           if ($r.ExitCode -ne 0) { throw "Remove Band Coach test.cmd exited $($r.ExitCode)" }
           if (Get-AppxPackage -Name $name) { throw "$name is still installed after the remove" }
           if (Test-Trusted) { throw 'the test certificate is still trusted after the remove' }
-          Write-Output 'removed: package gone, certificate no longer trusted'
+          if ((Get-ItemProperty -Path $unlock).AllowAllTrustedApps -ne 0) { throw 'the sideloading setting was not put back by the remove' }
+          Write-Output 'removed: package gone, certificate no longer trusted, sideloading setting as it was'
 
       # One file, uploaded as it is (archive: false), so the download is
       # band-coach-windows-test.zip itself and not a zip of a zip.
