@@ -13,6 +13,14 @@ on:
         description: 'S1: also print the listening clips to the log as base64'
         type: boolean
         default: false
+      # The Windows test zip (band-coach-windows-test.zip, store/README.md) is
+      # built on every manual run. With this on, its app is the preview build
+      # (the test-only Run sheet, Ready check and test song); off, it is the
+      # release page. The Store submission .appx is the release page either way.
+      test_build:
+        description: 'Test zip: include the test-only screens (Run sheet, Ready check, test song)'
+        type: boolean
+        default: true
   push:
     tags:
       - 'v*'
@@ -137,7 +145,7 @@ jobs:
   package:
     needs: [release-gate, separation-known-answer]
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -251,6 +259,15 @@ jobs:
           appx=$(ls release/*.appx)
           node scripts/verify-appx.mjs "$appx"
 
+      # The preview build (build/build.mjs --preview) carries the test-only
+      # screens; it goes to the preview of main and to the Windows test zip
+      # below, never to the Store. Checked on what was packaged, on every event:
+      # the staged page and the app.asar inside the package
+      # (tests/build/store-test-screens.test.mjs).
+      - name: the Store package must not carry the test-only screens
+        working-directory: store
+        run: node scripts/assert-no-test-screens.mjs app/band-coach.html release/win-unpacked/resources/app.asar
+
       # The Store's certification run was the first launch of v1.3.0-v1.6.0,
       # and it crashed on every device. Run the packaged exe (the same
       # app.asar the .appx carries) before anything is uploaded. A
@@ -333,9 +350,187 @@ jobs:
           path: store/release/*.appx
           if-no-files-found: error
 
+      # --- The Windows test zip (store/README.md, "Trying the Windows app on
+      # your own PC"). One file a person downloads, extracts and double-clicks:
+      # no clone, no Windows SDK, no elevated PowerShell typed by hand. Built on
+      # a manual run and on a pull request (so a change under store/ proves it),
+      # never on a tag, and only after the Store .appx above is uploaded: it is
+      # a second package with its own identity (TEST_IDENTITY in
+      # scripts/apply-identity.mjs) in store/release-test, and nothing below
+      # writes to store/release. tests/unit/store-test-install.test.mjs pins it.
+      - name: build the test page
+        if: github.event_name != 'push'
+        shell: bash
+        env:
+          TEST_BUILD: ${{ (github.event_name == 'pull_request' || inputs.test_build) && '1' || '0' }}
+        run: |
+          if [ "$TEST_BUILD" = 1 ]; then
+            # The preview page and, beside it, the Run sheet's test song
+            # (build/test-song.mjs fetches it from Zenodo or reuses the copy
+            # the live preview publishes). prepare-app --test takes both.
+            node build/build.mjs --test-app
+            echo "BC_TEST_HTML=../dist/test-app/band-coach.html" >> "$GITHUB_ENV"
+          else
+            echo "BC_TEST_HTML=../dist/release/band-coach.html" >> "$GITHUB_ENV"
+          fi
+          echo "TEST_BUILD=$TEST_BUILD" >> "$GITHUB_ENV"
+
+      - name: package the test build
+        if: github.event_name != 'push'
+        working-directory: store
+        shell: bash
+        run: |
+          npm run dist:test
+          if [ "$TEST_BUILD" = 1 ]; then
+            node scripts/assert-no-test-screens.mjs --expect-present app/band-coach.html release-test/win-unpacked/resources/app.asar
+            # Two hand checks need the song. A manual run is the one handed
+            # over, so it fails without it; a pull request must not go red
+            # because an outside site is down.
+            if [ -f app/test-song/song.json ]; then
+              echo "TEST_SONG=1" >> "$GITHUB_ENV"
+            elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+              echo "::error::the test song could not be made (see the step above), so this test build cannot run the Run sheet's rows. Run the workflow again."
+              exit 1
+            else
+              echo "::warning::the test song could not be made; this pull request's test zip has none"
+            fi
+          else
+            node scripts/assert-no-test-screens.mjs app/band-coach.html release-test/win-unpacked/resources/app.asar
+          fi
+
+      # Run sheet, Load test song, Open test song, in the packaged app itself.
+      - name: load the test song in the packaged test build
+        if: github.event_name != 'push' && env.TEST_SONG == '1'
+        working-directory: store
+        run: node scripts/check-test-song.mjs "release-test/win-unpacked/Band Coach Test.exe"
+
+      - name: build the test zip
+        if: github.event_name != 'push'
+        working-directory: store
+        shell: pwsh
+        run: |
+          $appx = (Get-ChildItem release-test/*.appx | Select-Object -First 1).FullName
+          ./scripts/build-test-zip.ps1 -Appx $appx -Unpacked release-test/win-unpacked -Out band-coach-windows-test.zip
+
+      # What the person will do, on this runner: extract the zip, double-click
+      # (here: start) "Install Band Coach test.cmd", find the app installed,
+      # start it, then "Remove Band Coach test.cmd". PATH is cut down to Windows
+      # itself first, so nothing from the Windows SDK or the build tools can
+      # help: signtool must not be found. The no-install copy in the zip is run
+      # through the same smoke check as the Store package. The runner is already
+      # an administrator with no consent prompt, so the one thing this cannot
+      # show is the prompt itself.
+      - name: test install from the zip (no Windows SDK on PATH)
+        if: github.event_name != 'push'
+        id: testinstall
+        # Windows PowerShell 5.1, the one a PC has (and the one the .cmd files start).
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'bc-test-zip'
+          & 7z x -bso0 -bsp0 "-o$dir" store/band-coach-windows-test.zip
+          if ($LASTEXITCODE -ne 0) { throw "could not extract the test zip ($LASTEXITCODE)" }
+          Get-ChildItem $dir | Format-Table Name, Length
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+          if (Get-Command signtool -ErrorAction SilentlyContinue) { throw 'signtool is still on PATH; this step must prove the install needs no Windows SDK' }
+          $env:BC_TEST_NO_PAUSE = '1'
+          $name = 'BandCoach.TestBuild'
+          $thumb = (New-Object System.Security.Cryptography.X509Certificates.X509Certificate2((Get-ChildItem "$dir\package\*.cer").FullName)).Thumbprint
+          function Test-Trusted { [bool](Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object { $_.Thumbprint -eq $thumb }) }
+          function Out-Step([string]$line) { [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, $line + "`n") }
+          if (Get-AppxPackage -Name $name) { throw "$name is already installed on this runner" }
+          # Off, as on a PC that never allowed apps from outside the Store: the
+          # install has to turn it on, and the remove has to put it back.
+          $unlock = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          if (-not (Test-Path $unlock)) { New-Item -Path $unlock -Force | Out-Null }
+          Set-ItemProperty -Path $unlock -Name 'AllowAllTrustedApps' -Value 0 -Type DWord
+          if (Test-Trusted) { throw 'the runner already trusts the test certificate; the install would prove nothing' }
+
+          $p = Start-Process -FilePath (Join-Path $dir 'Install Band Coach test.cmd') -Wait -PassThru -NoNewWindow
+          if (Test-Path "$dir\install-log.txt") { Get-Content "$dir\install-log.txt" }
+          if ($p.ExitCode -ne 0) { throw "Install Band Coach test.cmd exited $($p.ExitCode)" }
+          $pkg = Get-AppxPackage -Name $name
+          if (-not $pkg) { throw "the install reported success but $name is not registered" }
+          if (-not (Test-Trusted)) { throw 'the install did not trust the shipped certificate' }
+          $family = $pkg.PackageFamilyName
+          Write-Output "registered: $($pkg.PackageFullName), status $($pkg.Status), in $($pkg.InstallLocation)"
+          Out-Step "registered=$($pkg.PackageFullName)"
+
+          # Start it the way the Start menu does. Reported, not required: the
+          # registration above is the proof; whether a hosted runner's session
+          # shows a packaged app's window is the runner's business.
+          $launched = 'no'
+          try {
+            Start-Process "shell:AppsFolder\$family!BandCoach"
+            $running = @()
+            foreach ($i in 1..30) {
+              Start-Sleep -Seconds 2
+              $running = @(Get-Process -Name 'Band Coach Test' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*WindowsApps*' })
+              if ($running.Count) { break }
+            }
+            if ($running.Count) {
+              Start-Sleep -Seconds 10
+              $still = @(Get-Process -Name 'Band Coach Test' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*WindowsApps*' })
+              if ($still.Count) { $launched = "yes ($($still.Count) processes still running after 10 s)" } else { $launched = 'started, then exited within 10 s' }
+              $still | Stop-Process -Force -ErrorAction SilentlyContinue
+            }
+          } catch { $launched = "no ($($_.Exception.Message))" }
+          Write-Output "installed app launched: $launched"
+          Out-Step "launched=$launched"
+
+          # The no-install copy: the same smoke check as the Store package.
+          $exe = Join-Path $dir 'app\Band Coach Test.exe'
+          $env:BC_SMOKE_REPORT = Join-Path $env:RUNNER_TEMP 'test-smoke-report.json'
+          $s = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru
+          $null = $s.Handle
+          if (-not $s.WaitForExit(480000)) { Stop-Process -Id $s.Id -Force; throw 'the no-install copy did not exit within 480s' }
+          if ($s.ExitCode -ne 0) { if (Test-Path $env:BC_SMOKE_REPORT) { Get-Content $env:BC_SMOKE_REPORT }; throw "the no-install copy's smoke check exited $($s.ExitCode)" }
+          Write-Output 'no-install copy: smoke check passed'
+
+          $r = Start-Process -FilePath (Join-Path $dir 'Remove Band Coach test.cmd') -Wait -PassThru -NoNewWindow
+          if ($r.ExitCode -ne 0) { throw "Remove Band Coach test.cmd exited $($r.ExitCode)" }
+          if (Get-AppxPackage -Name $name) { throw "$name is still installed after the remove" }
+          if (Test-Trusted) { throw 'the test certificate is still trusted after the remove' }
+          if ((Get-ItemProperty -Path $unlock).AllowAllTrustedApps -ne 0) { throw 'the sideloading setting was not put back by the remove' }
+          Write-Output 'removed: package gone, certificate no longer trusted, sideloading setting as it was'
+
+      # One file, uploaded as it is (archive: false), so the download is
+      # band-coach-windows-test.zip itself and not a zip of a zip.
+      - name: upload the test zip
+        if: github.event_name != 'push'
+        id: testzip
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: store/band-coach-windows-test.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: test zip summary
+        if: github.event_name != 'push'
+        shell: bash
+        env:
+          ZIP_URL: ${{ steps.testzip.outputs.artifact-url }}
+          REGISTERED: ${{ steps.testinstall.outputs.registered }}
+          LAUNCHED: ${{ steps.testinstall.outputs.launched }}
+        run: |
+          {
+            echo '## Windows test zip'
+            echo
+            echo "Download: [band-coach-windows-test.zip]($ZIP_URL) (sign in to GitHub first; kept 30 days)"
+            echo
+            echo "$ZIP_URL"
+            echo
+            echo "- Size: $(( $(stat -c %s store/band-coach-windows-test.zip) / 1048576 )) MB, sha256 $(sha256sum store/band-coach-windows-test.zip | cut -d' ' -f1)"
+            echo "- Built from $GITHUB_SHA ($GITHUB_REF_NAME). Test-only screens: $([ "$TEST_BUILD" = 1 ] && echo 'included (preview build)' || echo 'not included (release page)'). Test song in the package: $([ -f store/app/test-song/song.json ] && echo yes || echo no)"
+            echo "- Checked on this runner with no Windows SDK on PATH: installed by Install Band Coach test.cmd as $REGISTERED; started from the Start menu entry: $LAUNCHED; no-install copy passed the smoke check; Remove Band Coach test.cmd took the package and the certificate off again."
+            echo '- Not a release candidate and not the Store package: its own name (Band Coach Test), its own data.'
+            echo '- To use it: extract the zip, open README.txt.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       # S1 (real-use row): a real recording through the packaged app. The mix is
       # built from the stems of a CC BY 4.0 album (store/scripts/s1-song.mjs,
-      # pinned by MD5), the app mutes the drums (exit 9 if it fails or comes
+      # each stem checked against its CRC-32 in the zip), the app mutes the drums (exit 9 if it fails or comes
       # back short), and s1-score.mjs scores the kept track against the true
       # drumless mix and cuts listening clips. Dispatch-only: a release build
       # never depends on an outside download.

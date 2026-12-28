@@ -1,0 +1,18 @@
+{
+  "_about": "What build/test-song.mjs may fetch for the Run sheet's test song (preview and test builds only), and what it must find. The names and length below were read from the store-package run of 2026-12-19 (run 50544374936), which fetched the same song for S1. zipBytes, stemCrc32 and audioSha256 are null until a build has fetched the song: that build prints them, and once written here a later fetch that differs is refused.",
+  "url": "https://zenodo.org/api/records/19683001/files/stems_mixed.zip/content",
+  "record": "https://zenodo.org/records/19683001",
+  "zipMd5": "a6ddc38004047879622542f41ab691ed",
+  "zipBytes": null,
+  "folder": "stems_mixed/01 Extraordinary",
+  "seconds": 114.2,
+  "stems": [
+    "bass.wav", "bass_lo.wav", "drums_kick.wav", "drums_overheads.wav", "drums_snare.wav", "drums_snare_2.wav", "drums_toms.wav",
+    "guitar_electric_lead.wav", "guitar_electric_rhythm_2.wav", "guitar_electric_rhythm_3.wav", "guitar_electric_rhythm_c.wav",
+    "guitar_electric_rhythm_l.wav", "guitar_electric_rhythm_l_2.wav", "guitar_electric_rhythm_r.wav", "guitar_electric_rhythm_r_2.wav",
+    "keys_synth_hi.wav", "keys_synth_lo.wav", "keys_synth_solo_3.wav", "keys_synth_solo_hi.wav", "keys_synth_solo_lo.wav",
+    "vox_backing_chorus_l.wav", "vox_backing_chorus_r.wav", "vox_backing_verse.wav", "vox_lead.wav"
+  ],
+  "stemCrc32": null,
+  "audioSha256": null
+}

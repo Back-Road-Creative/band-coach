@@ -248,7 +248,7 @@ test('level 16: right hand wrong (second note not near the midpoint) fails namin
         await page.waitFor("document.getElementById('feedback').className === 'no'", 5000);
         const msg = await page.evaluate("document.getElementById('feedback').textContent");
         const last = await page.evaluate('window.__coach.cur().pair.last');
-        if (page.exceptions.length) return { ok: false, error: 'page exceptions: ' + JSON.stringify(page.exceptions) };
+        if (page.exceptions.length) return { ok: false, exceptions: page.exceptions.slice() };
         if (!/right hand/i.test(msg)) return { ok: false, error: 'message did not name the right hand: ' + msg };
         if (last.rh !== 'fail' || last.lh !== 'pass') return { ok: false, error: 'unexpected pair.last: ' + JSON.stringify(last) };
         return { ok: true };
@@ -284,7 +284,7 @@ test('level 16: left hand late fails naming the left hand, without failing the r
         await page.waitFor("document.getElementById('feedback').className === 'no'", 5000);
         const msg = await page.evaluate("document.getElementById('feedback').textContent");
         const last = await page.evaluate('window.__coach.cur().pair.last');
-        if (page.exceptions.length) return { ok: false, error: 'page exceptions: ' + JSON.stringify(page.exceptions) };
+        if (page.exceptions.length) return { ok: false, exceptions: page.exceptions.slice() };
         if (!/left hand/i.test(msg)) return { ok: false, error: 'message did not name the left hand: ' + msg };
         if (last.lh !== 'fail' || last.rh === 'fail') return { ok: false, error: 'unexpected pair.last: ' + JSON.stringify(last) };
         return { ok: true };
@@ -327,7 +327,7 @@ test('level 16: a full split-rhythm pass', async (t) => {
 
         const events = await page.evaluate('window.__coach.db().events');
         const last = events[events.length - 1];
-        if (page.exceptions.length) return { ok: false, error: 'page exceptions: ' + JSON.stringify(page.exceptions) };
+        if (page.exceptions.length) return { ok: false, exceptions: page.exceptions.slice() };
         if (!/^j\dd$/.test(last.skill) || last.assistance !== 'none') return { ok: false, error: 'unexpected last event: ' + JSON.stringify(last) };
         return { ok: true };
       } finally {
@@ -373,7 +373,7 @@ test('level 16: a right-hand tap-and-release before the bass is pressed does not
 
         await page.waitFor("document.getElementById('feedback').className === 'ok'", 5000);
         await page.waitFor('window.__coach.task() && window.__coach.task().done', 5000);
-        if (page.exceptions.length) return { ok: false, error: 'page exceptions: ' + JSON.stringify(page.exceptions) };
+        if (page.exceptions.length) return { ok: false, exceptions: page.exceptions.slice() };
         return { ok: true };
       } finally {
         await page.close();
@@ -419,7 +419,7 @@ test('level 16: a left-hand tap-and-release before the real attempt does not sou
 
         await page.waitFor("document.getElementById('feedback').className === 'ok'", 5000);
         await page.waitFor('window.__coach.task() && window.__coach.task().done', 5000);
-        if (page.exceptions.length) return { ok: false, error: 'page exceptions: ' + JSON.stringify(page.exceptions) };
+        if (page.exceptions.length) return { ok: false, exceptions: page.exceptions.slice() };
         return { ok: true };
       } finally {
         await page.close();

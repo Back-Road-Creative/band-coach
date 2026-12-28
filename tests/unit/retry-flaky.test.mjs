@@ -101,3 +101,50 @@ test('retryFlaky: a discarded attempt leaves a line in node --test output even w
     assert.match(out, /attempt 1[^\n]*spread 47 cents/, `the log carries the discarded attempt's own detail (${reporter}):\n${out}`);
   }
 });
+
+// A page exception is never the runner's doing. Before this rule an attempt that hit one was
+// discarded like a late timer, and a clean second attempt turned the run green with the exception
+// gone from the record (seven call sites returned `{ ok: false, error: 'page exceptions: ...' }`,
+// and the rest read `exceptions` only off the attempt they accepted).
+test('retryFlaky: an attempt that carries page exceptions is not retried', async () => {
+  let calls = 0;
+  await assert.rejects(
+    retryFlaky({
+      what: 'a measurement whose page threw',
+      attempt: () => { calls++; return { ok: calls > 1, exceptions: calls === 1 ? ['TypeError: x is undefined'] : [] }; },
+      accept: (r) => r.ok,
+    }),
+    (err) => {
+      assert.match(err.message, /a measurement whose page threw/);
+      assert.match(err.message, /page exception/);
+      assert.match(err.message, /TypeError: x is undefined/);
+      return true;
+    },
+  );
+  assert.equal(calls, 1, 'no second attempt after a page exception');
+});
+
+test('retryFlaky: an accepted attempt that carries page exceptions fails too', async () => {
+  await assert.rejects(
+    retryFlaky({ what: 'a pass with an exception', attempt: () => ({ ok: true, exceptions: ['boom'] }), accept: (r) => r.ok }),
+    /page exception.*boom/s,
+  );
+});
+
+test('retryFlaky: an empty exceptions list changes nothing', async () => {
+  let calls = 0;
+  const out = await retryFlaky({ what: 'clean', attempt: () => { calls++; return { ok: calls === 2, exceptions: [] }; }, accept: (r) => r.ok });
+  assert.equal(calls, 2);
+  assert.equal(out.ok, true);
+});
+
+test('no retried attempt turns a page exception into a result that can be discarded', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  for (const dir of ['../characterization/', '../unit/']) {
+    for (const f of readdirSync(new URL(dir, import.meta.url)).filter((n) => n.endsWith('.test.mjs') && n !== 'retry-flaky.test.mjs')) {
+      const text = readFileSync(new URL(dir + f, import.meta.url), 'utf8');
+      if (!text.includes('retryFlaky(')) continue;
+      assert.doesNotMatch(text, /ok: false, (error|reason):[^\n]*exceptions/i, `${f}: return the attempt's page exceptions as \`exceptions\` (retryFlaky fails on them) instead of a retryable failure`);
+    }
+  }
+});

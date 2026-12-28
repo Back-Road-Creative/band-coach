@@ -4,7 +4,7 @@
 // row, the key under it and the line naming the newest mark. A timed step keeps "On time".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CUES, GM_NOTE, H4, btn, openDrumSong, toTurn, countedIn } from '../helpers/drum-play.mjs';
+import { CUES, GM_NOTE, H4, btn, openDrumSong, toTurn, countedIn, stampOnBeat } from '../helpers/drum-play.mjs';
 
 const hit = (...pieces) => `(${pieces.map((p) => `window.__coach.songsNote(${GM_NOTE[p]}, true)`).join(', ')})`;
 const WORDS = `(() => {
@@ -50,7 +50,7 @@ test('under Wait for me a held cue played right is marked "Right"; without it, "
     await page.evaluate(`${btn('Your turn')}.click()`);
     await countedIn(page);
     // Stamped on the first beat itself, so a busy machine cannot make it late.
-    await page.evaluate(`(${CUES[0].map((p) => `window.__coach.songsNoteAt(${GM_NOTE[p]}, 0, true)`).join(', ')})`);
+    await stampOnBeat(page, CUES[0], 0);
     await page.waitFor("(document.querySelector('.panel-songs-mark-last') || {}).textContent", 3000);
     const words = await page.evaluate(WORDS);
     const want = waitForMe ? 'Right' : 'On time';
@@ -59,4 +59,28 @@ test('under Wait for me a held cue played right is marked "Right"; without it, "
     assert.equal(words.first, 'Note 1: ' + want, 'wait ' + waitForMe);
     assert.deepEqual(page.exceptions, []);
   }
+});
+
+// Issue 719 (the weekly run on Chrome beta, 2026-12-28: 'Extra' !== 'On time' in the test above).
+// The live marks judge only the hits the audio clock has reached, as a real hit always is; a hit
+// stamped ahead of the clock is no cue's hit yet, so the line naming the newest mark reads "Extra"
+// until the clock gets there. The app starts listening on a timer, and the audio clock can be a few
+// milliseconds behind it, so a test that stamped a hit on beat one the moment listening began could
+// read that "Extra". stampOnBeat waits for the clock first. Here the hit is on the second beat, half
+// a second ahead of the clock when it is asked for, so without that wait this fails every time.
+test('a hit stamped on a beat is marked once the audio clock reaches that beat, never as an extra', async (t) => {
+  const page = await openDrumSong(t, { mode: 'rehearse', midi: true });
+  await toTurn(page);
+  await page.evaluate(`${btn('Your turn')}.click()`);
+  await countedIn(page);
+  for (const pieces of CUES) await page.evaluate(hit(...pieces));
+  await page.evaluate(`${btn('Stop and check')}.click()`);
+  await page.waitFor(`!(${H4}).startsWith('Play the drums in order')`, 8000);
+  await toTurn(page);
+  await page.evaluate(`${btn('Your turn')}.click()`);
+  await countedIn(page);
+  await stampOnBeat(page, CUES[1], 0.5);
+  await page.waitFor("(document.querySelector('.panel-songs-mark-last') || {}).textContent", 3000);
+  assert.equal((await page.evaluate(WORDS)).last, 'On time');
+  assert.deepEqual(page.exceptions, []);
 });
