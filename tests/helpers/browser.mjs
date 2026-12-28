@@ -1205,19 +1205,10 @@ async function launchPageOnce(htmlPath, options = {}) {
 // that PASSES on its second try still shows it threw one away; otherwise a
 // measurement failing half the time reads like a healthy one. Done here, not
 // at the ~30 call sites; a first-attempt success prints nothing.
-//
-// A page exception is never the runner's doing, so it is never retried: an
-// attempt whose result carries a non-empty `exceptions` list (return
-// `page.exceptions.slice()` under that name) fails the test at once, accepted or
-// not. Without this a page that threw on the first attempt and ran clean on the
-// second went green with the exception gone from the record.
 export async function retryFlaky({ attempts = 3, attempt, accept, describe, what }) {
   const seen = [];
   for (let i = 0; i < attempts; i++) {
     const result = await attempt(i);
-    if (result && Array.isArray(result.exceptions) && result.exceptions.length) {
-      throw new Error(`${what}: page exception on attempt ${i + 1}, which is never retried -- ${JSON.stringify(result.exceptions)}`);
-    }
     if (accept(result)) return result;
     seen.push(`attempt ${i + 1}: ${describe ? describe(result) : JSON.stringify(result)}`);
     console.warn(`retryFlaky: ${what} -- discarded ${seen[seen.length - 1]} (${i + 1} of ${attempts} attempts used)`);

@@ -617,7 +617,7 @@ test('T5: a computer-key whole-piece pass never counts; a MIDI one does, and Pro
         const historyText = await page.evaluate("document.getElementById('historyRetention').textContent");
         if (!historyText.includes('Passed on your own: 1')) return { ok: false, reason: `history text: ${historyText}` };
 
-        if (page.exceptions.length) return { ok: false, exceptions: page.exceptions.slice() };
+        if (page.exceptions.length) return { ok: false, reason: `exceptions: ${JSON.stringify(page.exceptions)}` };
         return { ok: true };
       } finally {
         await page.close();

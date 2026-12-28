@@ -36,9 +36,6 @@ export const FAKE_MIDI_INIT = `
       id: id, name: name, manufacturer: 'Fake Instruments', type: 'input',
       state: state || 'connected', connection: 'closed',
       onmidimessage: null,
-      // A real MIDIInput is an EventTarget too: a second listener hears the same messages.
-      __listeners: [],
-      addEventListener: function (type, fn) { if (type === 'midimessage') this.__listeners.push(fn); },
       open: function () {
         const self = this;
         const ok = window.__midiOpenResults.has(id) ? window.__midiOpenResults.get(id) : true;
@@ -80,7 +77,6 @@ export const FAKE_MIDI_INIT = `
     const targets = [input];
     window.__midiAccesses.forEach(function (a) { const v = a.__views.get(input); if (v) targets.push(v); });
     targets.forEach(function (port) { if (port.onmidimessage) port.onmidimessage(timeStamp === undefined ? { data: new Uint8Array(bytes) } : { data: new Uint8Array(bytes), timeStamp: timeStamp }); });
-    input.__listeners.forEach(function (fn) { fn({ data: new Uint8Array(bytes) }); });
   };
   window.__midiSetOpenResult = function (id, ok) { window.__midiOpenResults.set(id, ok); };
   window.__midiReject = function () { window.__midiRejectNext = true; };

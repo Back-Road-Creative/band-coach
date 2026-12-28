@@ -318,12 +318,6 @@ Six kinds of tests live under `tests/`:
   leave the other's data alone. `BAND_COACH_PREVIEW_SITE=<dir>` makes it drive an assembled site
   instead (live at the root, `preview/` inside, as `pages.yml` uploads it), such as the rebuilt
   released live part beside a preview.
-- The preview's Run sheet (below, "Run sheet and test song"): `tests/unit/run-sheet.test.mjs` holds
-  the rows and the copied text; `tests/characterization/run-sheet.test.mjs` drives the screen on a
-  preview served from a loopback address (device rows, saving, Copy results, each Ready check line
-  with and without a fake kit and microphone, Load test song); `tests/unit/test-song-lib.test.mjs`
-  and `tests/unit/test-song-build.test.mjs` make the test song from made-up stems and measure its
-  chart; `tests/release/run-sheet-excluded.test.mjs` proves the release file carries none of it.
 
 Some npm setups run with `ignore-scripts` on (check `npm config get ignore-scripts`), which skips
 `pretest`/`posttest` entirely — run `npm run build`, `npm test`, and `npm run gate` as separate
@@ -2168,12 +2162,6 @@ has no Windows machine of its own, and the Microsoft Store re-signs whatever you
 so no paid signing certificate is needed). It's a separate `package.json` under `store/` — the
 app itself gains no new dependency. See `store/README.md` for how to get your app's identity from
 Partner Center, run the `store-package` workflow, and submit the resulting `.appx`.
-
-To try the Windows app on your own PC, a manual `store-package` run also makes
-`band-coach-windows-test.zip`: extract it and double-click **Install Band Coach test.cmd**. It
-installs beside the Store app as "Band Coach Test" and needs nothing installed first
-(`store/README.md`, "Trying the Windows app on your own PC").
-
 ## Phone copy
 
 Band Coach is also published as an installable web app ("Add to Home Screen") at
@@ -2240,44 +2228,8 @@ The live copy at `/band-coach/` is unchanged by a push to `main`: the workflow r
 release that is live now from its tag, checks that its page is the published `band-coach.html`
 byte for byte and that every file equals what the live site serves, and keeps the live
 `version.json` as served (`build/live-site.mjs`). Only a release tag changes the live copy.
-
-#### Run sheet and test song
-
-The preview, and only the preview, has a **Run sheet** button in its PREVIEW strip
-([docs/real-use-run-sheet.md](docs/real-use-run-sheet.md)): the release's nine real-use rows on one
-screen, for whoever runs them on real hardware.
-
-- It shows the rows for the device it is open on (PC Chrome, a phone, or the Windows app; one tap
-  switches), each with its step, what counts as a pass, Pass / Fail and a one-line note. Answers are
-  kept in the preview's own storage (`bcpreview.runsheet`).
-- A **Ready check** on top: the commit, the MIDI device and whether its pads are learned, the
-  microphone, a headphones reminder, and the test song. Each line is green or says what to do.
-- **Copy results** (and **Share results** where the browser has it) copies the text shown: each
-  answered row under its exact name from `docs/required-real-use-rows.json`, Pass or Fail, the note
-  and the date, with the commit, the browser and device, and for K3 the saved pad list and what the
-  hi-hat pedal sent. `src/core/run-sheet.js` holds the rows and that text.
-- **Load test song** (then **Open test song**, which opens it as a drum lesson) adds one song with a drum chart and its recording as the backing track:
-  "Extraordinary", from Extraordinary by Tom McKenzie, CC BY 4.0 (AlbumDB,
-  <https://zenodo.org/records/19683001>). The recording is not in the page. `npm run preview` writes it
-  beside the page as `dist/preview/test-song/extraordinary.wav` (the album's stems summed to mono,
-  32 kHz, 16-bit WAV, about 7 MB, made in Node with no outside tool) with `song.json`: the chart,
-  the beats, the credit and the measured distance between the chart's kicks and snares and the drum
-  stems. `build/test-song.mjs` reuses the copy the preview already publishes when this version of
-  the code made it, and otherwise fetches only that song's stems from Zenodo by range requests,
-  checked against `build/test-song.pin.json`. A song that cannot be fetched never fails the build:
-  the preview is published without it and its Ready check says so. `BAND_COACH_TEST_SONG=off` skips
-  it; `BAND_COACH_TEST_SONG_STEMS=<folder>` builds it from local stem files.
-- `node build/build.mjs --test-app` writes the same page for a Windows **test** build:
-  `dist/test-app/band-coach.html` and `dist/test-app/test-song/`, to sit side by side in the app's
-  folder. Never use it for a Store submission.
-
-None of this is in the released file: `src/app.js` mounts the Run sheet only under the preview
-build flag, and `tests/release/run-sheet-excluded.test.mjs` fails if any of its code, words or the
-test song's name reaches `dist/release/band-coach.html`. The timing check passes only when the mean
-distance is under 30 ms and clearly better than hits placed at random would score. What has NOT
-been checked: the fetch from Zenodo and the chart made from the real stems have not run yet (tests
-use made-up stems), and the Run sheet has not been opened in the packaged Windows app on Windows or
-on a real phone. The test-app page and its song did load in the shell's own Electron on Linux.
+[docs/real-use-run-sheet.md](docs/real-use-run-sheet.md) is the 15-minute sheet for running the
+release's real-use rows on the preview.
 
 ## Releasing
 
@@ -2290,23 +2242,13 @@ https://github.com/Back-Road-Creative/band-coach/releases/latest/download/band-c
 
 To cut a release:
 
-1. Bump `"version"` in `package.json` (and `package-lock.json`), add that version's one-line note to
-   `docs/release-notes.json` (`"X.Y.Z": "..."`), and cut CHANGELOG's "Unreleased" into that version's
-   section. Merging this to `main` changes nothing a learner sees: the live site is rebuilt from the
-   last release's tag, and the preview of `main` never offers an update.
-2. Rehearse: **Actions → release → Run workflow** on the commit. This dry run builds, runs the whole
-   suite and the time alarm and publishes nothing. If the commit's `ci.yml` run or the acceptance
-   record is not ready, it says in its summary what a tag would be refused for and carries on; a
-   tag still stops there.
-3. Record the candidate in [docs/release-acceptance-record.md](docs/release-acceptance-record.md), in
-   a commit that changes only `docs/`: the candidate's sha, its automated rows, and the real-use
-   rows (`node build/record-results.mjs <the Run sheet's copied results>` writes those).
-4. Tag that commit `vX.Y.Z` (matching the version exactly) and push the tag.
-5. Watch the `release-consistency` run (**Actions → release-consistency**); it starts once `release.yml`
+1. Bump `"version"` in `package.json`, and add that version's one-line note to `docs/release-notes.json` (`"X.Y.Z": "..."`).
+2. Tag the commit `vX.Y.Z` (matching that version exactly) and push the tag.
+3. Watch the `release-consistency` run (**Actions → release-consistency**); it starts once `release.yml`
    has finished for the tag and must pass.
-6. File the manual Partner Center submission through the `Store submission for vX.Y.Z` issue that
+4. File the manual Partner Center submission through the `Store submission for vX.Y.Z` issue that
    run opens.
-7. Do the [five-minute human check](#before-announcing-a-release-a-five-minute-human-check) before
+5. Do the [five-minute human check](#before-announcing-a-release-a-five-minute-human-check) before
    announcing the release.
 
 Before tagging, add that version's one-line plain-text note to `docs/release-notes.json` (`"X.Y.Z": "..."`). The Pages build copies it into `version.json`, and the Settings update check shows it under "What's new" to a learner whose copy is behind. A version with no entry simply shows no note.

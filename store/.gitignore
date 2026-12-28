@@ -1,11 +1,6 @@
 node_modules/
 app/
 release/
-release-test/
-app-test/
-test-zip/
-band-coach-windows-test.zip
 electron-builder.generated.json
-electron-builder.test.generated.json
 models/
 s1/

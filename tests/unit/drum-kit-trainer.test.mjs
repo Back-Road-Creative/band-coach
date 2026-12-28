@@ -8,7 +8,6 @@ import assert from 'node:assert/strict';
 import { HTML_PATH } from '../helpers/html-path.mjs';
 import { launchPage } from '../helpers/browser.mjs';
 import { FAKE_MIDI_INIT, midiAddPort } from '../helpers/fake-midi.mjs';
-import { whenBarJudged } from '../helpers/bar-judged.mjs';
 import { PIECES, TRAINER_LEVELS } from '../../src/instruments/drum-kit.js';
 
 const KEY = Object.fromEntries(PIECES.map(p => [p.id, p.key]));
@@ -39,7 +38,8 @@ async function keyAt(page, key, at) {
 }
 
 async function judged(page) {
-  return whenBarJudged(page, "({ failed: window.__coach.task().els[0].failed, say: document.getElementById('feedback').textContent, cls: document.getElementById('feedback').className, coach: document.getElementById('coach').textContent })");
+  await page.waitFor('window.__coach.bar().judged', 20000);
+  return page.evaluate("({ failed: window.__coach.task().els[0].failed, say: document.getElementById('feedback').textContent, cls: document.getElementById('feedback').className, coach: document.getElementById('coach').textContent })");
 }
 
 test('the drum kit is an instrument you can pick, with keys, MIDI and clicks in its help text', async (t) => {

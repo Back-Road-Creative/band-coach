@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { HTML_PATH } from '../helpers/html-path.mjs';
 import { launchPage } from '../helpers/browser.mjs';
 import { FAKE_MIDI_INIT, midiAddPort } from '../helpers/fake-midi.mjs';
-import { whenBarJudged } from '../helpers/bar-judged.mjs';
 
 const DEVICE = 'Test E-kit';
 // Level 1: tick 2 is the closed hi-hat bar and tick 4 the open hi-hat bar.
@@ -22,7 +21,8 @@ async function bar(t, kit, tick, notePerOnset) {
   const onsets = await page.evaluate('window.__coach.bar().onsets');
   const list = onsets.flatMap(o => notePerOnset.map(note => ({ note, at: o.t })));
   await page.evaluate(`(function () { ${JSON.stringify(list)}.forEach(function (x) { const fire = function () { if (window.__coach.audioNow() >= x.at) window.__midiSend('kit', [0x99, x.note, 100]); else setTimeout(fire, 4); }; fire(); }); })()`);
-  return whenBarJudged(page, "({ failed: window.__coach.task().els[0].failed, say: document.getElementById('feedback').textContent })");
+  await page.waitFor('window.__coach.bar().judged', 20000);
+  return page.evaluate("({ failed: window.__coach.task().els[0].failed, say: document.getElementById('feedback').textContent })");
 }
 const SHARED = { midiMaps: { [DEVICE]: { 60: 'hihat-closed' } }, hatShared: { [DEVICE]: 60 } };
 const SEPARATE = { midiMaps: { [DEVICE]: { 60: 'hihat-closed', 61: 'hihat-open' } } };

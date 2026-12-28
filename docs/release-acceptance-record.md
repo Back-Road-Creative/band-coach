@@ -44,13 +44,7 @@ The Automated row quotes the `band-coach.html.evidence.json` that `npm run stage
    ([windows-lane.md](windows-lane.md)) is skipped by hand only when the candidate's "Windows
    lane" row names a passing run on the same sha256 as the candidate artifact: the lane's JSON
    report, the sha256 it checked, and each scenario's verdict.
-5. **The real-use rows.** Every row named in [required-real-use-rows.json](required-real-use-rows.json),
-   run on the candidate ([real-use-run-sheet.md](real-use-run-sheet.md)). The Run sheet's **Copy
-   results** text goes in with `node build/record-results.mjs <one file per device>`, which writes
-   each row as "Pass. note. Copy tested, where, date." and says which rows are still without a
-   result; `--row "<name>=<result>"` adds a row the sheet does not carry (S1). It refuses results
-   run on a commit the candidate section does not name.
-6. **Reviewer and date.** The person signing, and when. An unsigned record is a draft.
+5. **Reviewer and date.** The person signing, and when. An unsigned record is a draft.
 
 ## Candidate: main after the September 2026 refactor waves
 
@@ -261,52 +255,6 @@ The `e4b6fb5` section above is kept as it stood at `4f0f210`. Four statements in
 | Windows lane | W1 PASS, W2 PASS, W3 PASS (after deploy), W4 PASS, W5 PASS, W6 PASS, W7 PASS. Run from WSL on Windows (Chrome/156.0.8078.49, Node v24.19.0) against the staged file, sha256 `e3435bbdb4e175af9fd2c4b2d06e66254595276855fc7546b06657e9ac99f68d` (the lane checked it), lane scripts at `3bdf2ef`, `--expect-version 1.12.4`. Report `.data/worktrees/bc-logs/cand-3bdf2ef2-winlane.json`, sha256 `3c1ea62c111e8ff04eed1ebdace8810ffbf28c268a094a05aff72a1dfe1de20c`. W3 failed because the update check compares with the published `version.json`, which says 1.12.3 until the v1.12.4 tag deploys Pages ("the app names version 1.12.3, not the 1.12.4 expected"), the same cause as at `1aa156f` and `a74a860`. Post-deploy gate, before announcing: after Pages serves `version.json` 1.12.4, rerun W3 on this file (`--only W3 --expect-version 1.12.4`) and add the result here in a docs commit. The attended scenarios K1, K2 and G1 were not run. Post-deploy, 2026-11-08 UTC: the v1.12.4 tag (on `0704003`, the docs commit of #702 after this record) deployed Pages, and `version.json` says 1.12.4. W3 rerun (`--only W3 --expect-version 1.12.4`, Chrome/156.0.8078.49, Node v24.19.0) on the staged file, sha256 `e3435bbdb4e175af9fd2c4b2d06e66254595276855fc7546b06657e9ac99f68d` (the lane checked it), which is the same as the published release asset (downloaded and hashed). Report `.data/worktrees/bc-logs/cand-3bdf2ef2-w3-postdeploy.json`, sha256 `c8bcce8ad0ca799ab0449a8eb9a747dcfd401134c8bebc819bb1fb71be0982e4`: W3 PASS, "the app says it runs the latest version (1.12.4)"; offline not covered. Release runs for the tag: release 42478641082, pages 42478641114, store-package 42478641103 (WACK overall result: PASS) and release-consistency 42481422055, all success; the Store submission is #703. |
 | Manual runs | **device-only: not run for this file. README steps 2, 3, 4, 7 and 8 need a real MIDI keyboard, a microphone and instrument, a kit and a phone; no person has run them on any build of this release, and this record does not say the maintainer chose to tag without them.** [hand-test.md](hand-test.md) is not filled in. What a person could check that this release changes: on a real e-kit with the mic on, a sound before the first MIDI hit no longer shifts a Songs drum try (#691, tested only with a stubbed kit and a fake mic); restoring a large real backup (#693, timed only with tiny generated songs in Chromium by the 2026-11-07 audit close-out probe: 100 songs in 117 ms, against 10,037 ms before); opening a real band pack, `.mxl` or `.gp` file from another program now that zip checksums are checked (#700, checked on four real fixtures only). Still not run on any build since v1.12.2: "Stop playing" on a real MIDI keyboard (#665). |
 | Unresolved limitations | A zip whose writer stores a wrong or zero checksum is now refused as damaged (#700); the checksum catches damage, not deliberate tampering. XML references XML forbids but JavaScript accepts (`&#0;`, lone surrogates) are still decoded (#699). A mid-tune ABC `M:` or `Q:` is still warned about and ignored (#695). A MIDI file with more than 2000 tempo changes plays at its first tempo, with a warning (README "Supported files"). The release note does not mention #699 (an error message) or the code moves in #692, #696 and #698. Carried from `1aa156f`, not changed since: everything in that row. |
-| Reviewer / date | _unsigned_ |
-
-## Candidate: v1.13.0, drafted 2026-12-28, candidate not yet recorded
-
-Drafted before the candidate exists, so that the release needs only the real-use results. Every row
-marked **open** is unfinished on purpose: `build/check-acceptance-record.mjs` refuses a tag until
-none is left. To finish it, in two commits (the tag goes on the second):
-
-1. **The candidate.** Merge the release pull request. The merge commit on `main` is the candidate:
-   wait for its `ci.yml` run and its preview (the footer of `/band-coach/preview/` names it), start
-   `store-package` on it with **real_song** ticked, and run the rows on those copies
-   ([real-use-run-sheet.md](real-use-run-sheet.md)).
-2. **The record.** In one commit that changes only `docs/` ("docs(release): record the v1.13.0
-   candidate"): put the candidate's sha in this heading and in the Commit row, fill the Candidate
-   artifact, Automated checks and Windows lane rows, and write the real-use rows with
-   `node build/record-results.mjs pc.txt phone.txt windows.txt --row "S1: packaged app separates a real song on a Windows machine=Pass. <run link>, <numbers>."`
-   (each file is one press of the Run sheet's **Copy results**). Then
-   `node build/check-acceptance-record.mjs docs/release-acceptance-record.md <that commit>` must
-   pass. Tag that commit `v1.13.0`. Any change outside `docs/` after the candidate makes this record
-   stale: the rows are then run again on the new candidate.
-
-No older commit is named in this section on purpose: the check reads every hash here as a possible
-candidate.
-
-| Field | Value |
-|---|---|
-| Commit | **open**: the merge commit of the release pull request on `main`; not known until it is merged. Replace this cell with its full sha (step 2 above). |
-| Last published release | `v1.12.4`, published 2026-11-08T12:40:57Z; the release's `band-coach.html` asset is 806,770 bytes, sha256 `e3435bbdb4e175af9fd2c4b2d06e66254595276855fc7546b06657e9ac99f68d` (GitHub's digest for the asset, read 2026-12-28; the same hash the v1.12.4 record above staged). |
-| Candidate artifact | **open**: `npm run stage` at the candidate; record the sha256 and size of `dist/release/band-coach.html`, and the same figures from the candidate's CI release lane ("acceptance html ... sha256"). |
-| Platforms | As README 'Browser and device support': headless Chromium in CI on every commit (the weekly run adds Chrome beta); windowed Chrome on Windows only through the Windows lane and the real-use rows below; Firefox and Safari untested; phone sizes emulated only, real phones untested beyond the real-use rows below. |
-| Inputs | As README 'Browser and device support': computer keys, on-screen keys, a stubbed MIDI keyboard, a stubbed MIDI kit and a fake microphone in CI; real MIDI keyboards, e-kits and instruments through a real microphone untested beyond the hardware of the real-use rows below. |
-| Content | As README 'Beginner pathway status': every row's content review is provisional (no reviewer yet). |
-| Dependencies | Node 22 (`engines`: `>=22`). `npm audit` at the repo root, 2026-12-28: found 0 vulnerabilities; axe-core 4.14.1, esbuild 0.28.2 (dev only; the shipped file carries nothing from `node_modules`). Store package: Electron 45.8.2, electron-builder 26.18.0, onnxruntime-node 1.31.1. `npm audit` in `store/`, 2026-12-28, reports advisories in electron-builder's own build-time dependencies (minimatch, semver; its fix is a breaking electron-builder change); they run on the build machine and are not in the package. |
-| Automated checks | **open**: the candidate's `ci.yml` run on `main` (run and job ids, the development and release pass lines, the release file's bytes and sha256). The release pull request's own CI is not the candidate's. |
-| Windows lane | **open**: run the lane on the staged candidate file (`--expect-version 1.13.0`) and record W1 to W7 with the report's sha256. W3 reads the published `version.json`, which says 1.12.4 until the tag deploys, so it is expected to fail before the tag and is rerun after (as for v1.12.4). |
-| Manual runs | **open**: README "Before announcing a release: a five-minute human check", steps 2, 3, 4, 7 and 8, on the candidate's staged file. Fill [hand-test.md](hand-test.md); if the release goes out without them, this row is marked device-only with the steps that wait for the person, as the v1.12.4 record did. |
-| W8 backing track in real Chrome | **open**: not run yet. PC, real Chrome, the preview of main at the candidate. |
-| K3 real kit along a backing track | **open**: not run yet. PC, real Chrome, the e-kit over MIDI, headphones. |
-| G2 real guitar strum-along | **open**: not run yet. Phone, the preview, a real guitar. |
-| Hand check: backing track and strum-along | **open**: not run yet. Windows app test build (`band-coach-windows-test.zip` from the candidate's `store-package` run). |
-| S1: packaged app separates a real song on a Windows machine | **open**: not run yet. No device needed: Actions, `store-package`, Run workflow on the candidate with **real_song** ticked; record the run link and the numbers it prints with `--row`. |
-| Hand check: muted part | **open**: not run yet. Windows app test build (`band-coach-windows-test.zip` from the candidate's `store-package` run). |
-| P1 drums: which pad next, within five seconds | **open**: not run yet. PC, real Chrome, the preview. |
-| P2 guitar: which string and fret next, within five seconds | **open**: not run yet. Phone, the preview. |
-| P3 Wait for me never held on a note you had played | **open**: not run yet. Two halves: drums on the PC, guitar on the phone. Both must be in. |
-| Unresolved limitations | From the README at this draft, none of it tried on real hardware before the rows above: strum-along has had no real guitar, microphone or keyboard ("Strum-along"); backing tracks have had no real band recording, no real kit or guitar played along and no Bluetooth headphones ("Backing tracks"); a drafted drum chart is tested on synthesized drums only; the muted track has not been judged by ear on a Windows PC ("Mute a part"). The Windows test zip's install is proven on a hosted runner that is already an administrator: the consent prompt, SmartScreen on a downloaded file and a PC whose user is not an administrator are unchecked (`store/README.md`). Eleven test files still retry a measurement a busy runner can spoil (`docs/ci.md`, "Retried tests"). The changelog's 1.13.0 heading has no date. Carried from the v1.12.4 record, not changed since: everything in its row. |
 | Reviewer / date | _unsigned_ |
 
 ## D2 / E9 evidence ledger
