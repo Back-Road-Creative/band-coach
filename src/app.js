@@ -70,7 +70,7 @@ import { stringIndexOf, stringItemTarget, rowFromTop, stringLabel, flipX } from 
 import { HIT_MS, HIT_MS_TIGHT, timingVerdict } from './core/timing-windows.js';
 import { VERDICTS } from './core/verdicts.js';
 import { renderKitSetup, LEARN_QUIET_MS } from './ui/kit-setup.js';
-import { kitNoteFor, deviceKey, hatSharedNote, hatPartner, pedalCc4Only, isMidiKit, sanitizeKitPrefs } from './instruments/how/kit-presets.js';
+import { kitNoteFor, deviceKey, hatSharedNote, hatPartner, pedalCc4Only, isMidiKit, sanitizeKitPrefs, kitLearned } from './instruments/how/kit-presets.js';
 import { kitFrame, kitRegions, kitLayout, kitLines, pieceIcon, pieceAt, THRONE } from './instruments/how/drum-kit.js';
 import { layoutPercussionMeasure } from './notation/percussion.js';
 import { songFor, KBD_SONG_SKILL_MAP } from './instruments/kbd-songs.js';
@@ -2227,7 +2227,7 @@ import { register as registerPathway } from './ui/pathway.js';
   $('tuneDriftSkip').addEventListener('click', () => { $('tuneDrift').hidden = true; });
   function startSession() {
     if (askInstrumentFirst()) return;
-    $('tuneFirst').hidden = true; $('tuneDrift').hidden = true; driftCents = []; driftAsked = false; $('inputProof').hidden = true; $('kitAsk').hidden = true;
+    $('tuneFirst').hidden = true; $('tuneDrift').hidden = true; driftCents = []; driftAsked = false; $('inputProof').hidden = true; $('kitAsk').hidden = true; $('kitNew').hidden = true;
     document.body.classList.add('practising'); refreshModelClock(); ensureAudio(); sess = newSession(); kitRep = null; recent = []; streak = 0; errCount = 0; task = null; lastItem = null; lastInputAt = now(); chunk = 0; say('');
     // Session length E7c: the learner's own choice (DB.prefs.sessionMinutes,
     // 0 meaning no limit) sets today's target before the tired check below,
@@ -2435,7 +2435,7 @@ import { register as registerPathway } from './ui/pathway.js';
     const first = $('kitType'); if (first) first.focus({ preventScroll: true });
   }
   // Asked once, the first time drums are chosen; never blocks anything, Skip stores no type.
-  function refreshKitAsk() { $('kitAsk').hidden = !(instrumentChosen && !sess && MODS[mod] && MODS[mod].kit && !DB.prefs.kitAsked); } // out of the way during a session, back after it until answered
+  function refreshKitAsk() { refreshKitNew(); $('kitAsk').hidden = !(instrumentChosen && !sess && MODS[mod] && MODS[mod].kit && !DB.prefs.kitAsked && !kitNewDevice && currentDest() === 'practice'); } // on Practice only: above Songs it pushed the lesson down. One question at a time: a new MIDI kit's line (kitNew) goes first. Out of the way during a session, back after it until answered
   function answerKitAsk(type) {
     DB.prefs.kitAsked = true;
     if (type) { const kit = { ...(DB.prefs.kit || {}) }; delete kit.type; DB.prefs.kit = sanitizeKitPrefs(type === 'electronic' ? { ...kit, type } : kit); }
@@ -2467,6 +2467,21 @@ import { register as registerPathway } from './ui/pathway.js';
     // 13). Changing it clears the in-progress task so the next one is built
     // fresh under the new mode (buildLevelTask's frame loop rebuilds
     // automatically once task is null and playing), never a half-graded one.
+  // D5: an electronic kit whose pads were never learned is read as a microphone kit until its first hit (isMidiKit). With drums chosen
+  // and such a MIDI device connected, one line names it and offers Hit each pad. Shown once per device name: either button answers it
+  // (DB.prefs.kitDevicesSeen), and a device with learned pads never gets it.
+  let kitNewDevice = null;
+  function refreshKitNew() {
+    const box = $('kitNew'), seen = DB.prefs.kitDevicesSeen || [], on = instrumentChosen && !sess && MODS[mod] && MODS[mod].kit && (currentDest() === 'practice' || currentDest() === 'songs');
+    kitNewDevice = on ? (midiPorts.map(p => deviceKey(p.name)).find(n => n && !kitLearned(DB.prefs.kit, n) && seen.indexOf(n) < 0) || null) : null;
+    box.hidden = !kitNewDevice; if (kitNewDevice) $('kitNewText').textContent = t('kit.newDevice', { device: kitNewDevice });
+  }
+  function answerKitNew(learn) {
+    if (!kitNewDevice) return; DB.prefs.kitDevicesSeen = (DB.prefs.kitDevicesSeen || []).filter(n => n !== kitNewDevice).concat(kitNewDevice).slice(-16); save(); refreshKitAsk();
+    if (learn) { openKitSetup(); const b = $('kitLearn'); if (b) { b.click(); $('kitLearnStatus').scrollIntoView({ block: 'center' }); const stop = $('kitLearnStop'); if (stop) stop.focus({ preventScroll: true }); } }
+  }
+  $('kitNewLearn').addEventListener('click', () => answerKitNew(true));
+  $('kitNewLater').addEventListener('click', () => answerKitNew(false));
     // K2: at level 13, Both stays disabled and the shown value reads
     // effectiveHands() (never the raw, unrewritten preference) until
     // bothUnlocked() -- each hand alone actually PLAYED (a graded attempt,
@@ -2651,6 +2666,7 @@ import { register as registerPathway } from './ui/pathway.js';
   }
   $('midiDetailsBtn').addEventListener('click', function () { this.blur(); const el = $('midiDetails'); el.hidden = !el.hidden; if (!el.hidden) renderMidiDetails(); });
   // F13: "Set my keyboard's range" -- lowest key, then highest key, kept per keyboard name in DB.prefs.midiRange (src/core/midi-range.js).
+    refreshKitAsk();
   const midiDevName = input => input.name || 'MIDI device';
   function activeMidiRange() { const r = DB.prefs.midiRange || {}, names = [lastMidiName].concat(midiPorts.map(p => p.name)); for (const n of names) if (n && r[n]) return { name: n, range: r[n] }; return null; }
   const midiRangeText = r => t('range.line', { low: nname(r.low, true), high: nname(r.high, true), keys: rangeKeys(r) });
@@ -3316,7 +3332,7 @@ import { register as registerPathway } from './ui/pathway.js';
   function currentDest() { return !$('settingsView').hidden ? 'settings' : navDestFor(panels.current()); }
   function updateNavState() {
     const dest = currentDest();
-    document.querySelectorAll('#mainNav button[data-route]').forEach(b => { if (b.dataset.route === dest) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    document.querySelectorAll('#mainNav button[data-route]').forEach(b => { if (b.dataset.route === dest) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });    refreshKitAsk();
   }
   // routeTo() is the nav bar's only entry point: 'practice' closes whatever
   // panel is open, 'songs'/'progress' open the panel that destination maps
