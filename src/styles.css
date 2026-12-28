@@ -665,6 +665,9 @@
   .row { display: flex; flex-wrap: wrap; gap: 8px; }
 
   .side { display: flex; flex-direction: column; gap: 16px; }
+  /* A tool (Tuner, Capture a melody) hides the practice cards; its how-to takes their column so the right half of a desktop page is not empty. One column (a phone): not shown, the tool's own screen says enough. */
+  .tool-help { margin: 0; color: var(--muted); max-width: 52ch; line-height: 1.5; }
+  @media (max-width: 600px) { .tool-help { display: none; } }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
   /* R10 P2: sentence case, not letter-spaced uppercase -- "8 s per answer"
      read as "8 S PER ANSWER", which makes the unit unreadable. */

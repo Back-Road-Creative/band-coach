@@ -645,8 +645,8 @@ import { register as registerPathway } from './ui/pathway.js';
     ] };
   MOD_IDS.push('harp');
   const TOOLS = {
-    tuner: { name: 'Tuner', tag: 'tool', color: '#93a0bd', help: 'Tuner: press Set up input, then Connect microphone, pick your instrument, and play one open string at a time. The needle shows how far off you are; the string turns green when it has been in tune for a moment. Click a string to hear the note it should be.' },
-    capture: { name: 'Capture a melody', tag: 'tool', color: '#93a0bd', help: 'Capture: press Set up input, then Connect microphone, then Listen, and play, sing, hum or whistle a tune, or hold the microphone to a recording of one instrument playing one note at a time. It writes down the notes it hears, and you can turn them into a lesson on any instrument here. It hears one note at a time: it cannot pull separate parts out of a full band recording.' }
+    tuner: { name: 'Tuner', tag: 'tool', color: '#93a0bd', help: 'Tuner: press Connect microphone, pick your instrument, and play one open string at a time. The needle shows how far off you are; the string turns green when it has been in tune for a moment. Click a string to hear the note it should be.' },
+    capture: { name: 'Capture a melody', tag: 'tool', color: '#93a0bd', help: 'Capture: press Listen (it asks for your microphone the first time), and play, sing, hum or whistle a tune, or hold the microphone to a recording of one instrument playing one note at a time. It writes down the notes it hears, and you can turn them into a lesson on any instrument here. It hears one note at a time: it cannot pull separate parts out of a full band recording.' }
   };
   // 'ear' and 'rhy' are the two pseudo-mods declared above alongside MODS
   // (see the comment at MODS.ear/MODS.rhy) -- they run through the same
@@ -2144,8 +2144,12 @@ import { register as registerPathway } from './ui/pathway.js';
   function drawTuner(W, H) {
     const tg = TUNINGS[tunerKind][1], n = tg.length, st = tunerState || {}; rowRects = []; playRects = [];
     const activeIdx = tunerLock !== null ? tunerLock : st.selIdx;
-    if (n) tg.forEach((m, i) => { const y = H * 0.1 + i * (H * 0.8 / n), h = H * 0.8 / n - 8, ok = tuned[tunerKind + i], sel = i === activeIdx && st.phase && st.phase !== 'idle'; const playW = Math.min(Math.max(W * 0.05, 22 * cssK()), h); const rowW = W * 0.38 - playW - 10; rr(W * 0.05, y, W * 0.38, h, 8); g.fillStyle = ok ? '#5be08a' : sel ? '#2a3350' : '#121726'; g.fill(); g.fillStyle = ok ? '#04130a' : '#e9edf6'; let rowTxt = 'String ' + (n - i) + '   ' + nname(m, true) + (ok ? '   in tune' : '') + (tunerLock === i ? '   LOCKED' : ''), rfs = Math.min(H * 0.08, H * 0.34 / n); font(rfs); g.textAlign = 'left'; const rmax = W * 0.05 + rowW - W * 0.07 - 4; let rtw = g.measureText(rowTxt).width; if (ok && rtw > rmax && rfs * rmax / rtw < 9 * cssK()) { rowTxt = rowTxt.replace('   in tune', '   \u2713'); rtw = g.measureText(rowTxt).width; } if (rtw > rmax) font(rfs * rmax / rtw); g.fillText(rowTxt, W * 0.07, y + h * 0.62); g.fillStyle = '#93a0bd44'; rr(W * 0.05 + rowW + 8, y + 2, playW, h - 4, 6); g.fill(); g.fillStyle = '#e9edf6'; g.textAlign = 'center'; font(Math.min(H * 0.06, H * 0.28 / n)); g.fillText('♪', W * 0.05 + rowW + 8 + playW / 2, y + h * 0.6); rowRects.push({ x: W * 0.05, y: y, w: rowW, h: h, m: m, idx: i }); playRects.push({ x: W * 0.05 + rowW + 8, y: y + 2, w: playW, h: h - 4, m: m }); });
-    if (st.phase === 'idle' || st.midi === null || !micReady) { gauge(W * 0.45, H * 0.62, W * 0.5, null, !micReady ? 'press Connect microphone' : tunerLock !== null && n ? 'locked: play ' + nname(tg[tunerLock], true) : 'play one string'); return; }
+    if (n) tg.forEach((m, i) => { const y = H * 0.1 + i * (H * 0.8 / n), h = H * 0.8 / n - 8, ok = tuned[tunerKind + i], sel = i === activeIdx && st.phase && st.phase !== 'idle'; const playW = Math.min(Math.max(W * 0.05, 22 * cssK()), h); const rowW = W * 0.38 - playW - 10; rr(W * 0.05, y, W * 0.38, h, 8); g.fillStyle = ok ? '#5be08a' : sel ? '#2a3350' : '#121726'; g.fill(); g.fillStyle = ok ? '#04130a' : '#e9edf6'; const rfs = Math.min(H * 0.08, H * 0.34 / n), lock = tunerLock === i ? '   LOCKED' : '', rmax = W * 0.05 + rowW - W * 0.07 - 4; font(rfs); g.textAlign = 'left';
+      // The row's words never shrink under the text floor to fit: a narrow row says less instead ("in tune" becomes a tick, then "String" goes), and only a row too narrow even for that is scaled down.
+      const tries = ['String ' + (n - i) + '   ' + nname(m, true) + (ok ? '   in tune' : '') + lock, 'String ' + (n - i) + '   ' + nname(m, true) + (ok ? '   \u2713' : '') + lock, (n - i) + '  ' + nname(m, true) + (ok ? '  \u2713' : '') + lock.replace('   ', '  ')];
+      let rowTxt = null; for (const x of tries) { for (const px of [fpx(rfs), fpx(0)]) { setFont(px); if (g.measureText(x).width <= rmax) { rowTxt = x; break; } } if (rowTxt) break; } // each wording at the row's own size, then at the floor, before saying less
+      if (!rowTxt) { rowTxt = tries[2]; setFont(Math.floor(fpx(0) * rmax / g.measureText(rowTxt).width)); } g.fillText(rowTxt, W * 0.07, y + h * 0.62); g.fillStyle = '#93a0bd44'; rr(W * 0.05 + rowW + 8, y + 2, playW, h - 4, 6); g.fill(); g.fillStyle = '#e9edf6'; g.textAlign = 'center'; font(Math.min(H * 0.06, H * 0.28 / n)); g.fillText('♪', W * 0.05 + rowW + 8 + playW / 2, y + h * 0.6); rowRects.push({ x: W * 0.05, y: y, w: rowW, h: h, m: m, idx: i }); playRects.push({ x: W * 0.05 + rowW + 8, y: y + 2, w: playW, h: h - 4, m: m }); });
+    if (!st.phase || st.phase === 'idle' || st.midi === null || !micReady) { gauge(W * 0.45, H * 0.62, W * 0.5, null, !micReady ? 'press Connect microphone' : tunerLock !== null && n ? 'locked: play ' + nname(tg[tunerLock], true) : 'play one string'); return; }
     const target = st.targetMidi, c = st.cents, offScale = Math.abs(c) > 50;
     const label = (Math.abs(c) <= 5 ? 'in tune' : Math.round(Math.abs(c)) + ' cents ' + (c > 0 ? 'sharp, loosen it' : 'flat, tighten it')) + (offScale ? ' (off scale)' : '');
     // Age (ms since the last confident reading) fades the readout instead of
@@ -2161,7 +2165,7 @@ import { register as registerPathway } from './ui/pathway.js';
   }
   function drawCapture(W, H) {
     const ns = cap.notes; g.fillStyle = '#93a0bd'; font(H * 0.06, 600); g.textAlign = 'left';
-    if (!ns.length && !cap.on) { g.fillText(micReady ? 'Press Listen, then play or sing a tune, one note at a time.' : 'Press Set up input, then Connect microphone, then Listen.', W * 0.05, H * 0.5); return; }
+    if (!ns.length && !cap.on) { g.fillText('Press Listen, then play or sing a tune, one note at a time.', W * 0.05, H * 0.5, W * 0.9); return; }
     let lo = 127, hi = 0; ns.forEach(x => { lo = Math.min(lo, x.m); hi = Math.max(hi, x.m); }); if (!ns.length) { lo = 55; hi = 72; } lo -= 2; hi += 2; const T = Math.max(6, ns.length ? ns[ns.length - 1].t + ns[ns.length - 1].d : 0, cap.on ? now() - cap.start : 0), X = t => W * 0.08 + (W * 0.9) * t / T, Y = m => H * 0.9 - (H * 0.78) * (m - lo) / (hi - lo);
     for (let m = lo; m <= hi; m++) if (pc(m) === 0) { g.strokeStyle = '#252d47'; g.beginPath(); g.moveTo(W * 0.08, Y(m)); g.lineTo(W * 0.98, Y(m)); g.stroke(); g.fillText(nname(m, true), W * 0.01, Y(m) + 6); }
     ns.forEach(x => { rr(X(x.t), Y(x.m) - H * 0.02, Math.max(6, X(x.t + x.d) - X(x.t)), H * 0.04, 4); g.fillStyle = '#35c9c0'; g.fill(); if (DB.prefs.names && ns.length < 60) { g.fillStyle = '#e9edf6'; font(H * 0.04, 600); g.fillText(nname(x.m), X(x.t), Y(x.m) - H * 0.03); } });
@@ -2246,6 +2250,7 @@ import { register as registerPathway } from './ui/pathway.js';
       if (outcome) msg = t('coach.welcomePath', { text: outcome.value.text }) + (outcomeReviewed(outcome.id) ? '' : ' ' + t('review.unreviewed')) + ' ' + msg;
       pathwayLineShown = true;
     }
+    if (!MODS[mod]) return; // a tool (Tuner, Capture a melody) has no levels and no session: its Start button is hidden, and a press that reaches here anyway does nothing
     // Plan this sitting (review what's due, the weakest active skill, apply it, check it,
     // and, on keyboard, a suggested starter song) -- pure, so it only needs today's active
     // ids/items/events/sessions, not anything DOM/task-shaped.
@@ -2384,6 +2389,7 @@ import { register as registerPathway } from './ui/pathway.js';
     // The card itself, not a placeholder row, is the "nothing weak yet"
     // signal now -- an empty rail box says more than a row reading "nothing
     // weak yet" ever did (band-coach-ui-declutter-plan, U4).
+    $('toolHelp').hidden = !tool; $('toolHelp').textContent = tool ? TOOLS[mod].help.replace(/^[^:]+: /, '').replace(/^p/, 'P') : ''; // a tool's own how-to fills the column its hidden practice cards leave empty (two-column layouts only, styles.css)
     $('weakCard').hidden = !ul.children.length;
   }
   // "Find my range": a guided low-then-high sing-and-hold through the REAL
@@ -2555,7 +2561,10 @@ import { register as registerPathway } from './ui/pathway.js';
     // (src/instruments/first-week.js) gets the same panel, its own six steps.
     else if (firstWeekFor(mod)) btn('pathwayBtn', t('pathway.openFirstWeek'), () => openPanel('pathway'));
     if (MODS[mod] && mod !== 'ear') btn('calBtn', calRun ? 'Listening for ' + CAL_TAPS + ' taps…' : 'Calibrate timing (' + Math.round(DB.latencyMs || 0) + ' ms)', startCalibrate, false);
-    if (mod === 'capture') { btn('capGo', cap.on ? 'Stop' : 'Listen', () => { if (cap.on) capStop(); else { if (!micReady) { say('Connect your microphone first (open "Set up input", press Connect), then press Listen.', 'no'); return; } ensureAudio(); cap.on = true; cap.notes = []; cap.savedId = null; cap.start = now(); cap.curM = -1; say(''); renderOpts(); } }, true); btn('capPlay', 'Play it back', () => { if (!cap.notes.length) { say('Nothing captured yet.', 'no'); return; } ensureAudio(); const t0 = now() + 0.1; cap.notes.forEach(n => tone(n.m, t0 + n.t - (cap.notes[0] ? cap.notes[0].t : 0), Math.max(0.2, n.d))); }); const lessons = {}; MOD_IDS.filter(m => hasMasteryScheme(m)).forEach(m => { lessons[m] = [MODS[m].name]; }); sel('capTo', cap.notes.length + ' notes. Practice on', lessons, 'kbd', () => {});
+    if (mod === 'capture') { btn('capGo', cap.on ? 'Stop' : 'Listen', () => { if (cap.on) capStop(); else { const listen = () => { ensureAudio(); cap.on = true; cap.notes = []; cap.savedId = null; cap.start = now(); cap.curM = -1; say(''); renderOpts(); }; if (micReady) { listen(); return; }
+        // Listen asks for the microphone itself (the browser's own prompt), then listens. Blocked or missing: say why and stay stopped.
+        if (!canOpenMic()) { ioState('off', NO_MIC_API_MSG); say(NO_MIC_API_MSG, 'no'); return; }
+        ensureAudio(); openMic().then(() => { ioRefresh(); if (mod === 'capture' && !cap.on) listen(); }).catch(e => { recordError('mic:connect', e); const msg = e && e.name === 'NotAllowedError' ? 'The microphone was blocked, so I could not listen. Allow it in your browser, then press Listen again.' : micErrorMessage(e); ioState('off', msg); say(msg, 'no'); }); } }, true); btn('capPlay', 'Play it back', () => { if (!cap.notes.length) { say('Nothing captured yet.', 'no'); return; } ensureAudio(); const t0 = now() + 0.1; cap.notes.forEach(n => tone(n.m, t0 + n.t - (cap.notes[0] ? cap.notes[0].t : 0), Math.max(0.2, n.d))); }); const lessons = {}; MOD_IDS.filter(m => hasMasteryScheme(m)).forEach(m => { lessons[m] = [MODS[m].name]; }); sel('capTo', cap.notes.length + ' notes. Practice on', lessons, 'kbd', () => {});
       // 'Make it a lesson': the captured tune becomes a draft Song (src/song/
       // capture.js), added to the same library the Songs panel reads, then
       // opened there -- requestOpenSong() + openPanel() is the same
@@ -2776,6 +2785,7 @@ import { register as registerPathway } from './ui/pathway.js';
         midiOutRefresh(a);
         const inputs = []; a.inputs.forEach(i => inputs.push(i));
         if (!inputs.some(i => i.state === 'connected')) kitMidiHit = false; // the e-kit is gone: an acoustic kit's mic counts again
+    if (!MODS[mod]) return;
         // A port this app had open that is gone: onstatechange no longer lists
         // it at all (unplugged, or Windows handed its note port back to a DAW),
         // or still lists it but reads anything other than 'connected'. Null its

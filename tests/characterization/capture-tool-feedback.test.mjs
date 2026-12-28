@@ -24,14 +24,56 @@ for (const id of ['capUse', 'capDrill', 'capPlay']) {
   });
 }
 
-test('Listen without a connected mic does not start, and says to connect first', async (t) => {
+// C7 (28 Dec 2026): starting took three presses (Set up input, Connect microphone, Listen). Listen now
+// asks for the microphone itself when none is connected, then listens.
+test('one press on Listen connects the microphone and starts listening', async (t) => {
   const page = await launchPage(HTML_PATH);
+  t.after(() => page.close());
+  await page.grant(['microphone']);
+  await openCapture(page);
+  assert.equal(await page.evaluate('window.__coach.micOpen()'), false, 'no microphone yet');
+  await page.evaluate("document.getElementById('capGo').click()");
+  await page.waitFor("document.getElementById('capGo') && document.getElementById('capGo').textContent === 'Stop'");
+  assert.equal(await page.evaluate('window.__coach.micOpen()'), true);
+  assert.equal(await page.evaluate('window.__coach.cap().on'), true);
+  assert.deepEqual(page.exceptions, []);
+});
+
+test('the three-step instruction is gone from the help and the display', async (t) => {
+  const SPY = "window.__texts = []; (function () { var p = CanvasRenderingContext2D.prototype, o = p.fillText; p.fillText = function (s) { window.__texts.push(String(s)); if (window.__texts.length > 400) window.__texts.shift(); return o.apply(this, arguments); }; })();";
+  const page = await launchPage(HTML_PATH, { initScript: SPY });
+  t.after(() => page.close());
+  await openCapture(page);
+  await page.waitFor("window.__texts.some(s => /Listen/.test(s))");
+  const shown = await page.evaluate("document.body.innerText + ' | ' + window.__texts.join(' | ')");
+  assert.doesNotMatch(shown, /then Connect microphone, then Listen/);
+  assert.match(shown, /Press Listen/);
+});
+
+test('Listen with the microphone blocked does not start, and says why', async (t) => {
+  const page = await launchPage(HTML_PATH, { initScript: "navigator.mediaDevices.getUserMedia = async function () { throw new DOMException('simulated', 'NotAllowedError'); };" });
   t.after(() => page.close());
   await openCapture(page);
   await page.evaluate("document.getElementById('capGo').click()");
+  await page.waitFor(`(${VISIBLE_FEEDBACK}).length > 0`);
   assert.equal(await page.evaluate("document.getElementById('capGo').textContent"), 'Listen');
-  assert.match(await page.evaluate(VISIBLE_FEEDBACK), /Connect/);
+  assert.match(await page.evaluate(VISIBLE_FEEDBACK), /microphone/i);
 });
+
+// E4: Start is hidden in the tools, but a script or a shortcut could still press it. A tool has no levels,
+// so starting a session there threw "Cannot read properties of undefined (reading 'levels')".
+for (const tool of ['capture', 'tuner']) {
+  test(`pressing the hidden Start in ${tool} does nothing and throws nothing`, async (t) => {
+    const page = await launchPage(HTML_PATH);
+    t.after(() => page.close());
+    await page.clickSelector(`#picker button[data-mod="${tool}"]`);
+    await page.evaluate("document.getElementById('playBtn').click()");
+    await page.evaluate('new Promise(r => setTimeout(r, 300))');
+    assert.deepEqual(page.exceptions, []);
+    assert.equal(await page.evaluate('!!window.__coach.sess()'), false, 'no session started');
+    assert.equal(await page.evaluate('window.__coach.playing()'), false);
+  });
+}
 
 test('the note count climbs while listening, before Stop', async (t) => {
   const wav = writeDecayWav(join(mkdtempSync(join(tmpdir(), 'band-coach-wav-')), 'a4.wav'));
