@@ -1,9 +1,9 @@
 {
-  "_about": "What build/test-song.mjs may fetch for the Run sheet's test song (preview and test builds only), and what it must find. The names and length below were read from the store-package run of 2026-12-19 (run 50544374936), which fetched the same song for S1. zipBytes, stemCrc32 and audioSha256 are null until a build has fetched the song: that build prints them, and once written here a later fetch that differs is refused.",
+  "_about": "What build/test-song.mjs may fetch for the Run sheet's test song (preview and test builds only), and what it must find. The names and length below were read from the store-package run of 2026-12-19 (run 50544374936), which fetched the same song for S1. zipBytes, stemCrc32 and audioSha256 are what the first real fetch printed (store-package run 52400496924, 2026-12-28); a later fetch that differs is refused. audioSha256 changes only if the recording is made differently (then set it to null and paste what the build prints).",
   "url": "https://zenodo.org/api/records/19683001/files/stems_mixed.zip/content",
   "record": "https://zenodo.org/records/19683001",
   "zipMd5": "a6ddc38004047879622542f41ab691ed",
-  "zipBytes": null,
+  "zipBytes": 4959457891,
   "folder": "stems_mixed/01 Extraordinary",
   "seconds": 114.2,
   "stems": [
@@ -13,6 +13,31 @@
     "keys_synth_hi.wav", "keys_synth_lo.wav", "keys_synth_solo_3.wav", "keys_synth_solo_hi.wav", "keys_synth_solo_lo.wav",
     "vox_backing_chorus_l.wav", "vox_backing_chorus_r.wav", "vox_backing_verse.wav", "vox_lead.wav"
   ],
-  "stemCrc32": null,
-  "audioSha256": null
+  "stemCrc32": {
+    "bass.wav": 2306432922,
+    "bass_lo.wav": 994017041,
+    "drums_kick.wav": 1973493364,
+    "drums_overheads.wav": 3414267110,
+    "drums_snare.wav": 2949761150,
+    "drums_snare_2.wav": 3456264518,
+    "drums_toms.wav": 887949017,
+    "guitar_electric_lead.wav": 746908974,
+    "guitar_electric_rhythm_2.wav": 2003577062,
+    "guitar_electric_rhythm_3.wav": 2554403298,
+    "guitar_electric_rhythm_c.wav": 1417305739,
+    "guitar_electric_rhythm_l.wav": 1672091643,
+    "guitar_electric_rhythm_l_2.wav": 2435306443,
+    "guitar_electric_rhythm_r.wav": 355142604,
+    "guitar_electric_rhythm_r_2.wav": 4062260329,
+    "keys_synth_hi.wav": 3427425940,
+    "keys_synth_lo.wav": 3184000389,
+    "keys_synth_solo_3.wav": 3169518477,
+    "keys_synth_solo_hi.wav": 3366053842,
+    "keys_synth_solo_lo.wav": 1468490274,
+    "vox_backing_chorus_l.wav": 4146905481,
+    "vox_backing_chorus_r.wav": 1415628959,
+    "vox_backing_verse.wav": 2213708913,
+    "vox_lead.wav": 649086569
+  },
+  "audioSha256": "f3c861742619b9191537250660ced9ca3d130be9edecfb36df1364c05362c95b"
 }

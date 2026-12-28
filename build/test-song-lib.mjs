@@ -8,7 +8,8 @@
 //     outside tool, so the bytes are the same wherever it is built);
 //   - its beats come from the app's own beat tracker (src/audio/analysis/analyse.js), the one
 //     "Add backing track" uses, run on those exact samples;
-//   - kick and snare hits are the onsets of the kick and snare stems; hi-hat hits are the onsets of
+//   - kick and snare hits are the onsets of the kick and snare stems (a drum with several mics: only
+//     those every mic hears, see drumOnsets); hi-hat hits are the onsets of
 //     the hi-hat stem, or of the overheads above 6 kHz when there is none (so a ride or a crash
 //     comes out as a hi-hat). Toms are left out: one toms stem cannot say which tom;
 //   - each hit goes to the nearest sixteenth between the two beats around it.
@@ -28,7 +29,7 @@ import { hashBytes } from '../src/song/backing-store.js';
 
 // Bump when the chart or the recording would come out differently: a published copy made by an
 // older version is not reused (build/test-song.mjs).
-export const GENERATOR = 1;
+export const GENERATOR = 2;
 export const SONG_ID = 'test-song-extraordinary';
 export const CREDIT = 'Extraordinary by Tom McKenzie, CC BY 4.0';
 // The credit is in the title, so it shows wherever the app lists the song.
@@ -133,6 +134,20 @@ export function stemOnsets(x, sampleRate, { gateDb = -20, minGapSec = 0.06 } = {
     if (last && h.t - last.t < minGapSec) { if (h.level > last.level) kept[kept.length - 1] = h; } else kept.push(h);
   }
   return kept.map((h) => h.t);
+}
+
+// The hits of one drum, from all its mics. The times come from the mics summed, as in the recording;
+// with several mics, a hit counts only if every one of them has an onset within 20 ms. A drum that is
+// struck reaches all its mics at once. What one mic alone hears is something else: on this album the
+// second snare stem has a burst about 150 ms after 22 of the hits, 20 dB down, that the first stem
+// and the whole kit do not have; it made 22 of 110 snare notes ones nobody played. Decided from the drum's own mics only, so the check against the
+// whole kit (busOnsets in makeTestSong) stays a second opinion.
+const SAME_HIT_SEC = 0.02;
+export function drumOnsets(mics, sum, sampleRate) {
+  const all = stemOnsets(sum, sampleRate);
+  if (mics.length < 2) return all;
+  const each = mics.map((m) => stemOnsets(m.mono, sampleRate));
+  return all.filter((t) => each.every((ts) => ts.some((x) => Math.abs(x - t) <= SAME_HIT_SEC)));
 }
 
 // Which drum a stem holds, by its file name; null for a stem that is not a drum.
@@ -266,8 +281,8 @@ export async function makeTestSong(stems, { source = {} } = {}) {
 
   const hatStems = group('hats');
   const onsets = {
-    kick: stemOnsets(sumOf(group('kick')), rate),
-    snare: stemOnsets(sumOf(group('snare')), rate),
+    kick: drumOnsets(group('kick'), sumOf(group('kick')), rate),
+    snare: drumOnsets(group('snare'), sumOf(group('snare')), rate),
     'hihat-closed': hatStems.length ? stemOnsets(sumOf(hatStems), rate, { gateDb: -26, minGapSec: 0.09 })
       : group('overheads').length ? stemOnsets(highPass(sumOf(group('overheads')), rate, 6000), rate, { gateDb: -26, minGapSec: 0.09 }) : [],
   };

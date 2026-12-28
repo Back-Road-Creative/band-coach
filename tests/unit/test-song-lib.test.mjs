@@ -139,3 +139,20 @@ test('refusals name the reason', async () => {
   assert.match(manifestProblem(null), /not an object/);
   assert.match(manifestProblem({ ...(await song()).manifest, credit: 'x' }), /credit/);
 });
+
+// Measured on the real album (2026-12-28): the second snare stem has a burst about 150 ms after 22
+// of the hits, about 20 dB down, that the first stem does not have. The chart had 22 snare notes
+// nobody played, and the timing check failed on them.
+test('a drum with two mics: what only one of them hears is not a note', async () => {
+  const top = made.stems.find((s) => s.name === 'drums_snare.wav');
+  const under = Float32Array.from(top.mono, (x) => -0.6 * x);
+  let seed = 3;
+  const noise = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed / 0x7fffffff) * 2 - 1; };
+  made.truth.snare.forEach((t, k) => { if (k % 3) return; const s = Math.round((t + 0.15) * top.sampleRate); for (let i = 0; i < 0.05 * top.sampleRate; i++) under[s + i] += 0.12 * noise() * Math.exp(-i / top.sampleRate * 50); });
+  const r = await makeTestSong([...made.stems, { name: 'drums_snare_2.wav', mono: under, sampleRate: top.sampleRate }]);
+  assert.equal(r.ok, true, r.reason);
+  const clean = (await song()).manifest;
+  const snares = (m) => m.song.parts[0].notes.filter((n) => n.piece === 'snare').map((n) => n.start);
+  assert.deepEqual(snares(r.manifest), snares(clean), 'the same snare notes as from the one mic');
+  assert.equal(r.manifest.check.ok, true, JSON.stringify(r.manifest.check));
+});

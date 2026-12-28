@@ -42,7 +42,12 @@ test('a fetched song that is not the pinned one is refused, with the reason', ()
   assert.match(pinProblem(pin, { zipBytes: 101 }), /101 bytes, not the pinned 100/);
   assert.match(pinProblem(pin, { stemCrc32: { 'bass.wav': 8 } }), /bass\.wav has CRC-32 8/);
   assert.match(pinProblem(pin, { audioSha256: 'bb' }), /SHA-256 bb, not the pinned aa/);
-  assert.equal(pinProblem(PIN, { zipBytes: 5, audioSha256: 'x' }), null, 'a pin not recorded yet refuses nothing');
+  const unrecorded = { ...PIN, zipBytes: null, stemCrc32: null, audioSha256: null };
+  assert.equal(pinProblem(unrecorded, { zipBytes: 5, audioSha256: 'x' }), null, 'a pin not recorded yet refuses nothing');
+  // The real ones, recorded from the first real fetch (2026-12-28).
+  assert.equal(PIN.zipBytes, 4959457891);
+  assert.deepEqual(Object.keys(PIN.stemCrc32).sort(), [...PIN.stems].sort());
+  assert.match(PIN.audioSha256, /^[0-9a-f]{64}$/);
 });
 
 test('from a folder of stems it writes the recording and song.json, and nothing else', async () => {
@@ -60,7 +65,7 @@ test('from a folder of stems it writes the recording and song.json, and nothing 
 test('the published copy is reused only when it is whole and this generator made it', async () => {
   const { outDir } = await standIn();
   const files = { 'song.json': readFileSync(join(outDir, 'song.json')), [AUDIO_FILE]: readFileSync(join(outDir, AUDIO_FILE)) };
-  const pin = { ...PIN, folder: stemsDir };
+  const pin = { ...PIN, folder: stemsDir, audioSha256: null }; // made-up stems, so not the real recording
   const calls = [];
   const get = (over = {}) => async (url) => { calls.push(url); const name = url.slice('https://x/'.length), f = name in over ? over[name] : files[name]; if (!f) throw new Error('curl exit 22'); return f; };
   const ok = await fromPublished('https://x/', { pin, get: get() });
