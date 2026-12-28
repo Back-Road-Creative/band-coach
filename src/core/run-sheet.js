@@ -40,7 +40,7 @@ export const ROWS = /* @__PURE__ */ (() => [
     step: 'Tick Wait for me on a timed step of "Hot Cross Buns". Play it into the microphone with some notes right and some wrong.',
     pass: P3_PASS },
   { key: 'muted', device: 'windows', name: 'Hand check: muted part',
-    step: 'In Songs open the test song and press Add backing track. Under Recording to mute press Use the test recording, leave Drums ticked, press Mute and keep as backing track. Play the first step. Then press Draft a drum chart from the drums.',
+    step: 'In Songs open the test song and press Backing track. Under Recording to mute press Use the test recording, leave Drums ticked, press Mute and keep as backing track. Play the first step. Then press Draft a drum chart from the drums.',
     pass: 'Drums gone or faint, the rest sounds like the song, the lesson stays in time. The draft\'s kicks and snares land on the right beats.' },
   { key: 'slow', device: 'windows', name: 'Hand check: backing track and strum-along',
     step: 'Play the slow step with the muted track.',
@@ -132,7 +132,8 @@ const oneLine = (s) => String(s || '').replace(/\s*\|\s*/g, ' / ').replace(/\s+/
 // `windowsApp`: the copy is the Windows app (its shell says so), whatever device list is showing.
 export function buildResultsText({ commit, device, windowsApp = false, where, today, answers = {}, kit = '', song = null }) {
   const mine = rowsFor(device), order = [...mine, ...ROWS.filter((r) => !mine.includes(r))].filter((r) => !r.auto);
-  const answered = order.filter((r) => answers[r.key]);
+  const done = (r) => !!(answers[r.key] && answers[r.key].result);
+  const answered = order.filter(done);
   const lines = [
     'Band Coach real-use results',
     'Copy tested: ' + (windowsApp ? 'Windows app test build' : 'preview') + ' of main at ' + commit,
@@ -148,7 +149,7 @@ export function buildResultsText({ commit, device, windowsApp = false, where, to
   }
   const tail = [];
   if (song && device !== 'phone') tail.push('Test song: ' + songLine(song));
-  const open = mine.filter((r) => !r.auto && !answers[r.key]);
+  const open = mine.filter((r) => !r.auto && !done(r));
   if (answered.length && open.length) tail.push('Not answered on this device: ' + open.map((r) => r.name + (r.half ? ' (' + r.half + ')' : '')).join('; '));
   if (tail.length) lines.push('', ...tail);
   return lines.join('\n');
@@ -164,7 +165,9 @@ export function sanitizeSheet(raw) {
   const a = v.answers && typeof v.answers === 'object' ? v.answers : {};
   for (const r of ROWS) {
     const x = a[r.key];
-    if (r.auto || !x || (x.result !== 'pass' && x.result !== 'fail')) continue;
+    if (r.auto || !x) continue;
+    // result '' is a note typed before Pass or Fail: kept, not an answer.
+    if (x.result !== 'pass' && x.result !== 'fail' && !(x.result === '' && typeof x.note === 'string' && x.note)) continue;
     out.answers[r.key] = { result: x.result, note: typeof x.note === 'string' ? x.note.slice(0, 200) : '', at: /^\d{4}-\d{2}-\d{2}$/.test(x.at) ? x.at : '' };
   }
   const c = v.cc4Seen && typeof v.cc4Seen === 'object' ? v.cc4Seen : {};

@@ -152,6 +152,8 @@ test('a saved sheet is read back safely', () => {
   assert.deepEqual(sanitizeSheet(null), { device: null, answers: {}, cc4Seen: {} });
   assert.deepEqual(sanitizeSheet('{"device":"phone","answers":{"G2":{"result":"pass","note":"x","at":"2026-12-28"},"S1":{"result":"pass"},"nope":{"result":"pass"},"P2":{"result":"maybe"}},"cc4Seen":{"K":true,"L":1}}'),
     { device: 'phone', answers: { G2: { result: 'pass', note: 'x', at: '2026-12-28' } }, cc4Seen: { K: true } });
+  assert.deepEqual(sanitizeSheet('{"answers":{"W8":{"result":"","note":"early","at":""},"P1":{"result":"","note":""}}}').answers, { W8: { result: '', note: 'early', at: '' } }, 'a note with no answer yet is kept');
+  assert.match(text({ answers: { W8: { result: '', note: 'early', at: '' } } }), /\nNothing answered yet\.\n/);
   assert.deepEqual(sanitizeSheet('{broken'), { device: null, answers: {}, cc4Seen: {} });
   assert.equal(sanitizeSheet(JSON.stringify({ answers: { W8: { result: 'fail', note: 'x'.repeat(500), at: 'yesterday' } } })).answers.W8.note.length, 200);
   assert.equal(sanitizeSheet(JSON.stringify({ answers: { W8: { result: 'fail', note: 5, at: 'yesterday' } } })).answers.W8.at, '');

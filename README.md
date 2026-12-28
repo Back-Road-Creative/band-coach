@@ -2250,7 +2250,7 @@ screen, for whoever runs them on real hardware.
   answered row under its exact name from `docs/required-real-use-rows.json`, Pass or Fail, the note
   and the date, with the commit, the browser and device, and for K3 the saved pad list and what the
   hi-hat pedal sent. `src/core/run-sheet.js` holds the rows and that text.
-- **Load test song** adds one song with a drum chart and its recording as the backing track:
+- **Load test song** (then **Open test song**, which opens it as a drum lesson) adds one song with a drum chart and its recording as the backing track:
   "Extraordinary", from Extraordinary by Tom McKenzie, CC BY 4.0 (AlbumDB,
   <https://zenodo.org/records/19683001>). The recording is not in the page. `npm run preview` writes it
   beside the page as `dist/preview/test-song/extraordinary.wav` (the album's stems summed to mono,
@@ -2267,9 +2267,11 @@ screen, for whoever runs them on real hardware.
 
 None of this is in the released file: `src/app.js` mounts the Run sheet only under the preview
 build flag, and `tests/release/run-sheet-excluded.test.mjs` fails if any of its code, words or the
-test song's name reaches `dist/release/band-coach.html`. What has NOT been checked: the fetch from
-Zenodo and the chart made from the real stems have not run yet (tests use made-up stems), and the
-Run sheet has not been opened in the packaged Windows app or on a real phone.
+test song's name reaches `dist/release/band-coach.html`. The timing check passes only when the mean
+distance is under 30 ms and clearly better than hits placed at random would score. What has NOT
+been checked: the fetch from Zenodo and the chart made from the real stems have not run yet (tests
+use made-up stems), and the Run sheet has not been opened in the packaged Windows app on Windows or
+on a real phone. The test-app page and its song did load in the shell's own Electron on Linux.
 
 ## Releasing
 

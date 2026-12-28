@@ -19,7 +19,7 @@ Wrong device guessed? Press **PC Chrome**, **Phone** or **Windows app** at the t
 
 Filled in for you: the commit, the browser and version (or "Windows app"), the device, the date,
 and for K3 the saved pad list and what the hi-hat pedal sent. **Load test song** adds a drum chart
-with its recording as the backing track; in the Windows app **Use the test recording** picks that
+with its recording as the backing track, and **Open test song** opens it; in the Windows app **Use the test recording** picks that
 recording under Recording to mute. The phone rows use "Red River Valley (chords)" and "Hot Cross
 Buns", already in Songs. P3 is one row in two halves; the copied text says which. S1 is run for you.
 The preview keeps its own data and never touches the live app's.

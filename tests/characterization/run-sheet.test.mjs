@@ -28,7 +28,8 @@ const PHONE = `
   window.__shared = null;
   navigator.share = (d) => { window.__shared = d; return Promise.resolve(); };
 `;
-const SHELL = `new MutationObserver((_, o) => { if (document.documentElement) { document.documentElement.setAttribute('data-shell', 'store'); o.disconnect(); } }).observe(document, { childList: true });`;
+// store/preload.js marks <html> at DOMContentLoaded, which is after the app's own script has run.
+const SHELL = `document.addEventListener('DOMContentLoaded', () => document.documentElement.setAttribute('data-shell', 'store'));`;
 
 let withSong, noSong;
 before(async () => { withSong = await servePreview(); noSong = await servePreview({ song: false, commit: 'def5678' }); });
@@ -152,7 +153,7 @@ test('Ready check without and with the kit, the microphone and the test song', {
   await click(page, 'runSheetLoadSong');
   await page.waitFor("document.getElementById('runSheetReady-song').dataset.state === 'ok'", 30000);
   r = await ready(page);
-  assert.equal(r.song.button, null);
+  assert.equal(r.song.button, 'Open test song');
   assert.match(r.song.text, /^Test song loaded\. In Songs: "Test song: Extraordinary by Tom McKenzie, CC BY 4\.0"\. Chart checked against the drum stems: kick \d+ ms, snare \d+ ms off on average\. Stand-in sound, not the real song\.$/);
   assert.ok(withSong.requests.includes('/test-song/song.json') && withSong.requests.includes('/test-song/extraordinary.wav'), 'fetched from beside the page');
   const manifest = JSON.parse(readFileSync(new URL('file://' + withSong.dir + '/test-song/song.json'), 'utf8'));
@@ -163,13 +164,13 @@ test('Ready check without and with the kit, the microphone and the test song', {
   })()`);
   assert.deepEqual(stored, { title: TITLE, licence: 'CC BY 4.0', notes: manifest.song.parts[0].notes.length, bytes: manifest.audio.bytes, name: 'Extraordinary by Tom McKenzie, CC BY 4.0.wav', type: 'audio/wav', hash: manifest.audio.fnv, beats: manifest.alignment.beats.length, downbeats: 1, live: [] });
 
-  // It is in Songs under a name that carries the credit, with its backing track, ready to play.
-  await click(page, 'runSheetClose');
-  await page.evaluate("Array.from(document.querySelectorAll('#picker button')).find((b) => /Drum kit/.test(b.textContent)).click()");
-  await page.evaluate('document.querySelector(\'#mainNav button[data-route="songs"]\').click()');
-  await page.waitFor(`Array.from(document.querySelectorAll('.panel-songs-row button')).some((b) => b.textContent === ${JSON.stringify(TITLE)})`, 15000);
-  await page.evaluate(`Array.from(document.querySelectorAll('.panel-songs-row button')).find((b) => b.textContent === ${JSON.stringify(TITLE)}).click()`);
+  // One tap from the Ready check opens it as a drum lesson with its backing track, whatever
+  // instrument was chosen before. It is listed under a name that carries the credit.
+  await click(page, 'runSheetOpenSong');
+  assert.equal(await page.evaluate("document.getElementById('runSheet').hidden"), true);
   await page.waitFor("/Backing track: Extraordinary by Tom McKenzie, CC BY 4\\.0\\.wav/.test(document.getElementById('panelHost').textContent) && /Set timing/.test(document.getElementById('panelHost').textContent)", 30000);
+  assert.equal(await page.evaluate(`Array.from(document.querySelectorAll('.panel-songs-row button')).filter((b) => b.textContent === ${JSON.stringify(TITLE)}).length`), 1);
+  assert.equal(await page.evaluate("/Kick/.test(document.getElementById('panelHost').textContent) && /Your turn|Play it/.test(document.getElementById('panelHost').textContent)"), true, 'a drum lesson');
 
   // A reload keeps it loaded; nothing to tap again.
   await page.goto(withSong.base);
@@ -181,6 +182,15 @@ test('answers are saved as he goes, and Copy results copies exactly the text sho
   const page = await launchPage(withSong.base, { initScript: INIT });
   t.after(() => page.close());
   await openSheet(page);
+  assert.match(await text(page), /\nNothing answered yet\.\n/);
+  // A note typed before Pass or Fail is kept through another row's answer and a reload, and is not an answer.
+  await type(page, 'runSheetRow-P1-note', 'typed first');
+  await click(page, 'runSheetRow-K3-fail');
+  assert.equal(await page.evaluate("document.getElementById('runSheetRow-P1-note').value"), 'typed first');
+  await click(page, 'runSheetRow-K3-fail');
+  await page.goto(withSong.base);
+  await openSheet(page);
+  assert.equal(await page.evaluate("document.getElementById('runSheetRow-P1-note').value"), 'typed first');
   assert.match(await text(page), /\nNothing answered yet\.\n/);
   await click(page, 'runSheetRow-W8-pass');
   await type(page, 'runSheetRow-W8-note', 'Started on the downbeat at both speeds');
@@ -299,6 +309,10 @@ test('in the Windows app: its rows, named as the Windows app, and the test recor
   await page.evaluate("Array.from(document.querySelectorAll('.panel-songs-mute button')).find((b) => b.textContent === 'Mute and keep as backing track').click()");
   await page.waitFor("/is now this song's backing track/.test((document.getElementById('songsMuteStatus') || {}).textContent || '')", 60000);
   assert.equal(await page.evaluate('window.__sepCalls.length'), 1);
+  // After a reload the muted track is still his: the sheet must not offer to load over it.
+  await page.goto(withSong.base);
+  await openSheet(page);
+  assert.deepEqual([(await ready(page)).song.state, (await ready(page)).song.button], ['ok', 'Open test song']);
 });
 
 test('a preview published without the test song says so, and offers nothing to load', { timeout: 120000 }, async (t) => {

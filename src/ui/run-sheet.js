@@ -12,6 +12,7 @@ import { APP_NAMES } from '../core/app-names.js';
 import { DEVICES, rowsFor, guessDevice, describeWhere, kitFacts, chartLine, buildResultsText, sanitizeSheet } from '../core/run-sheet.js';
 import { createLibrary, indexedDbStore } from '../song/library.js';
 import { createBackingStore, hashBytes } from '../song/backing-store.js';
+import { t } from '../core/i18n.js';
 import { deviceKey } from '../instruments/how/kit-presets.js';
 
 const SONG_DIR = 'test-song/';
@@ -31,16 +32,18 @@ function getBytes(url) {
 }
 
 export function mountRunSheet(deps) {
-  const shell = document.documentElement.getAttribute('data-shell');
+  // Read each time: the Windows app's preload marks the page only after this script has run.
+  const shell = () => document.documentElement.getAttribute('data-shell');
   const meta = document.querySelector('meta[name="band-coach-preview"]');
   const commit = (meta && meta.getAttribute('content')) || 'unknown';
   const KEY = APP_NAMES.keyPrefix + '.runsheet'; // under the preview's own prefix, so its Erase all removes it
   let saved;
   try { saved = sanitizeSheet(localStorage.getItem(KEY)); } catch (e) { saved = sanitizeSheet(null); }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* the answers stay on screen */ } };
-  const guessed = guessDevice({ shell, userAgent: navigator.userAgent, uaData: navigator.userAgentData || null, maxTouchPoints: navigator.maxTouchPoints || 0 });
-  const device = () => saved.device || guessed;
-  let where = describeWhere({ userAgent: navigator.userAgent, shell });
+  const guessed = () => guessDevice({ shell: shell(), userAgent: navigator.userAgent, uaData: navigator.userAgentData || null, maxTouchPoints: navigator.maxTouchPoints || 0 });
+  const device = () => saved.device || guessed();
+  let uaData = null;
+  const where = () => describeWhere({ userAgent: navigator.userAgent, shell: shell(), uaData });
   let mic = 'unknown'; // granted | prompt | denied | unknown
   let song = { state: 'checking', manifest: null, loaded: false, say: '' };
   const listened = new Set(), wired = new WeakSet();
@@ -53,7 +56,7 @@ export function mountRunSheet(deps) {
   if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
     navigator.userAgentData.getHighEntropyValues(['platformVersion', 'model', 'fullVersionList']).then((d) => {
       const full = (d.fullVersionList || []).find((b) => /Chrome$/.test(b.brand));
-      where = describeWhere({ userAgent: navigator.userAgent, shell, uaData: { platform: d.platform, platformVersion: d.platformVersion, model: d.model, brands: d.brands, fullVersion: full && full.version } });
+      uaData = { platform: d.platform, platformVersion: d.platformVersion, model: d.model, brands: d.brands, fullVersion: full && full.version };
       drawText();
     }, () => {});
   }
@@ -85,12 +88,14 @@ export function mountRunSheet(deps) {
   const kitLine = () => { const dev = kitDevice(); return kitFacts(deps.kit(), { device: dev, cc4Seen: dev && saved.cc4Seen[dev] ? true : dev && listened.has(dev) ? false : undefined }); };
   const songInfo = () => (song.manifest ? { title: song.manifest.title, credit: song.manifest.credit, check: song.manifest.check } : null);
 
+  // The name Mute a part keeps the test recording under: that track is his, and still the test song.
+  const mutedName = (m) => t('songs.mute.fileName', { name: m.credit });
   async function findSong() {
     try {
       const m = JSON.parse(new TextDecoder().decode(await getBytes(SONG_DIR + 'song.json')));
       if (!m || !m.song || !m.audio || !m.alignment || !m.credit) throw new Error('not a test song');
       const kept = await backings().get(m.song.id), has = await library().get(m.song.id);
-      song = { state: 'found', manifest: m, loaded: !!(has && kept && kept.hash === m.audio.fnv), say: '' };
+      song = { state: 'found', manifest: m, loaded: !!(has && kept && (kept.hash === m.audio.fnv || kept.name === mutedName(m))), say: '' };
     } catch (e) {
       song = { state: 'none', manifest: null, loaded: false, say: '' };
     }
@@ -153,7 +158,7 @@ export function mountRunSheet(deps) {
 
   // Each line: ok (green tick), do (what to do, maybe a button), or note (a reminder).
   function readyLines() {
-    const dev = device(), lines = [{ id: 'build', kind: 'ok', text: (shell === 'store' ? 'Windows app test build' : 'Preview') + ' of main at ' + commit + '. Not a release.' }];
+    const dev = device(), lines = [{ id: 'build', kind: 'ok', text: (shell() === 'store' ? 'Windows app test build' : 'Preview') + ' of main at ' + commit + '. Not a release.' }];
     if (dev !== 'phone') {
       const ports = deps.midiPorts(), name = kitDevice(), learned = !!(name && ((deps.kit() || {}).midiMaps || {})[name]);
       if (!navigator.requestMIDIAccess) lines.push({ id: 'midi', kind: 'do', text: 'This browser has no MIDI. Use Chrome.' });
@@ -174,7 +179,7 @@ export function mountRunSheet(deps) {
       else if (!song.loaded) lines.push({ id: 'song', kind: 'do', text: 'Test song not loaded (' + m.credit + ').' + (song.say ? ' ' + song.say : ''), button: song.say === 'Loading…' ? null : ['runSheetLoadSong', 'Load test song', loadSong] });
       else {
         const good = !!(m.check && m.check.ok);
-        lines.push({ id: 'song', kind: good ? 'ok' : 'do', text: 'Test song loaded. In Songs: "' + m.song.title + '". ' + chartLine(m.check).replace('Chart against', 'Chart checked against') + (good ? '' : ' Judge the marks by ear and say so in your notes.') + (m.source && m.source.standIn ? ' Stand-in sound, not the real song.' : '') });
+        lines.push({ id: 'song', kind: good ? 'ok' : 'do', text: 'Test song loaded. In Songs: "' + m.song.title + '". ' + chartLine(m.check).replace('Chart against', 'Chart checked against') + (good ? '' : ' Judge the marks by ear and say so in your notes.') + (m.source && m.source.standIn ? ' Stand-in sound, not the real song.' : ''), button: ['runSheetOpenSong', 'Open test song', () => { close(); deps.openDrumSong(m.song.id); }] });
       }
     }
     return lines;
@@ -204,12 +209,12 @@ export function mountRunSheet(deps) {
       if (!r.auto) {
         const set = (result) => {
           const cur = saved.answers[r.key];
-          if (cur && cur.result === result) delete saved.answers[r.key];
-          else saved.answers[r.key] = { result, note: cur ? cur.note : note.value, at: today() };
+          const off = !!cur && cur.result === result;
+          saved.answers[r.key] = { result: off ? '' : result, note: note.value, at: off ? '' : today() };
           save(); drawRows(); drawText();
         };
         const note = el('input', { type: 'text', id: id + '-note', maxlength: '200', placeholder: 'One line on what you saw', 'aria-label': 'Note for ' + r.name + (r.half ? ', ' + r.half : ''), value: a ? a.note : '' });
-        note.addEventListener('input', () => { const cur = saved.answers[r.key]; if (cur) { cur.note = note.value.slice(0, 200); save(); drawText(); } });
+        note.addEventListener('input', () => { const cur = saved.answers[r.key] || (saved.answers[r.key] = { result: '', note: '', at: '' }); cur.note = note.value; save(); drawText(); });
         kids.push(
           el('p', {}, [el('strong', { text: 'Pass when: ' }), document.createTextNode(r.pass)]),
           r.kit ? el('p', { class: 'small', id: id + '-facts', text: 'Copied with this row. ' + kitLine() }) : null,
@@ -225,7 +230,7 @@ export function mountRunSheet(deps) {
     if (focused && document.getElementById(focused)) document.getElementById(focused).focus({ preventScroll: true });
   }
   function drawText() {
-    text.textContent = buildResultsText({ commit, device: device(), windowsApp: shell === 'store', where, today: today(), answers: saved.answers, kit: kitLine(), song: songInfo() });
+    text.textContent = buildResultsText({ commit, device: device(), windowsApp: shell() === 'store', where: where(), today: today(), answers: saved.answers, kit: kitLine(), song: songInfo() });
   }
   function drawAll() { drawDevices(); drawnReady = ''; drawReady(); drawRows(); drawText(); }
   // What can change behind the sheet's back: a kit plugged in, pads learned, the microphone allowed.

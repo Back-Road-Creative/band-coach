@@ -104,6 +104,19 @@ test('a chart that does not sit on the recording is reported as rough, not passe
   assert.equal(c.ok, false);
 });
 
+test('at a fast tempo, hits scattered between the sixteenths do not pass by being near one', () => {
+  // At 180 beats a minute a sixteenth is 83 ms, so a hit placed anywhere is about 21 ms from one: under 30 ms by chance alone.
+  const beats = Array.from({ length: 130 }, (_, i) => 1 + i / 3);
+  let x = 5; const rnd = () => { x = (x * 1103515245 + 12345) & 0x7fffffff; return x / 0x7fffffff; };
+  const scatter = (off) => beats.slice(0, -5).map((t) => t + off + rnd() / 6);
+  const kick = scatter(0), snare = scatter(0.16);
+  const chart = buildChart({ beats, downbeats: [1], onsets: { kick, snare } });
+  const c = measureChart({ song: chart.song, beats, bar1Sec: chart.bar1Sec, onsets: { kick, snare }, busOnsets: [...kick, ...snare].sort((a, b) => a - b) });
+  assert.ok(c.kickMs < 30 && c.snareMs < 30, JSON.stringify(c));
+  assert.equal(c.chanceMs, 20.8);
+  assert.equal(c.ok, false, 'no better than chance is not lined up');
+});
+
 test('bar 1 is put where the snare is on 2 and 4, whatever the beat tracker guessed', async () => {
   const beats = made.beatTimes;
   const kick = [], snare = [];

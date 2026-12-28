@@ -15,8 +15,8 @@
 // How it is checked: the chart is lined up with the recording by the app's own
 // alignChartToRecording, and every kick and snare note's time in the recording is compared with
 // the nearest onset in its stem, and with the nearest onset of all the drum stems summed (a
-// second pass on a different signal). `check.ok` needs both means under 30 ms for kick and snare
-// and at least 80% of the stems' kick and snare onsets to have a note within 50 ms.
+// second pass on a different signal). `check.ok` needs both means under 30 ms, and clearly
+// better than hits placed at random would score (chanceMs), for kick and snare, and at least 80% of the stems' kick and snare onsets to have a note within 50 ms.
 import { createHash } from 'node:crypto';
 import { analyse } from '../src/audio/analysis/analyse.js';
 import { tempoMapFromBeats } from '../src/audio/analysis/tempo-map.js';
@@ -232,7 +232,11 @@ export function measureChart({ song, beats, bar1Sec, onsets, busOnsets }) {
   }
   out.hatNotes = times('hihat-closed').length;
   out.coverage = wanted ? Math.round((100 * covered) / wanted) : 0;
-  const good = (x) => x !== null && x < GOOD_MS;
+  // A hit placed anywhere is on average a quarter of a sixteenth from the nearest one. At a fast
+  // tempo that alone is under GOOD_MS, so the means must also be clearly better than chance.
+  const bars = alignment.barStartSec, beatSec = median(bars.slice(1).map((t, i) => t - bars[i])) / BEATS_PER_BAR;
+  out.chanceMs = round1((beatSec * 1000) / SUB / 4);
+  const good = (x) => x !== null && x < GOOD_MS && x < 0.7 * out.chanceMs;
   out.ok = alignment.recordingBeatsPerChartBeat === 1 && good(out.kickMs) && good(out.snareMs) && good(out.kickBusMs) && good(out.snareBusMs) && out.coverage >= 80;
   return out;
 }
