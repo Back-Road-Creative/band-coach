@@ -101,3 +101,14 @@ test('nothing outside the preview scope, and nothing it did not precache, is ans
   assert.equal(fetchEvent(s, 'https://elsewhere.test/band-coach/preview/'), null);
   assert.ok(PRECACHE_FILES.includes('index.html'));
 });
+
+// The Run sheet's test song is published beside the preview page (build/test-song.mjs), about
+// 7 MB. The worker neither stores it nor stands between the page and it: the page's own fetch
+// reaches the network, and the song is never part of the offline copy.
+test('the test song beside the preview is left to the page: not precached, not answered by the worker', () => {
+  assert.ok(!PRECACHE_FILES.some((f) => f.startsWith('test-song')));
+  const s = load(PREVIEW.cachePrefix + 'x', []);
+  assert.equal(fetchEvent(s, 'https://example.test/band-coach/preview/test-song/song.json'), null);
+  assert.equal(fetchEvent(s, 'https://example.test/band-coach/preview/test-song/extraordinary.wav'), null);
+  assert.deepEqual(s.fetched, []);
+});

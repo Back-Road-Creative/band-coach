@@ -365,17 +365,11 @@ jobs:
           TEST_BUILD: ${{ (github.event_name == 'pull_request' || inputs.test_build) && '1' || '0' }}
         run: |
           if [ "$TEST_BUILD" = 1 ]; then
-            # --test-app (build/build.mjs) writes the preview page and the Run
-            # sheet's test song side by side in dist/test-app; prepare-app
-            # --test takes both. A tree whose build has no --test-app yet
-            # packages the preview page alone.
-            if grep -q -- "--test-app" build/build.mjs; then
-              node build/build.mjs --test-app
-              echo "BC_TEST_HTML=../dist/test-app/band-coach.html" >> "$GITHUB_ENV"
-            else
-              npm run preview
-              echo "BC_TEST_HTML=../dist/preview-build/release/band-coach.html" >> "$GITHUB_ENV"
-            fi
+            # The preview page and, beside it, the Run sheet's test song
+            # (build/test-song.mjs fetches it from Zenodo or reuses the copy
+            # the live preview publishes). prepare-app --test takes both.
+            node build/build.mjs --test-app
+            echo "BC_TEST_HTML=../dist/test-app/band-coach.html" >> "$GITHUB_ENV"
           else
             echo "BC_TEST_HTML=../dist/release/band-coach.html" >> "$GITHUB_ENV"
           fi
@@ -389,9 +383,26 @@ jobs:
           npm run dist:test
           if [ "$TEST_BUILD" = 1 ]; then
             node scripts/assert-no-test-screens.mjs --expect-present app/band-coach.html release-test/win-unpacked/resources/app.asar
+            # Two hand checks need the song. A manual run is the one handed
+            # over, so it fails without it; a pull request must not go red
+            # because an outside site is down.
+            if [ -f app/test-song/song.json ]; then
+              echo "TEST_SONG=1" >> "$GITHUB_ENV"
+            elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+              echo "::error::the test song could not be made (see the step above), so this test build cannot run the Run sheet's rows. Run the workflow again."
+              exit 1
+            else
+              echo "::warning::the test song could not be made; this pull request's test zip has none"
+            fi
           else
             node scripts/assert-no-test-screens.mjs app/band-coach.html release-test/win-unpacked/resources/app.asar
           fi
+
+      # Run sheet, Load test song, Open test song, in the packaged app itself.
+      - name: load the test song in the packaged test build
+        if: github.event_name != 'push' && env.TEST_SONG == '1'
+        working-directory: store
+        run: node scripts/check-test-song.mjs "release-test/win-unpacked/Band Coach Test.exe"
 
       - name: build the test zip
         if: github.event_name != 'push'
@@ -519,7 +530,7 @@ jobs:
 
       # S1 (real-use row): a real recording through the packaged app. The mix is
       # built from the stems of a CC BY 4.0 album (store/scripts/s1-song.mjs,
-      # pinned by MD5), the app mutes the drums (exit 9 if it fails or comes
+      # each stem checked against its CRC-32 in the zip), the app mutes the drums (exit 9 if it fails or comes
       # back short), and s1-score.mjs scores the kept track against the true
       # drumless mix and cuts listening clips. Dispatch-only: a release build
       # never depends on an outside download.

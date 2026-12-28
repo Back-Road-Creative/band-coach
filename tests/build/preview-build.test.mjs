@@ -5,10 +5,11 @@
 // Builds only into its own throwaway directories (see tests/build/pages.test.mjs for why).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { build } from '../../build/build.mjs';
+import { build, buildPreviewSite, buildTestApp } from '../../build/build.mjs';
+import { writeTestSongStems } from '../helpers/test-song-stems.mjs';
 import { buildPages } from '../../build/pages.mjs';
 import { appNames } from '../../src/core/app-names.js';
 
@@ -66,4 +67,46 @@ test('the release build is unchanged by the preview flag being off', async () =>
   } finally {
     delete process.env.SOURCE_DATE_EPOCH;
   }
+});
+
+// ---- The Run sheet and its test song: in the preview, beside the page, never in it.
+
+test('the preview page carries the Run sheet and its styles; its policy lets the page fetch the test song from its own origin only', async () => {
+  const html = readFileSync(join(await preview(), 'index.html'), 'utf8');
+  assert.equal(html.includes('Run sheet'), true);
+  assert.equal(/\.rs-sheet\s*\{/.test(html), true, 'src/ui/run-sheet.css is in the preview page');
+  assert.equal(/Tom McKenzie|zenodo/.test(html), false, 'the credit and the source come from the song files, not the page');
+  assert.ok(html.length < 1100000, 'no recording inside the page: it is ' + html.length + ' characters');
+  const csp = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)[1];
+  assert.match(csp, /connect-src 'self' https:\/\/back-road-creative\.github\.io(;|$)/, 'fetch("test-song/...") is same-origin');
+  assert.match(csp, /default-src 'none'/);
+  assert.doesNotMatch(csp, /zenodo|media-src/, 'the page never reaches the album\'s host, and plays the recording from memory');
+});
+
+test('npm run preview adds the test song beside the page, and a song that cannot be made does not stop the build', async () => {
+  const stems = tmp('bc-pv-stems-'); writeTestSongStems(stems);
+  const log = [];
+  const dir = await buildPreviewSite({ commit: 'abc1234', outDir: tmp('bc-pv-site-'), buildDir: tmp('bc-pv-build-'), env: { BAND_COACH_TEST_SONG_STEMS: stems }, log: (l) => log.push(l) });
+  assert.deepEqual(readdirSync(dir).sort(), ['icon-192.png', 'icon-512-maskable.png', 'icon-512.png', 'index.html', 'manifest.webmanifest', 'sw.js', 'test-song']);
+  assert.deepEqual(readdirSync(join(dir, 'test-song')).sort(), ['extraordinary.wav', 'song.json']);
+  const m = JSON.parse(readFileSync(join(dir, 'test-song', 'song.json'), 'utf8'));
+  assert.equal(m.credit, 'Extraordinary by Tom McKenzie, CC BY 4.0');
+  assert.ok(log.some((l) => /^test song: Extraordinary by Tom McKenzie, CC BY 4\.0, from stems in /.test(l)), log.join('\n'));
+
+  const quiet = [];
+  const bare = await buildPreviewSite({ commit: 'abc1234', outDir: tmp('bc-pv-bare-'), buildDir: tmp('bc-pv-bare-build-'), env: { BAND_COACH_TEST_SONG: 'off' }, log: (l) => quiet.push(l) });
+  assert.equal(existsSync(join(bare, 'test-song')), false);
+  assert.equal(readFileSync(join(bare, 'index.html'), 'utf8').includes('<meta name="band-coach-preview" content="abc1234">'), true, 'the preview is still built');
+  assert.ok(quiet.some((l) => /^::warning::built without the Run sheet test song: switched off/.test(l)), quiet.join('\n'));
+});
+
+test('--test-app writes the page for a Windows test build: the preview as one file, the test song in a folder beside it', async () => {
+  const stems = tmp('bc-ta-stems-'); writeTestSongStems(stems);
+  const dir = await buildTestApp({ commit: 'abc1234', outDir: tmp('bc-ta-'), buildDir: tmp('bc-ta-build-'), env: { BAND_COACH_TEST_SONG_STEMS: stems }, log: () => {} });
+  assert.deepEqual(readdirSync(dir).sort(), ['band-coach.html', 'test-song']);
+  assert.deepEqual(readdirSync(join(dir, 'test-song')).sort(), ['extraordinary.wav', 'song.json']);
+  const html = readFileSync(join(dir, 'band-coach.html'), 'utf8');
+  assert.equal(html.includes('<meta name="band-coach-preview" content="abc1234">'), true);
+  assert.equal(html.includes('Run sheet'), true);
+  assert.equal(/Content-Security-Policy|serviceWorker\.register/.test(html), false, 'one file, as the app loads it: no hosted-copy additions');
 });

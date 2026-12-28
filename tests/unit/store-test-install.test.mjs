@@ -221,6 +221,17 @@ test('the install is proven on the runner from the zip, through the .cmd, with n
   assert.match(s, /shell: powershell\n/, 'Windows PowerShell 5.1, the one a PC has');
 });
 
+test('the test build carries the real test song: a manual run without it fails, and the packaged app loads it', () => {
+  const page = step(/^name: build the test page/), pack = step(/^name: package the test build/);
+  assert.match(page, /node build\/build\.mjs --test-app/);
+  assert.doesNotMatch(page, /grep/, 'no fall back to a page without the song');
+  assert.match(pack, /app\/test-song\/song\.json/);
+  assert.match(pack, /GITHUB_EVENT_NAME" = workflow_dispatch[\s\S]*exit 1/);
+  const load = at(/^name: load the test song in the packaged test build/);
+  assert.ok(load > at(/^name: package the test build/) && load < at(/^name: upload the test zip/), 'before anything is handed over');
+  assert.match(steps[load], /check-test-song\.mjs/);
+});
+
 test('the zip is uploaded as one file under its own name, and the run summary gives the link', () => {
   const s = step(/^name: upload the test zip/);
   assert.match(s, /archive: false/);

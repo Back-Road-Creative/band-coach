@@ -7,7 +7,8 @@ Run them on the file the record's "Candidate artifact" row names. Fill in every 
 `not run: <why>` for a row you could not do, never leave it blank.
 
 For the nine every-release rows (sections 2b, 2c and "Mute a part"), [real-use-run-sheet.md](real-use-run-sheet.md)
-puts them in one 15-minute order on the preview of main.
+puts them in one 15-minute order on the preview of main: its Run sheet screen lists them, loads a
+test song with its recording, and copies the results.
 
 ## 1. Person-only README steps
 
@@ -85,8 +86,8 @@ real song lesson in Songs (Learn or Rehearse), on the instrument you really play
 
 ### Mute a part (Windows app)
 
-Not yet a required release row: it joins `docs/required-real-use-rows.json` with the Windows app's
-separator (S1). Run it in the installed Windows app with a real band recording.
+A required release row (`docs/required-real-use-rows.json`), as is the Windows app's separator on a
+real song (S1). Run it in the installed Windows app with a real band recording.
 
 | Row | What to do | Pass when | Result |
 |---|---|---|---|

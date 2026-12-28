@@ -422,7 +422,8 @@ What the zip is, and is not:
   check; off, the zip's app is the release page. The Run sheet's test song is a folder named
   `test-song` beside the test page (`node build/build.mjs --test-app` writes both into
   `dist/test-app`); `scripts/prepare-app.mjs --test` copies it to `store/app/test-song`, and only
-  the test package's file list includes it. The Store
+  the test package's file list includes it. A manual run fails if the song could not be made, and
+  `scripts/check-test-song.mjs` loads and opens it in the packaged app before the zip is uploaded. The Store
   package is the release page either way: `scripts/assert-no-test-screens.mjs` fails the run before
   the Store `.appx` is uploaded if the packaged page is a preview build, on every event
   (`tests/build/store-test-screens.test.mjs`).

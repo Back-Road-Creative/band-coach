@@ -164,6 +164,10 @@ and next on a picture of your own instrument. The full list of changes is on the
 - New: a preview of `main` at `/band-coach/preview/`, published on every push to `main` that passes
   CI. It says PREVIEW on every screen, keeps its own progress and songs apart from the released app,
   and never offers an update. A push to `main` leaves the live copy exactly as released.
+- New: a **Run sheet** button in the preview's and the Windows test build's PREVIEW strip: the
+  release's real-use rows for the device it is open on, with Pass / Fail and a note each, a Ready
+  check, **Load test song** (a drum chart with its recording: "Extraordinary", from Extraordinary by
+  Tom McKenzie, CC BY 4.0) and **Copy results**. None of it is in the released file.
 - New: a Windows test build in one download. A `store-package` run makes
   `band-coach-windows-test.zip`: extract it and double-click **Install Band Coach test.cmd** (or **Run
   Band Coach without installing.cmd**). It installs beside the Store app as "Band Coach Test" and

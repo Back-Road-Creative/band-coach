@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseResults, mergeResults, applyResults } from '../../build/record-results.mjs';
+import { ROWS, buildResultsText, describeWhere, kitFacts, rowsFor } from '../../src/core/run-sheet.js';
 import { checkRecord } from '../../build/check-acceptance-record.mjs';
 
 const REQUIRED = JSON.parse(readFileSync(new URL('../../docs/required-real-use-rows.json', import.meta.url), 'utf8')).rows;
@@ -142,4 +143,40 @@ test('a pipe or a line break in a note cannot break the table', () => {
 
 test('results for another commit than the candidate are refused', () => {
   assert.throws(() => applyResults(record(openRows), mergeResults([parseResults(PC.replace('at 1874d63', 'at abcdef1'))])), /abcdef1.*not the candidate/s);
+});
+
+// The same, on the Run sheet's own words: every text here comes from buildResultsText, so a change
+// to what Copy results copies fails here and not on the day the record is written.
+const copied = (device, answers, { windowsApp = false, commit = '1874d63' } = {}) => buildResultsText({
+  commit, device, windowsApp, today: '2026-12-29', answers,
+  where: describeWhere({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0 Safari/537.36', shell: windowsApp ? 'store' : undefined }),
+  kit: kitFacts({ midiMaps: { Xkorce: { 36: 'kick', 38: 'snare' } } }, { device: 'Xkorce' }),
+  song: { title: 'Extraordinary', credit: 'Extraordinary by Tom McKenzie, CC BY 4.0' },
+});
+const answersFor = (device, over = {}) => Object.fromEntries(rowsFor(device).filter((r) => !r.auto)
+  .map((r) => [r.key, { result: 'pass', note: 'fine', at: '2026-12-29', ...over[r.key] }]));
+
+test('the Run sheet\'s real copied text, all three devices plus S1, closes every required row', () => {
+  const texts = [
+    copied('pc', answersFor('pc', { W8: { note: 'a | b\nsecond line' }, P1: { note: '' } })),
+    copied('phone', answersFor('phone')),
+    copied('windows', answersFor('windows'), { windowsApp: true }),
+  ];
+  const s1 = { name: ROWS.find((r) => r.auto).name, value: 'Pass. run 1.' };
+  const out = applyResults(record(openRows), mergeResults(texts.map((t) => parseResults(t)), [s1]));
+  assert.deepEqual(out.open, []);
+  assert.deepEqual(checkRecord(out.text, SHA, { required: REQUIRED }), { ok: true, problems: [] });
+  assert.match(out.text, /\| W8 [^|]+\| Pass\. a \/ b second line\. Preview of main at 1874d63, Chrome 131 on Windows, 2026-12-29\. \|/);
+  assert.match(out.text, /\| K3 [^|]+\| Pass\. fine\. Kit: Xkorce\. Saved pads: Kick 36, Snare 38\. Hi-hat pedal sent: nothing saved\. /);
+  assert.match(out.text, /\| P1 [^|]+\| Pass\. Preview of main/);
+  assert.match(out.text, /\| Hand check: muted part \| Pass\. fine\. Windows app test build of main at 1874d63, Windows app \(Chromium 131[^|]*\) on Windows, 2026-12-29\. \|/);
+});
+
+test('real copied text with nothing answered, or one half of P3, or both halves on one device', () => {
+  assert.deepEqual(parseResults(copied('pc', {})).rows, []);
+  const pc = answersFor('pc');
+  assert.ok(applyResults(record(openRows), mergeResults([parseResults(copied('pc', pc))])).open.includes(P3));
+  const both = applyResults(record(openRows), mergeResults([parseResults(copied('pc', { ...pc, 'P3:guitar': { result: 'fail', note: 'held', at: '2026-12-29' } }))]));
+  assert.ok(!both.open.includes(P3));
+  assert.match(both.text, /\| P3 [^|]+\| Fail\. Drums half: fine\./);
 });
