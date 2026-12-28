@@ -43,6 +43,9 @@ test('the .cmd files start Windows PowerShell (never pwsh), bypass the script po
     assert.doesNotMatch(cmd, /pwsh/i, 'PowerShell 7 is not installed on an ordinary PC');
     assert.match(cmd, /if not defined BC_TEST_NO_PAUSE pause/, 'a double-clicked window must stay open; the CI run sets BC_TEST_NO_PAUSE');
     assert.match(cmd, /exit \/b %RC%/);
+    // Started from a PowerShell 7 window, Windows PowerShell inherits PSModulePath and cannot load
+    // its own Microsoft.PowerShell.Security (seen on the runner, 2026-12-28): unset it first.
+    assert.ok(cmd.indexOf('set "PSModulePath="') > 0 && cmd.indexOf('set "PSModulePath="') < cmd.indexOf('powershell.exe -NoProfile'));
     // Double-clicked inside the zip, Windows extracts the .cmd alone: say so.
     assert.match(cmd, new RegExp(`if not exist "%~dp0package\\\\${script.replace('.', '\\.')}"`));
     assert.match(cmd, /Extract/i);
@@ -200,6 +203,7 @@ test('the install is proven on the runner from the zip, through the .cmd, with n
   assert.match(s, /Get-Command signtool/);
   assert.match(s, /\$env:PATH =/);
   assert.match(s, /Get-AppxPackage/);
+  assert.match(s, /shell: powershell\n/, 'Windows PowerShell 5.1, the one a PC has');
 });
 
 test('the zip is uploaded as one file under its own name, and the run summary gives the link', () => {

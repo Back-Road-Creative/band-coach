@@ -8,6 +8,9 @@ if not exist "%~dp0package\install.ps1" (
   echo then open the new folder and run this again.
   goto done
 )
+rem Started from PowerShell 7, Windows PowerShell would inherit its module
+rem folders and fail to load its own. Unset, it uses its defaults.
+set "PSModulePath="
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0package\install.ps1"
 set RC=%ERRORLEVEL%
 :done

@@ -71,22 +71,44 @@ jobs:
         run: '"$CHROME_BIN" --version >> "$GITHUB_STEP_SUMMARY"'
       # A tag on a commit whose ci.yml run is missing or red must not publish.
       # This runs before npm ci so a refused tag costs seconds, not a suite.
+      # A dry run (workflow_dispatch) is a rehearsal: it notes that a tag would
+      # be refused here and carries on, so the suite and the time alarm can be
+      # exercised before the commit is ready to tag. Only that event gets past;
+      # tests/unit/release-dry-run.test.mjs runs this script both ways.
       - name: ci.yml must have succeeded on this commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           found="$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq length)"
           if [ "${found:-0}" -lt 1 ]; then
-            echo "::error::No successful ci.yml run exists for commit $GITHUB_SHA, so tag $GITHUB_REF_NAME cannot be released. Wait for ci.yml to go green on this commit (or fix it and tag the fixed commit), then re-run this workflow." >&2
-            exit 1
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+              echo "::warning::Dry run: no successful ci.yml run exists for commit $GITHUB_SHA. A tag on it would be refused here."
+              echo "- no successful ci.yml run for $GITHUB_SHA" >> "$RUNNER_TEMP/refused.txt"
+              echo "TAG_WOULD_BE_REFUSED=1" >> "$GITHUB_ENV"
+            else
+              echo "::error::No successful ci.yml run exists for commit $GITHUB_SHA, so tag $GITHUB_REF_NAME cannot be released. Wait for ci.yml to go green on this commit (or fix it and tag the fixed commit), then re-run this workflow." >&2
+              exit 1
+            fi
+          else
+            echo "ci.yml succeeded on $GITHUB_SHA"
           fi
-          echo "ci.yml succeeded on $GITHUB_SHA"
       # The acceptance record must name this tag's candidate (the tag commit, or
       # an ancestor with only docs/ changed since) with no open agent-executable
       # row. Checked here so a stale record stops the tag before it publishes;
       # release-consistency.yml re-checks it after.
       - name: acceptance record must name this candidate
-        run: node build/check-acceptance-record.mjs docs/release-acceptance-record.md "$GITHUB_SHA"
+        run: |
+          if node build/check-acceptance-record.mjs docs/release-acceptance-record.md "$GITHUB_SHA" 2> "$RUNNER_TEMP/record-problems.txt"; then
+            exit 0
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            sed 's/^::error::/::warning::Dry run: /' "$RUNNER_TEMP/record-problems.txt"
+            sed 's/^::error::acceptance record: /- /' "$RUNNER_TEMP/record-problems.txt" >> "$RUNNER_TEMP/refused.txt"
+            echo "TAG_WOULD_BE_REFUSED=1" >> "$GITHUB_ENV"
+          else
+            cat "$RUNNER_TEMP/record-problems.txt" >&2
+            exit 1
+          fi
       - run: npm ci
       - run: npm test
         env:
@@ -154,6 +176,14 @@ jobs:
         run: |
           {
             echo "### Dry run: nothing was published or notified"
+            if [ "${TAG_WOULD_BE_REFUSED:-0}" = 1 ]; then
+              echo "A tag on this commit would be REFUSED before anything is built, for:"
+              cat "$RUNNER_TEMP/refused.txt"
+              echo
+              echo "The rest of the release path ran anyway, as a rehearsal."
+            else
+              echo "The ci.yml check and the acceptance record both passed for this commit."
+            fi
             echo "A tag push of this commit would publish dist/release/band-coach.html ($(wc -c < dist/release/band-coach.html) bytes) as the release asset, with this sha256:"
             echo '```'
             cat "$RUNNER_TEMP/tested.sha256"

@@ -5,189 +5,220 @@ summary of that release's notes; the full list is on the release page.
 
 ## Unreleased
 
-- Fix: a try's result shows once, in the lesson. The line above the panel still carries it for screen
-  readers, but no longer repeats it on screen or pushes the page down.
-- Fix: on a phone, Practice's fret numbers and the note name inside a dot are at least 10 px (they were
-  about 6.5), and the dot grows to hold its name.
-- Fix: text that used a typed double hyphen ("your first sitting here -- play what the screen asks", the
-  kit's "heard -- start an exercise" line, the range test and theory and pathway lines) uses a real dash.
-- New: a preview of `main` at `/band-coach/preview/`, published on every push to `main` that passes
-  CI, so the next version can be tried on a phone before release. It says PREVIEW on every screen,
-  keeps its own progress and songs apart from the released app (neither one's Erase all touches the
-  other), and never offers an update. A push to `main` leaves the live copy exactly as released.
-  `docs/real-use-run-sheet.md` runs the release's nine real-use rows on it in one sitting.
-- Fix: a Songs try's marks row ("How each note went") and Wait for me's line keep their place from
-  the start (an empty row at rest, the try's marks after it, with the result line on top), so pressing
-  Your turn, the marks coming in and the try ending no longer push the Learn / Rehearse / Check row
-  and the buttons under it down.
-- Change: Check draws no strip during a try; the count-in is heard and "Counting in…" shows under
-  Your turn (the strip used to show the count-in and then disappear).
-- Fix: a drum step's result no longer reads "Notes: Miss" beside "Which drum: Right". It lists
-  **Hits** with how many were not played ("Hits: Miss (1 not played)"), Timing and Which drum ("Close enough" when
-  it passed with a hit on the wrong drum), and drops Notes, Holding notes and In tune, which never
-  apply to drums.
-- Fix: on a phone the fixed Play it / Your turn / Next bar no longer covers Export, Share, Save a
-  copy, Print, Download sheet or the song library at the bottom of the page, and the blank band it
-  left inside the lesson is gone.
-- Fix: changing the kit in Set up my kit (layout, type, left-handed, pieces) redraws an open Songs
-  lesson's kit picture at once.
-- Fix: Practice's fretboard string names are readable on a phone (at least 11 px, they were about 7),
-  still clear of the open-string dot.
-- Change: Add a song's box reads "Recording file has more than one note at a time": it only changes
-  how a recording file is written down.
-- Change: left-handed guitar, bass, ukulele, mandolin, banjo and bowed strings now show the usual left-handed view, flipped left to right (nut and first fret on the right, string 1 still on top), in Practice, Songs, the chord boxes (low string on the right) and How to play it; the Songs strip keeps string 1 on top.
-- Change: Spanish is removed (English only) because it was half-done, unreviewed, and every change had to add it; a saved Spanish choice or backup loads in English.
-- Fix: the banjo's short 5th string is drawn the same way everywhere: Practice's fretboard starts it
-  at the 5th fret (and never shows a fretted note on it), and How to play it gives it no cells for
-  frets 1 to 4, as Songs already did.
-- Fix: in Practice the open-string dot no longer crowds the end of its string's label on a phone.
-- Fix: on a wide screen the Songs kit picture uses the panel's width (up to 860 px, held to the
-  screen's height) instead of 560 px; High tom, Mid tom and Floor tom are written on two lines inside
-  their rims instead of running over them.
-- Fix: the Songs kit picture's hidden "next" tags no longer carry the word; only the tags on show do.
-- Fix: Practice on drums no longer has an empty dark band above the kit on a phone.
-- Change: the instrument cards and the "How this one works" line no longer show "Chart not yet
-  checked" or "Not yet checked by a player".
-- Change: Settings > How this works says in one sentence what note detection was measured on,
-  instead of a list of raw scores (the figures stay in docs/capabilities.md).
-- Change: guitar, bass and the other fretted instruments no longer show "Written for Guitar: an
-  octave higher than it sounds." on every lesson (they read the picture and the tab, by fret). A
-  capo or tuning still has its line, and a B flat clarinet still says it is written a tone higher.
+## 1.13.0 - not yet tagged
+
+Songs can now be learned along with a real recording, and every Songs lesson shows what to play now
+and next on a picture of your own instrument. The full list of changes is on the release page.
+
+### Play along with the real recording
+
+- New: **Add backing track** on an open song keeps a recording of it (MP3, WAV, M4A, OGG or FLAC, up
+  to 60 MB and 12 minutes) under its lessons. The chart follows the recording's own beat, so a band
+  that speeds up or slows down stays in time; each timed step plays its stretch of the recording
+  under your part, slower at the same pitch on a slow step. The recording stays in this browser on
+  this device.
+- New: the lesson says where bar 1 starts and has **Move bar 1**, **Hear bar 1 with clicks**, **Track
+  volume**, **Play the part too**, **Click** and **Play without the track**.
+- New: two checks before a try with a recording. **Set timing** (tap along with eight clicks) once per
+  speaker or headphone, and **Check the microphone**, which refuses the try while the microphone can
+  hear the track (use headphones or turn it down). A MIDI keyboard or kit skips the microphone check.
+- New: a recording open in Play Along can be kept with **Use as a song's backing track**.
+- New: **Include backing recordings (larger file)** beside **Save a backup**. Left clear, a backup is
+  as small as before.
+- New: **Strum-along**. Type a chord chart (`G C G D`, or with bar lines) and **Strum along to this
+  chart**, open one of two built-in charts ("Red River Valley (chords)", "Oh! Susanna (chords)"), or
+  press **Strum the chords** on any song with chord changes. A strum passes when the right chord
+  rings within 150 ms of the beat; strum direction is not judged, and the screen says so.
 - New: a short **Play a real song** line under Add a song: a real song comes in as its tab or sheet
-  music file (Guitar Pro, MusicXML, MIDI or ABC).
-- Change: Add a song says its name once, starts with one **Choose a file** button and a plain line
-  naming the kinds of file, then the recorder ("Sing, hum or play into the mic") with no empty bar or
-  gap before Record. The backing-track picker is the same kind of button (no unstyled browser control,
-  which looked broken in dark mode).
-- Change: the two "both hands" starter pieces are listed on keyboards only (they are keyboard pieces).
-- New: **Set up my kit** under the kit in Practice and beside the kit picture in a Songs lesson opens
-  the kit set-up in one tap. The first time you choose the drum kit, "What kind of kit?" is asked once
-  (it can be skipped and blocks nothing).
-- Fix: picking the "Compact electronic kit" layout sets the kit type to Electronic.
-- New: every lesson step shows "Step N of M", and one line under Learn / Rehearse / Check says what
-  the chosen mode does.
-- New: **Play it through** on every song lesson: one tap to the lesson's last step, the whole piece
-  with the picture, judged by the same rule.
-- Change: an open song keeps Edit notes, Play along and Add backing track above the lesson; Export,
-  Share, Save a copy, Print and Download sheet (SVG) moved below it, still one tap each, so the lesson
-  starts near the top of a phone screen.
-- Fix: result words that did not fit. A clapped step's extra sound is "an extra clap", never a note
-  name; a guitar is no longer told "keyboards are always in tune" (a fretted note's pitch is set by
-  the fret); a drum step's Notes line says drums have no pitches instead of calling them clapped; a
-  passing timing with Early or Late marks reads "Timing: Close enough".
-- Fix: on a step that is not timed, and on a beat Wait for me held, a right note or drum is marked
-  "Right" (in the row, its key and the line above it), not "On time".
-- Fix: an untimed step ("in order, any speed", drums and chord shapes) no longer shows an empty black
-  strip during a try; the count-in is heard only.
-- Fix: a timed step shows its strip, still, from the start, so pressing Play it or Your turn no longer
-  pushes the buttons below it down (and they no longer jump back when playback ends).
-- Fix: under a capo, the Songs fretboard now names each string by the note it sounds with the capo on,
-  as Practice does; the strip, the tab and the chord words follow the same rule.
-- Fix: chord boxes and chord shapes follow your capo and alternate tuning (before, a capo left the box
-  showing open-position shapes that gave the wrong chord). The words and the boxes always match.
-- Fix: ukulele chord shapes are the standard ones (C 0003, G 0232, F 2010, Am 2000), not shapes built
-  around the high G string; banjo shapes keep the short 5th string open.
-- Fix: a strum try no longer shows a second "Next: X" line beside the chord box; the strum row now lights
-  on the same clock as the boxes.
-- New: during a try the fretboard and the keyboard mark the note played last (neutral "Heard" until the
-  try ends, as the row of marks does).
-- Fix: on an untimed "Play the notes" step the fretboard or keyboard moves on with each right note.
-- New: on the keyboard a note still held from an earlier one stays lit, paler, with the word "hold".
-- Fix: the NEXT ring no longer overlaps the NOW dot on a crowded fretboard; at most eight frets show at
-  a time.
-- Fix: the banjo's short 5th string is drawn from the 5th fret and is only played open (notes that were
-  placed on frets it does not have now go to another string).
-- New: **Wait for me** in Songs (Learn and Rehearse, timed steps). The music, the picture, the strip,
-  the clicks, the other hand and the backing recording stop at each note until you play it. A wrong
-  note does not move it on; **Skip this one**, the space bar or a foot switch always does. A drum
-  the microphone cannot name (toms, crash, ride) is never waited for, and one line says so. Held
-  notes are marked on what you played and the order, not timing. Saved with your settings.
+  music file (Guitar Pro, MusicXML, MIDI or ABC). A Guitar Pro drum track now imports as a drum part.
+
+### Mute a part (Windows app)
+
+- New: in the Windows app, **Add backing track** also shows **Mute a part**. Pick a recording, tick
+  **Drums**, **Bass line**, **Vocals** or **Other** (one to three of them) and press **Mute and keep as
+  backing track**: the app takes those parts out on this computer, offline, and the rest becomes the
+  song's backing track. The downloaded file and the phone copy say that muting works in the Windows
+  app.
+- New: after muting the drums alone, **Draft a drum chart from the drums** saves a draft chart with
+  kick, snare and closed hi-hat, and lists every hit it is unsure of for you to check. Toms, crash and
+  ride are left out for you to add.
+
+### Songs: see what to play, now and next
+
+- New: drum lessons show your kit as a picture. The drums to hit now are filled inside a solid ring,
+  the next ones have a dashed ring and the word "next". It follows **Play it**, **Watch and listen** and
+  a timed try; the in-order step moves on with each hit.
+- New: guitar, bass, ukulele, mandolin and banjo lessons show a fretboard: one dot per note at the
+  string and fret the tab chose, an open string as a ring marked 0, the next note in a dashed ring. It
+  honours left-handed, capo and tuning, and shows only the frets the step needs (eight at most).
+- New: keyboard lessons show a strip of keys with the keys to play now and next (R or L when the song
+  has two hands); a note still held from an earlier one stays lit, paler, with the word "hold".
+- New: chord songs show a chord box per chord (O open, X not played), with the one being strummed and
+  the next one marked.
+- New: the strip under the picture names every block: one row per string with the fret for the guitar
+  family, the note letter (and hand) for the keyboard.
+- New: **Show: Picture / Sheet music / Both** is a saved choice. Check shows no picture.
+- Change: the tab is redrawn sharp, with bigger fret numbers spread across the width by time, string
+  letters at the left and an open string's 0 in a ring.
+- Change: drum, guitar-family and keyboard lessons no longer have "How to play this" (the picture
+  replaces it). Bowed, wind, brass, voice, harmonica and mallet lessons keep it. The timed rhythm step
+  on a kit is called "Play the beat in time", and a rhythm step no longer shows the tab or finger line.
+- Fix: on a wide screen the kit picture uses the panel's width (up to 860 px); High tom, Mid tom and
+  Floor tom are written on two lines inside their rims; the "next" ring and tag no longer cover the
+  NOW dot, the hi-hat's "open" or "pedal" word or a drum's name.
+- Fix: with reduced motion the strip could show the previous drum for a whole beat.
+
+### Songs: Wait for me, and marks as you play
+
+- New: **Wait for me** (Learn and Rehearse, timed steps). The music, the picture, the strip, the
+  clicks, the other hand and the backing recording stop at each note until you play it. A wrong note
+  does not move it on; **Skip this one**, the space bar or a foot switch always does. A drum the
+  microphone cannot name (toms, crash, ride) is never waited for, and one line says so. Saved with
+  your settings.
 - New: marks as you play. Each note gets its mark (on time, early, late, missed, wrong, extra) as it
-  happens, under the strip, on the strip and on the pad you hit; the result shows the same marks.
-  Notes on a keyboard or guitar show a neutral ring until the try ends. Check shows none of it.
-- Fix: the result's "N of M notes" now counts the notes marked on time, early or late, so it always
-  matches the row of marks (a hit far off or on the wrong drum is no longer counted). Pass and fail
-  are unchanged.
-- Fix: with **Wait for me**, a wrong drum while a beat is held now shows on the strip and the row of
-  marks, not only on the pad; with a MIDI kit connected, a sound the microphone hears no longer
-  releases a held beat; a try failed only by extra hits while it waited says so in one line.
-- New: a key under the row of marks shows what each mark means (only the ones in use).
-- Fix: the last try's row of marks no longer stays under the next step after a pass.
-- Fix: with reduced motion the strip could show the previous drum for a whole beat (and the drum
-  view's safety check then took the picture away); the "next" tag no longer covers the hi-hat's
-  "open" or "pedal" word or a drum's name; "Hi-hat closed" on the strip is no longer squeezed.
+  happens: under the strip, on the strip, on the pad you hit, and on the fretboard or keyboard. Notes
+  on a keyboard or guitar show a neutral "Heard" until the try ends. A key under the row says what
+  each mark in use means. The result shows the same marks; Check shows none of it.
+- Change: a note or drum judged on order, not timing (an untimed step, or a beat Wait for me held), is
+  marked "Right", not "On time".
+- Change: the marks read a hit the way Practice does: more than 150 ms off is "missed", and a wrong
+  note at the right moment is "wrong". The result's "N of M notes" counts the notes marked on time,
+  early or late, so it always matches the row. Pass and fail are unchanged.
 - Change: a try ends by itself one beat after the passage (1.5 seconds after the last note on a step
   with no clock). **Stop and check** stays.
-- Change: the marks read a hit the way Practice does: more than 150 ms off is "missed", and a wrong
-  note at the right moment is "wrong". Pass and fail are unchanged.
-- Change: on the drums-in-order step a wrong hit now moves the picture on and is marked wrong, as the
+- Change: on the drums-in-order step a wrong hit moves the picture on and is marked wrong, as the
   score already counted it.
-- New: guitar, bass, ukulele, mandolin and banjo lessons in Songs show a fretboard under the step
-  title: one dot per note at the string and fret the tab chose, an open string as a ring marked 0,
-  the next note in a dashed ring with the word "next". It follows **Play it**, **Watch and listen**
-  and a timed try, honours left-handed, capo and tuning, and shows only the frets the step needs.
-- New: keyboard lessons show a strip of keys with the keys to play now and next (and R or L when the
-  song has two hands); the finger line stays.
-- New: the strip under the picture names every block: one row per string with the fret for the
-  guitar family, the note letter (and hand) for the keyboard.
-- New: chord songs show a chord box per chord (O open, X not played, base fret away from the nut);
-  the box being strummed and the next one are marked. The shapes in words stay for screen readers.
-- Change: the tab is redrawn sharp, with bigger fret numbers spread across the width by time, string
-  letters at the left and an open string's 0 in a ring; with the staff it is now the "Sheet music"
-  choice.
-- Change: guitar-family and keyboard lessons no longer have "How to play this" (the picture replaces
-  it; it lit every place a note can be played). Bowed, wind, brass, voice, harmonica and mallet
-  lessons keep it. A rhythm step no longer shows the tab or the finger line.
+- Fix: a try failed only by extra hits says so ("Extra hits: Miss (N more than this step allows)"),
+  and keeps a right drum or timing as "Right".
 
-- New: drum lessons in Songs show your kit as a picture under the step title. The drums to hit
-  now are filled inside a solid ring, the next ones have a dashed ring and the word "next"; they
-  follow **Play it**, **Watch and listen** and a timed try, and the strip under it runs during
-  Watch and listen too. The in-order step moves on only when the right drums are hit. Check shows
-  none of it. **Show: Picture / Sheet music / Both** is a saved choice. A check compares what the
-  picture and the strip show with the lesson at every beat and takes the targets off if they ever
-  disagree.
-- Change: drum lessons no longer have "How to play this" (the picture replaces it), and the timed
-  rhythm step on a kit is called "Play the beat in time".
-- New: My drum kit asks what kind of kit (acoustic or electronic). An electronic kit gets help
-  words for pads and pedals, never a rim shot or bell; the acoustic words are unchanged.
-- New: kit layouts are one data table, with a new "4 drums, 3 cymbals (electronic)" layout for
-  small e-kits such as the Xkorce kit. Standard and Compact are unchanged.
-- Change: a Songs lesson's "Play it on…" shows only the instrument in use; the other instruments
-  are behind one "Other instruments" button.
-- Fix: a drum lesson on the kit no longer shows a "Play it on…" row with only the drum kit in it. In
-  other lessons the card in use comes first with **Other instruments** beside it, and that button
-  stays put when the other cards open below.
-- Fix: a try failed only by extra hits says so: the lines under the result keep a right drum or
-  timing as "Right" and add "Extra hits: Miss (N more than this step allows)", and on drums with
-  **Wait for me** off one line says the extra hits failed it. Pass and fail are unchanged.
-- Fix: a microphone sound the judge forgives no longer takes the last hit's mark off the drum picture.
-- Fix: the hi-hat's dashed "next" ring no longer runs through the "open" word, on any layout or hand.
-- Fix: picking the "4 drums, 3 cymbals (electronic)" layout sets the kit type to Electronic.
-- Fix: the drum view's safety check now looks at every beat, even when the browser tab stalls.
-- Fix: Practice's "early" and "late" words under a rhythm bar are at least 12 px on a phone.
-- New (Windows app): the shell can separate a song into drums, bass, vocals and other on the
-  CPU, fully offline, and give back the song without the parts you mute. It runs Deezer's
-  Spleeter 4-stem models (MIT) on onnxruntime-node in a utility process; the page reaches it
-  only through a three-call bridge, and main checks every request. The page's controls come
-  separately.
-- CI: a known-answer separation check with the real models, and the packaged app's launch check
-  now separates a short synthetic song. The throwaway separation spike is removed.
-- Fix (Songs, drum kit): with a MIDI drum kit connected, a sound the microphone hears but cannot
-  name (room noise, the kit's own speaker) is no longer counted before your first MIDI hit, so it can
-  no longer fail a try as extra hits (Wait for me included) or take a beat's place in "Play the drums
-  in order". The app takes a port for a drum kit once its pads are learned (Hit each pad) or it sends
-  a note on MIDI channel 10; a MIDI keyboard beside an acoustic kit leaves the microphone as the kit,
-  and the screen says so. A drum kit played through the microphone alone is heard as before (#638).
-- Fix (Songs, Wait for me): the picture no longer stays on the previous beat while the try waits on
-  this one. Held song time read back a rounding error before the beat's start, about one try in
-  fifteen.
-- CI: the development tests run in three parallel jobs, split by how long each test file took
-  (26 minutes in one job before, against a 30-minute limit); the weekly current-browser run uses the
-  same split on stable Chrome and Chrome beta, and a run that is cancelled or runs out of time now
-  opens its issue too. Every CI job, the release run included, fails with a plain message once it
-  uses 80% of its time limit.
-- The one size limit is now on the file you download: 1 MB (it is 951,253 bytes). The separate
-  limit on the development build is gone.
+### Songs: the lesson screen
+
+- New: every step shows "Step N of M", and one line under Learn / Rehearse / Check says what the
+  chosen mode does.
+- New: **Play it through** on every song lesson: one tap to the whole piece with the picture.
+- Change: an open song keeps Edit notes, Play along and Add backing track above the lesson; Export,
+  Share, Save a copy, Print and Download sheet (SVG) moved below it, still one tap each.
+- Change: "Play it on…" shows only the instrument in use, with the others behind one **Other
+  instruments** button; a drum lesson on the kit shows no such row.
+- Change: Check draws no strip during a try; the count-in is heard and "Counting in…" shows under
+  Your turn.
+- Fix: the screen no longer jumps. The strip, the row of marks and Wait for me's line keep their place
+  from the start, so pressing Play it or Your turn, the marks coming in and the try ending no longer
+  push the buttons down. A step that is not timed no longer shows an empty black strip.
+- Fix: a try's result shows once, in the lesson, and the last try's marks no longer stay under the
+  next step after a pass.
+- Fix: result words that did not fit. A drum step lists **Hits** ("Hits: Miss (1 not played)"), Timing
+  and Which drum, and drops Notes, Holding notes and In tune; a clapped step's extra sound is "an extra
+  clap"; a guitar is no longer told "keyboards are always in tune"; a passing timing with Early or
+  Late marks reads "Timing: Close enough".
+- Fix: on a phone the fixed Play it / Your turn / Next bar no longer covers Export, Share, Save a
+  copy, Print, Download sheet or the song library at the bottom of the page.
+
+### Drum kit
+
+- New: **Set up my kit** under the kit in Practice and beside the kit picture in a Songs lesson opens
+  the kit set-up in one tap; changing the kit there redraws an open lesson's picture at once.
+- New: the kit set-up asks what kind of kit, acoustic or electronic (once, and it can be skipped). An
+  electronic kit gets help words for pads and pedals, never a rim shot or bell.
+- New: a "4 drums, 3 cymbals (electronic)" layout for small e-kits. Picking it or "Compact electronic
+  kit" sets the kit type to Electronic.
+- Fix: with a MIDI drum kit connected, a sound the microphone hears but cannot name (room noise, the
+  kit's own speaker) no longer counts before your first MIDI hit, releases a beat Wait for me holds,
+  or takes the last hit's mark off the picture. A MIDI keyboard beside an acoustic kit leaves the
+  microphone as the kit, and the screen says so (#638).
+- Fix: with Wait for me, the picture no longer stays on the previous beat while the try waits on this
+  one (about one try in fifteen).
+
+### Guitar, bass, ukulele, mandolin and banjo
+
+- Change: a left-handed player sees the usual left-handed view, flipped left to right (nut and first
+  fret on the right, string 1 still on top), for the fretted and bowed strings.
+- Fix: chord boxes and chord shapes follow your capo and alternate tuning (a capo used to leave the
+  box showing a shape that gave the wrong chord), and under a capo the Songs fretboard names each
+  string by the note it sounds, as Practice does.
+- Fix: ukulele chord shapes are the standard ones (C 0003, G 0232, F 2010, Am 2000).
+- Fix: the banjo's short 5th string is drawn from the 5th fret everywhere and is only played open.
+- Change: fretted instruments no longer show "Written for Guitar: an octave higher than it sounds." on
+  every lesson. A capo or tuning still has its line.
+
+### Practice on a phone
+
+- Fix: fret numbers, the note name inside a dot, string names and the "early" and "late" words under a
+  rhythm bar are large enough to read (at least 10 to 12 px; some were about 6.5).
+- Fix: Practice on drums no longer has an empty dark band above the kit.
+
+### Words and settings
+
+- Change: Band Coach is in English only. Spanish is removed because it was half-done and never
+  reviewed; a saved Spanish choice or backup loads in English.
+- Change: the instrument cards no longer show "Chart not yet checked" or "Not yet checked by a
+  player", and Settings > How this works says in one sentence what note detection was measured on.
+- Change: Add a song says its name once and starts with one **Choose a file** button, then the
+  recorder ("Sing, hum or play into the mic"). Its box reads "Recording file has more than one note at
+  a time".
+- Change: the two "both hands" starter pieces are listed on keyboards only.
+- Fix: text that used a typed double hyphen uses a real dash.
+
+### Trying the next version
+
+- New: a preview of `main` at `/band-coach/preview/`, published on every push to `main` that passes
+  CI. It says PREVIEW on every screen, keeps its own progress and songs apart from the released app,
+  and never offers an update. A push to `main` leaves the live copy exactly as released.
+- New: a Windows test build in one download. A `store-package` run makes
+  `band-coach-windows-test.zip`: extract it and double-click **Install Band Coach test.cmd** (or **Run
+  Band Coach without installing.cmd**). It installs beside the Store app as "Band Coach Test" and
+  needs no developer tools (`store/README.md`).
+
+### Under the hood
+
+- The one size limit is on the file you download: 1 MB.
+- Windows app: Electron 45.8.2. The app's separator is checked in CI with the real models and in the
+  packaged app, on a 12-minute song; a manual run can also put a real recording through it.
+- CI: the development tests run in three parallel jobs; the weekly run covers stable Chrome and
+  Chrome beta and opens its issue when cancelled or out of time; every job fails with a plain message
+  at 80% of its time limit.
+- Tests: a retried test now fails at once on a page exception instead of trying again
+  (`docs/ci.md`, "Retried tests"); a test that read a mark before the audio clock reached its note is
+  fixed (the weekly Chrome beta failure of 2026-12-28).
+- A release dry run (`release.yml`, Run workflow) now runs the whole suite even when the acceptance
+  record is not finished, and says what a tag would be refused for.
+
+## 1.12.4 - 2026-11-08
+
+- Restoring a big backup is much faster, and deleting a song can no longer leave half of it behind.
+- When saved songs cannot be read, the song list and export buttons say so instead of looking empty.
+- In ABC files, a note-length change partway through a tune now applies.
+- A band pack, .mxl or .gp file damaged in transit is refused instead of opening with wrong notes.
+- On a MIDI drum kit, a mic sound before the first hit no longer shifts the try.
+
+## 1.12.3 - 2026-11-06
+
+- A repeat of the same note on a guitar now counts at an ordinary volume.
+- Plucked instruments show GET READY before a note's timer starts, say when a note is from memory
+  with no dot, and mark what the mic hears with hollow rings at the octave it hears.
+- The two open E strings read Low E and High E.
+- On keyboard level 13, a MIDI keyboard now needs both keys pressed together.
+
+## 1.12.2 - 2026-11-05
+
+- A song ID from a restored backup can no longer run as page code.
+- Stop playing now really stops a MIDI keyboard.
+- MIDI files keep their tempo, time signature and key changes.
+- Restoring a backup carries on past a bad song and tells you. Lessons skip bars with no notes.
+- A challenge or band pack too big to reopen is refused when you make it, and a band pack that
+  unpacks past 20 MB is refused when you open it.
+
+## 1.12.1 - 2026-11-04
+
+The first published 1.12 release (v1.12.0 was tagged on 2026-11-02 and never published).
+
+- Timed exercises now show when to play: a beat number, a line that crosses each note on time, and a
+  ring that closes on each drum.
+- One drum hit now counts once, a hard kick no longer also reads as a snare or tom, and kit set-up
+  can go back and relearn a pad.
+- The Store app can use a MIDI kit again and says why a kit did not connect.
+- A new drum step grades the right drums in order with no clock, and a failed drum bar gets up to 3
+  tries.
 
 ## 1.11.0 - 2026-10-26
 

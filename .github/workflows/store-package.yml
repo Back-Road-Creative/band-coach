@@ -403,8 +403,10 @@ jobs:
       - name: test install from the zip (no Windows SDK on PATH)
         if: github.event_name != 'push'
         id: testinstall
-        shell: pwsh
+        # Windows PowerShell 5.1, the one a PC has (and the one the .cmd files start).
+        shell: powershell
         run: |
+          $ErrorActionPreference = 'Stop'
           $dir = Join-Path $env:RUNNER_TEMP 'bc-test-zip'
           & 7z x -bso0 -bsp0 "-o$dir" store/band-coach-windows-test.zip
           if ($LASTEXITCODE -ne 0) { throw "could not extract the test zip ($LASTEXITCODE)" }
@@ -412,21 +414,22 @@ jobs:
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
           if (Get-Command signtool -ErrorAction SilentlyContinue) { throw 'signtool is still on PATH; this step must prove the install needs no Windows SDK' }
           $env:BC_TEST_NO_PAUSE = '1'
-          $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
           $name = 'BandCoach.TestBuild'
-          $query = "(Get-AppxPackage -Name $name).PackageFamilyName"
           $thumb = (New-Object System.Security.Cryptography.X509Certificates.X509Certificate2((Get-ChildItem "$dir\package\*.cer").FullName)).Thumbprint
-          $trusted = { [bool](Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object { $_.Thumbprint -eq $thumb }) }
-          if (& $ps -NoProfile -Command $query) { throw "$name is already installed on this runner" }
-          if (& $trusted) { throw 'the runner already trusts the test certificate; the install would prove nothing' }
+          function Test-Trusted { [bool](Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object { $_.Thumbprint -eq $thumb }) }
+          function Out-Step([string]$line) { [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, $line + "`n") }
+          if (Get-AppxPackage -Name $name) { throw "$name is already installed on this runner" }
+          if (Test-Trusted) { throw 'the runner already trusts the test certificate; the install would prove nothing' }
 
           $p = Start-Process -FilePath (Join-Path $dir 'Install Band Coach test.cmd') -Wait -PassThru -NoNewWindow
           if (Test-Path "$dir\install-log.txt") { Get-Content "$dir\install-log.txt" }
           if ($p.ExitCode -ne 0) { throw "Install Band Coach test.cmd exited $($p.ExitCode)" }
-          $family = & $ps -NoProfile -Command $query
-          if (-not $family) { throw "the install reported success but $name is not registered" }
-          if (-not (& $trusted)) { throw 'the install did not trust the shipped certificate' }
-          "registered=$family" >> $env:GITHUB_OUTPUT
+          $pkg = Get-AppxPackage -Name $name
+          if (-not $pkg) { throw "the install reported success but $name is not registered" }
+          if (-not (Test-Trusted)) { throw 'the install did not trust the shipped certificate' }
+          $family = $pkg.PackageFamilyName
+          Write-Output "registered: $($pkg.PackageFullName), status $($pkg.Status), in $($pkg.InstallLocation)"
+          Out-Step "registered=$($pkg.PackageFullName)"
 
           # Start it the way the Start menu does. Reported, not required: the
           # registration above is the proof; whether a hosted runner's session
@@ -434,6 +437,7 @@ jobs:
           $launched = 'no'
           try {
             Start-Process "shell:AppsFolder\$family!BandCoach"
+            $running = @()
             foreach ($i in 1..30) {
               Start-Sleep -Seconds 2
               $running = @(Get-Process -Name 'Band Coach Test' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*WindowsApps*' })
@@ -442,12 +446,12 @@ jobs:
             if ($running.Count) {
               Start-Sleep -Seconds 10
               $still = @(Get-Process -Name 'Band Coach Test' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*WindowsApps*' })
-              $launched = if ($still.Count) { "yes ($($still.Count) processes after 10 s, from $($still[0].Path))" } else { 'started, then exited within 10 s' }
+              if ($still.Count) { $launched = "yes ($($still.Count) processes still running after 10 s)" } else { $launched = 'started, then exited within 10 s' }
               $still | Stop-Process -Force -ErrorAction SilentlyContinue
             }
           } catch { $launched = "no ($($_.Exception.Message))" }
           Write-Output "installed app launched: $launched"
-          "launched=$launched" >> $env:GITHUB_OUTPUT
+          Out-Step "launched=$launched"
 
           # The no-install copy: the same smoke check as the Store package.
           $exe = Join-Path $dir 'app\Band Coach Test.exe'
@@ -460,8 +464,8 @@ jobs:
 
           $r = Start-Process -FilePath (Join-Path $dir 'Remove Band Coach test.cmd') -Wait -PassThru -NoNewWindow
           if ($r.ExitCode -ne 0) { throw "Remove Band Coach test.cmd exited $($r.ExitCode)" }
-          if (& $ps -NoProfile -Command $query) { throw "$name is still installed after the remove" }
-          if (& $trusted) { throw 'the test certificate is still trusted after the remove' }
+          if (Get-AppxPackage -Name $name) { throw "$name is still installed after the remove" }
+          if (Test-Trusted) { throw 'the test certificate is still trusted after the remove' }
           Write-Output 'removed: package gone, certificate no longer trusted'
 
       # One file, uploaded as it is (archive: false), so the download is

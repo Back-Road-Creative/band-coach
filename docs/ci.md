@@ -95,6 +95,39 @@ nothing. Now anything but success on either leg (failed, cancelled or out of tim
 opens or updates the one "weekly browser run failing" issue, and only two green
 legs close it.
 
+## Retried tests
+
+`retryFlaky` (`tests/helpers/browser.mjs`) runs a browser measurement up to three times, each in a
+fresh page, and prints a line for every attempt it throws away. It is for a measurement a starved
+runner can spoil, never for a wrong answer: a thrown error is not retried, and (since 2026-12-28) nor
+is a **page exception**. An attempt whose result carries a non-empty `exceptions` list fails the
+test at once, accepted or not; before that, a page that threw on the first attempt and ran clean on
+the second went green with the exception gone. `tests/unit/retry-flaky.test.mjs` pins both rules and
+refuses a call site that returns a page exception as a retryable failure (six did).
+
+A retry can hide a real fault, so every use is listed here
+with what it waits out and what removing it would take. Twelve files use it, 25 call sites. Add a
+row when you add one; remove the retry, and the row, when the cause is fixed.
+
+| File | Retried | What the retry waits out | What removing it needs |
+|---|---|---|---|
+| `characterization/bowed-instruments-playable` | 1: the double bass's open E (41.2 Hz) heard | A real `AudioContext` fed a tone for 1.2 s, then one reading of the detected pitch. Late audio frames on a busy runner read as no pitch. | A detection result the test can wait for instead of a fixed 1.2 s sleep. |
+| `characterization/kbd-levels-15-16` | 5: level 16's split rhythm (pass, each hand's fail, early tap, re-pressed left hand) | The notes are sent from the page with real `setTimeout` gaps of 20 to 1000 ms, and the app stamps each with its own clock when it arrives. A late timer moves a gap across a pass/fail edge. | The app grading hands-together timing from the MIDI message's own timestamp (the fake port can already send one). An app change, not a test change. |
+| `characterization/kbd-midi-check-path` | 2: C3 (a computer key mid-phrase), C7 (a clean MIDI pass) | A real key or MIDI event sent when the audio clock reaches the note's time; the app stamps it on arrival, so a late delivery lands outside the step's window. | As above: an input the test can stamp. The debug hook's stamped note (`songsNoteAt`) cannot stand in, because these two prove the real input route. |
+| `characterization/kbd-midi-negative-controls` | 2: T1 (early, late and on time on a rhythm step), T5 (the whole piece end to end) | The same: real events timed against the count-in by wall clock, with a tolerance of the step's own pass rule. | As above. |
+| `characterization/mic-channel-mono` | 3: a stable pitch from a WAV on each channel layout; a mono capture; a re-patched cable | Chrome's fake-microphone file through the real capture and detection path; starved audio reads as silence (frequency 0). | Nothing cheap: a zero is also what a broken capture path gives, so the test cannot wait longer or accept less. |
+| `characterization/songs-drums` | 1: a mic hit on a tom beat is "not assessed" | A synthesized drum hit through the analyser, then a fixed 900 ms before Stop and check. | Waiting for the hit to be counted instead of sleeping 900 ms. Likely cheap; not done here. |
+| `characterization/songs-hand-selection` | 2: only the chosen hand is judged; a rest step logs nothing | A real fake-MIDI send on a timed "Clap the rhythm" step, stamped on arrival. | An input the test can stamp (see `kbd-levels-15-16`). |
+| `characterization/songs-hold-tune` | 2: "Hold each note a little longer", at the normal tick and a late 50 ms tick | Microphone frames and the app's timers; the file's own simulation puts a miss at about 5% under delay. | The simulation says the new stimulus should not miss; a month of weekly runs with no discarded attempt (the log line) would justify removing it. |
+| `characterization/songs-input-route` | 1: a mic-detected pitch is logged as `input: "mic"` | The fake microphone through detection inside a timed step. | As `mic-channel-mono`. |
+| `characterization/songs-tempo-change` | 2: notes on a changing clock pass; an untimed step passes by order | Notes sent by page timers against the song's tempo map; the second waits a fixed 20 ms between notes. | Stamped notes for the first; the second is judged on order alone and may not need its retry at all. Not proven here. |
+| `characterization/tuner-holds` | 1: a steady 440 Hz tone reaches "holding" | Chrome's fake-microphone file through the tuner; the measured source of most red runs in September (the note in `tests/helpers/browser.mjs`). | As `mic-channel-mono`. |
+| `unit/drum-kit-mic` | 3: a synthesized kick and hi-hat heard through the microphone; an unnamed hit that is not from a mic is a miss | The first two: the real analyser chain. The third has no audio in it: it failed once in a full run (the bar passed where a miss was expected) and the cause was never found. | The third is the one to look at next: a bar passing on a hit nobody played suggests the fake microphone's own beeps were heard as hits, as in #638. Not verified. |
+
+Removed on 2026-12-28: `characterization/kbd-level17-position`'s retry of the computer-key pass.
+Nothing in that test is timed. The retry could only ever discard a page exception (a failure) or a
+level-17 exercise with no computer key, and every exercise has one (the test now asserts it).
+
 ## Other rules
 
 Release acceptance builds both development and release HTML in its own

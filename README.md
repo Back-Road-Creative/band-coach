@@ -2162,6 +2162,12 @@ has no Windows machine of its own, and the Microsoft Store re-signs whatever you
 so no paid signing certificate is needed). It's a separate `package.json` under `store/` — the
 app itself gains no new dependency. See `store/README.md` for how to get your app's identity from
 Partner Center, run the `store-package` workflow, and submit the resulting `.appx`.
+
+To try the Windows app on your own PC, a manual `store-package` run also makes
+`band-coach-windows-test.zip`: extract it and double-click **Install Band Coach test.cmd**. It
+installs beside the Store app as "Band Coach Test" and needs nothing installed first
+(`store/README.md`, "Trying the Windows app on your own PC").
+
 ## Phone copy
 
 Band Coach is also published as an installable web app ("Add to Home Screen") at
@@ -2242,13 +2248,23 @@ https://github.com/Back-Road-Creative/band-coach/releases/latest/download/band-c
 
 To cut a release:
 
-1. Bump `"version"` in `package.json`, and add that version's one-line note to `docs/release-notes.json` (`"X.Y.Z": "..."`).
-2. Tag the commit `vX.Y.Z` (matching that version exactly) and push the tag.
-3. Watch the `release-consistency` run (**Actions → release-consistency**); it starts once `release.yml`
+1. Bump `"version"` in `package.json` (and `package-lock.json`), add that version's one-line note to
+   `docs/release-notes.json` (`"X.Y.Z": "..."`), and cut CHANGELOG's "Unreleased" into that version's
+   section. Merging this to `main` changes nothing a learner sees: the live site is rebuilt from the
+   last release's tag, and the preview of `main` never offers an update.
+2. Rehearse: **Actions → release → Run workflow** on the commit. This dry run builds, runs the whole
+   suite and the time alarm and publishes nothing. If the commit's `ci.yml` run or the acceptance
+   record is not ready, it says in its summary what a tag would be refused for and carries on; a
+   tag still stops there.
+3. Record the candidate in [docs/release-acceptance-record.md](docs/release-acceptance-record.md), in
+   a commit that changes only `docs/`: the candidate's sha, its automated rows, and the real-use
+   rows (`node build/record-results.mjs <the Run sheet's copied results>` writes those).
+4. Tag that commit `vX.Y.Z` (matching the version exactly) and push the tag.
+5. Watch the `release-consistency` run (**Actions → release-consistency**); it starts once `release.yml`
    has finished for the tag and must pass.
-4. File the manual Partner Center submission through the `Store submission for vX.Y.Z` issue that
+6. File the manual Partner Center submission through the `Store submission for vX.Y.Z` issue that
    run opens.
-5. Do the [five-minute human check](#before-announcing-a-release-a-five-minute-human-check) before
+7. Do the [five-minute human check](#before-announcing-a-release-a-five-minute-human-check) before
    announcing the release.
 
 Before tagging, add that version's one-line plain-text note to `docs/release-notes.json` (`"X.Y.Z": "..."`). The Pages build copies it into `version.json`, and the Settings update check shows it under "What's new" to a learner whose copy is behind. A version with no entry simply shows no note.
