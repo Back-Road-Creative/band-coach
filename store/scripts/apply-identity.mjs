@@ -116,8 +116,38 @@ function requireIdentityRequested(argv, env) {
   return argv.includes('--require-identity') || env.BC_REQUIRE_IDENTITY === '1';
 }
 
+// The Windows TEST package (band-coach-windows-test.zip, store/README.md): its
+// own identity, name and output folder, whatever the BC_* variables say. With
+// the Store identity a test install would replace the Store app on the same PC
+// (one package family), its "Remove" would uninstall the Store app, and the two
+// would share one data folder. The publisher is the subject of the throwaway
+// certificate store/scripts/build-test-zip.ps1 signs it with. The same app
+// files, models and runtime as the Store package; only these names differ.
+export const TEST_IDENTITY = Object.freeze({
+  identityName: 'BandCoach.TestBuild',
+  publisher: 'CN=Band Coach test build',
+  publisherDisplayName: 'Band Coach test build',
+  displayName: 'Band Coach Test',
+  productName: 'Band Coach Test',
+  output: 'release-test',
+});
+const OUT_TEST_CONFIG = join(root, 'electron-builder.test.generated.json');
+
+export function applyTestIdentity(env = process.env, { rootVersion = readRootPackageVersion() } = {}) {
+  const { config } = applyIdentity({}, { rootVersion });
+  config.productName = TEST_IDENTITY.productName;
+  config.appId = config.appId + '.test';
+  config.directories = { ...config.directories, output: TEST_IDENTITY.output };
+  config.appx = { ...config.appx, identityName: TEST_IDENTITY.identityName, publisher: TEST_IDENTITY.publisher, publisherDisplayName: TEST_IDENTITY.publisherDisplayName, displayName: TEST_IDENTITY.displayName };
+  return { config };
+}
+
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
-if (isMain) {
+if (isMain && process.argv.includes('--test')) {
+  const { config } = applyTestIdentity();
+  writeFileSync(OUT_TEST_CONFIG, JSON.stringify(config, null, 2) + '\n', 'utf8');
+  console.log('wrote ' + OUT_TEST_CONFIG + ' (test identity ' + config.appx.identityName + ')');
+} else if (isMain) {
   const { config, applied } = applyIdentity();
   if (requireIdentityRequested(process.argv.slice(2), process.env)) {
     assertIdentityComplete(applied);

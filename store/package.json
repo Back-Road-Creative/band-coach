@@ -10,7 +10,8 @@
     "generate-icons": "node scripts/generate-icons.mjs",
     "prepare-app": "node scripts/prepare-app.mjs",
     "dist:appx": "npm run prepare-app && node scripts/apply-identity.mjs && electron-builder --win appx --config electron-builder.generated.json",
-    "dist:appx:submission": "npm run prepare-app -- --require-release && node scripts/apply-identity.mjs --require-identity && electron-builder --win appx --config electron-builder.generated.json"
+    "dist:appx:submission": "npm run prepare-app -- --require-release && node scripts/apply-identity.mjs --require-identity && electron-builder --win appx --config electron-builder.generated.json",
+    "dist:test": "node scripts/prepare-app.mjs --test && node scripts/apply-identity.mjs --test && electron-builder --win appx --config electron-builder.test.generated.json"
   },
   "devDependencies": {
     "electron": "45.8.2",

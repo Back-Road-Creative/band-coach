@@ -11,8 +11,10 @@ The nine rows in [required-real-use-rows.json](required-real-use-rows.json) in o
   commit down. Your results count for a release only when the release's candidate is that commit,
   or a later commit that changes only `docs/`.
 - **S1 and the Windows app.** On GitHub: Actions, store-package, Run workflow, branch `main`, tick
-  **real_song**. Check that the run's commit is the one in the footer. When it finishes, download its
-  `band-coach-appx` and install it ([store/README.md](../store/README.md#installing-the-submission-package-on-your-own-windows-machine)).
+  **real_song**. Check that the run's commit is the one in the footer. When it finishes, its summary
+  page has a link to `band-coach-windows-test.zip`: download it, extract it and double-click
+  **Install Band Coach test.cmd** ([store/README.md](../store/README.md#trying-the-windows-app-on-your-own-pc)).
+  Nothing has to be installed first.
 - **Kit.** The Xkorce kit plugged into the PC by USB.
 - **Have ready.** A real band recording of a song you have a drum chart for, the guitar,
   headphones, and the phone.

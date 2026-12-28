@@ -7,9 +7,15 @@
 // --require-release (what dist:appx:submission passes) the plain file is
 // refused: a Store package built from it ships the dev HTML with an empty
 // version footer, and nothing downstream inspects the packaged HTML.
+//
+// `--test` stages the file named by BC_TEST_HTML instead: the Windows TEST
+// package (dist:test) gets the test page, which the Store package never does.
+// An unset variable or a missing file is an error, never a fall back to
+// another build. (An environment variable, not an argument: npm runs scripts
+// through cmd.exe on Windows, which would not expand one in package.json.)
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const storeRoot = dirname(here);
@@ -24,7 +30,12 @@ export function resolveSourceHtml({
   requireRelease = false,
   releaseHtml = RELEASE_HTML,
   plainHtml = PLAIN_HTML,
+  html = null,
 } = {}) {
+  if (html !== null) {
+    if (!html || !existsSync(html)) throw new Error('BC_TEST_HTML ("' + html + '") does not name a file; build the test page first.');
+    return html;
+  }
   if (existsSync(releaseHtml)) {
     return releaseHtml;
   }
@@ -45,7 +56,8 @@ export function resolveSourceHtml({
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
-  const src = resolveSourceHtml({ requireRelease: process.argv.includes('--require-release') });
+  const testHtml = process.argv.includes('--test') ? (process.env.BC_TEST_HTML ? resolve(process.env.BC_TEST_HTML) : '') : null;
+  const src = resolveSourceHtml({ requireRelease: process.argv.includes('--require-release'), html: testHtml });
   mkdirSync(APP_DIR, { recursive: true });
   copyFileSync(src, OUT_HTML);
   console.log('staged ' + src + ' -> ' + OUT_HTML);
