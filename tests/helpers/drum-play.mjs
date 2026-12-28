@@ -87,17 +87,3 @@ export async function toTurn(page) {
   }
 }
 export const countedIn = (page) => page.waitFor("document.querySelector('.panel-songs-count') && document.querySelector('.panel-songs-count').textContent.startsWith('Notes heard so far')", 10000);
-
-// Plays `pieces` stamped `offsetSec` after the try's start (window.__coach.songsNoteAt), once the
-// audio clock has reached that instant, in the same turn. The stamp keeps the hit exactly on its
-// beat however late the call runs; the wait keeps it from running EARLY. The live marks judge the
-// hits the audio clock has reached, and the app starts listening on a timer the audio clock can
-// trail by a few milliseconds (more on a busy machine), so a hit stamped on beat one the moment
-// "Notes heard so far" appeared could be ahead of the clock and read "Extra" until it caught up
-// (issue 719; measured in CI on stable Chrome 159: clock 2.3 ms behind, "Extra", then "On time").
-// A real hit is stamped with the clock's own time and can never be ahead of it.
-export const stampOnBeat = (page, pieces, offsetSec = 0) => page.evaluate(`(async () => {
-  const at = window.__coach.songsRecordStart() + ${offsetSec};
-  while (window.__coach.audioNow() < at) await new Promise((r) => setTimeout(r, 4));
-  ${pieces.map((p) => `window.__coach.songsNoteAt(${GM[p]}, ${offsetSec}, true)`).join('; ')};
-})()`);
