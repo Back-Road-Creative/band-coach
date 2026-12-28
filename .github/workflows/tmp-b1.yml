@@ -8,11 +8,12 @@ permissions:
 jobs:
   b1:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         chrome: [stable, beta]
+        file: [tmp-b1-old, songs-marks-words]
     steps:
       - name: install Chrome beta
         if: matrix.chrome == 'beta'
@@ -30,22 +31,14 @@ jobs:
           "$CHROME_BIN" --version | tee -a "$GITHUB_STEP_SUMMARY"
           npm ci
           npm run build
-      - name: probe, idle
-        env: { CI: 'true' }
-        run: node tests/tmp-b1-probe.mjs "$PWD" 20 | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: probe, loaded
+      - name: the test file, 30 times, loaded (4 busy loops on 4 cores)
         env: { CI: 'true' }
         run: |
-          for i in $(seq 1 8); do ( while :; do :; done ) & done
-          node tests/tmp-b1-probe.mjs "$PWD" 40 | tee -a "$GITHUB_STEP_SUMMARY"
-          kill $(jobs -p) || true
-      - name: the test file, 30 times, loaded
-        env: { CI: 'true' }
-        run: |
-          for i in $(seq 1 8); do ( while :; do :; done ) & done
+          for i in 1 2 3 4; do ( while :; do :; done ) & done
           pass=0; fail=0
           for i in $(seq 1 30); do
-            if node --test tests/characterization/songs-marks-words.test.mjs > "run-$i.log" 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); grep -n "not ok\|!==\|actual\|expected" "run-$i.log" | head -8; fi
+            if node --test "tests/characterization/${{ matrix.file }}.test.mjs" > "run-$i.log" 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); echo "run $i failed:"; grep -n "^not ok\|!==" "run-$i.log" | head -8; fi
+            echo "after run $i: pass $pass, fail $fail"
           done
           kill $(jobs -p) || true
-          echo "songs-marks-words.test.mjs x30 under load: pass $pass, fail $fail" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "${{ matrix.file }} x30 under load on ${{ matrix.chrome }}: pass $pass, fail $fail" | tee -a "$GITHUB_STEP_SUMMARY"
