@@ -1,0 +1,51 @@
+name: tmp-b1
+# TEMPORARY (issue 719 investigation). Lives only on tmp/rr-b1; never merged.
+on:
+  push:
+    branches: ['tmp/rr-b1']
+permissions:
+  contents: read
+jobs:
+  b1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        chrome: [stable, beta]
+    steps:
+      - name: install Chrome beta
+        if: matrix.chrome == 'beta'
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/chrome-beta.deb" https://dl.google.com/linux/direct/google-chrome-beta_current_amd64.deb
+          sudo apt-get install -y "$RUNNER_TEMP/chrome-beta.deb"
+          sudo ln -sf /usr/bin/google-chrome-beta /usr/local/bin/google-chrome
+          /usr/local/bin/google-chrome --version | /bin/grep -qi beta
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: echo "CHROME_BIN=$(which google-chrome)" >> "$GITHUB_ENV"
+      - run: |
+          "$CHROME_BIN" --version | tee -a "$GITHUB_STEP_SUMMARY"
+          npm ci
+          npm run build
+      - name: probe, idle
+        env: { CI: 'true' }
+        run: node tests/tmp-b1-probe.mjs "$PWD" 20 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: probe, loaded
+        env: { CI: 'true' }
+        run: |
+          for i in $(seq 1 8); do ( while :; do :; done ) & done
+          node tests/tmp-b1-probe.mjs "$PWD" 40 | tee -a "$GITHUB_STEP_SUMMARY"
+          kill $(jobs -p) || true
+      - name: the test file, 30 times, loaded
+        env: { CI: 'true' }
+        run: |
+          for i in $(seq 1 8); do ( while :; do :; done ) & done
+          pass=0; fail=0
+          for i in $(seq 1 30); do
+            if node --test tests/characterization/songs-marks-words.test.mjs > "run-$i.log" 2>&1; then pass=$((pass+1)); else fail=$((fail+1)); grep -n "not ok\|!==\|actual\|expected" "run-$i.log" | head -8; fi
+          done
+          kill $(jobs -p) || true
+          echo "songs-marks-words.test.mjs x30 under load: pass $pass, fail $fail" | tee -a "$GITHUB_STEP_SUMMARY"
