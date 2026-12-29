@@ -263,7 +263,7 @@ The `e4b6fb5` section above is kept as it stood at `4f0f210`. Four statements in
 | Unresolved limitations | A zip whose writer stores a wrong or zero checksum is now refused as damaged (#700); the checksum catches damage, not deliberate tampering. XML references XML forbids but JavaScript accepts (`&#0;`, lone surrogates) are still decoded (#699). A mid-tune ABC `M:` or `Q:` is still warned about and ignored (#695). A MIDI file with more than 2000 tempo changes plays at its first tempo, with a warning (README "Supported files"). The release note does not mention #699 (an error message) or the code moves in #692, #696 and #698. Carried from `1aa156f`, not changed since: everything in that row. |
 | Reviewer / date | _unsigned_ |
 
-## Candidate: v1.13.0, drafted 2026-12-28, candidate not yet recorded
+## Candidate: `7c9d14b` for v1.13.0, 2026-12-29
 
 Drafted before the candidate exists, so that the release needs only the real-use results. Every row
 marked **open** is unfinished on purpose: `build/check-acceptance-record.mjs` refuses a tag until
@@ -287,21 +287,21 @@ candidate.
 
 | Field | Value |
 |---|---|
-| Commit | **open**: the merge commit of the release pull request on `main`; not known until it is merged. Replace this cell with its full sha (step 2 above). |
+| Commit | `7c9d14b87974f3dcf44212402b74b92264c6f134` (merge of #720 on `main`). |
 | Last published release | `v1.12.4`, published 2026-11-08T12:40:57Z; the release's `band-coach.html` asset is 806,770 bytes, sha256 `e3435bbdb4e175af9fd2c4b2d06e66254595276855fc7546b06657e9ac99f68d` (GitHub's digest for the asset, read 2026-12-28; the same hash the v1.12.4 record above staged). |
-| Candidate artifact | **open**: `npm run stage` at the candidate; record the sha256 and size of `dist/release/band-coach.html`, and the same figures from the candidate's CI release lane ("acceptance html ... sha256"). |
+| Candidate artifact | `dist/release/band-coach.html`, 905,158 bytes, sha256 `75b3548fe64b6555338c7436f0ac8decd5d7ee383710a6ab730ed6ff7bd11eb5`. Built twice, by the CI release lane and in a separate checkout of the candidate, with the same hash. |
 | Platforms | As README 'Browser and device support': headless Chromium in CI on every commit (the weekly run adds Chrome beta); windowed Chrome on Windows only through the Windows lane and the real-use rows below; Firefox and Safari untested; phone sizes emulated only, real phones untested beyond the real-use rows below. |
 | Inputs | As README 'Browser and device support': computer keys, on-screen keys, a stubbed MIDI keyboard, a stubbed MIDI kit and a fake microphone in CI; real MIDI keyboards, e-kits and instruments through a real microphone untested beyond the hardware of the real-use rows below. |
 | Content | As README 'Beginner pathway status': every row's content review is provisional (no reviewer yet). |
 | Dependencies | Node 22 (`engines`: `>=22`). `npm audit` at the repo root, 2026-12-28: found 0 vulnerabilities; axe-core 4.14.1, esbuild 0.28.2 (dev only; the shipped file carries nothing from `node_modules`). Store package: Electron 45.8.2, electron-builder 26.18.0, onnxruntime-node 1.31.1. `npm audit` in `store/`, 2026-12-28, reports advisories in electron-builder's own build-time dependencies (minimatch, semver; its fix is a breaking electron-builder change); they run on the build machine and are not in the package. |
-| Automated checks | **open**: the candidate's `ci.yml` run on `main` (run and job ids, the development and release pass lines, the release file's bytes and sha256). The release pull request's own CI is not the candidate's. |
+| Automated checks | CI green on the candidate (main run 52502808612; jobs plan 162428749573, development-1 162428877599, development-2 162428877555, development-3 162428877532, release 162428877661, test 162434351477 all success): development 5387 tests (5385 pass, 0 fail, 2 skipped); release 332 tests (332 pass, 0 fail, 0 skipped); release file 905,158 bytes, sha256 `75b3548fe64b6555338c7436f0ac8decd5d7ee383710a6ab730ed6ff7bd11eb5`. |
 | Windows lane | **open**: run the lane on the staged candidate file (`--expect-version 1.13.0`) and record W1 to W7 with the report's sha256. W3 reads the published `version.json`, which says 1.12.4 until the tag deploys, so it is expected to fail before the tag and is rerun after (as for v1.12.4). |
 | Manual runs | **open**: README "Before announcing a release: a five-minute human check", steps 2, 3, 4, 7 and 8, on the candidate's staged file. Fill [hand-test.md](hand-test.md); if the release goes out without them, this row is marked device-only with the steps that wait for the person, as the v1.12.4 record did. |
 | W8 backing track in real Chrome | **open**: not run yet. PC, real Chrome, the preview of main at the candidate. |
 | K3 real kit along a backing track | **open**: not run yet. PC, real Chrome, the e-kit over MIDI, headphones. |
 | G2 real guitar strum-along | **open**: not run yet. Phone, the preview, a real guitar. |
 | Hand check: backing track and strum-along | **open**: not run yet. Windows app test build (`band-coach-windows-test.zip` from the candidate's `store-package` run). |
-| S1: packaged app separates a real song on a Windows machine | **open**: not run yet. No device needed: Actions, `store-package`, Run workflow on the candidate with **real_song** ticked; record the run link and the numbers it prints with `--row`. |
+| S1: packaged app separates a real song on a Windows machine | Pass. https://github.com/Back-Road-Creative/band-coach/actions/runs/52502878504 : the track with drums muted is 11.38 dB from the true drumless mix against 5.23 dB if nothing is removed (6.15 dB closer; the row asks for 3). 114 s song, app took 9.1 s. |
 | Hand check: muted part | **open**: not run yet. Windows app test build (`band-coach-windows-test.zip` from the candidate's `store-package` run). |
 | P1 drums: which pad next, within five seconds | **open**: not run yet. PC, real Chrome, the preview. |
 | P2 guitar: which string and fret next, within five seconds | **open**: not run yet. Phone, the preview. |
