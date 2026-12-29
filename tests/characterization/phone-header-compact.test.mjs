@@ -25,13 +25,17 @@ const openSong = async (page, mod, title) => {
   await page.evaluate('window.scrollTo(0, 0)');
 };
 
-for (const touch of [false, true]) {
+// 29 Dec: Inter filled the nav row to the last pixel, so on a machine without it (GitHub's runner, a phone's own
+// fonts) the row broke in two. The app ships no font, so the header must also hold in a wide one.
+const WIDE = "document.documentElement.style.setProperty('--body', '\"DejaVu Sans\", Verdana, sans-serif')";
+for (const [touch, wide] of [[false, false], [true, false], [true, true]]) {
   for (const [mod, title] of [['drum-kit', 'Rock beat'], ['gtr', 'Hot Cross Buns']]) {
-    test(`phone${touch ? ', touch' : ''}: with ${title} open the header is compact and the lesson title is in the top third`, async (t) => {
+    test(`phone${touch ? ', touch' : ''}${wide ? ', a wide font' : ''}: with ${title} open the header is compact and the lesson title is in the top third`, async (t) => {
       const page = await launchPage(HTML_PATH);
       t.after(() => page.close());
       await page.setViewport(PHONE);
       if (touch) await page.cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      if (wide) await page.evaluate(WIDE);
       await openSong(page, mod, title);
       const io = await box(page, '.io'), heading = await box(page, '#songsPracticeHeading'), nav = await box(page, '#mainNav'), sub = await box(page, '.sub');
       assert.ok(io.bottom <= 150, `title, nav and input line end by 150 px: ${io.bottom}`);

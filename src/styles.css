@@ -867,13 +867,16 @@
     #setupBtn { min-height: 44px; }
     /* With a song open, the lesson is what the screen is for: the note about adding a real song steps aside (it is back when no song is open), and the song's own buttons share one row. */
     #panelHost:has(.panel-songs-practice:not([hidden])) .panel-songs-real { display: none; }
-    .panel-songs-song-top button { padding-inline: 8px; }
+    .panel-songs-song-top button { padding-inline: 6px; font-size: 0.8125rem; }
+    #panelHost:has(.panel-songs-practice:not([hidden])) .add-song-row { margin-bottom: 6px; }
+    #ioText { font-size: 0.8125rem; }
     #songsPracticeHeading { margin-block: 0 4px; }
   }
   @media (min-width: 381px) and (max-width: 600px) {
-    .main-nav { display: flex; flex-wrap: wrap; }
-    .main-nav button { flex: 0 0 auto; padding-inline: 4px; }
-    .main-nav button[data-route="instrument"] { flex: 1 1 5rem; min-width: 5rem; }
+    /* No wrap: the app ships no font, so the row must hold in a wide one too (it broke in two on GitHub's runner). */
+    .main-nav { display: flex; gap: 4px; }
+    .main-nav button { flex: 0 0 auto; padding-inline: 3px; font-size: 0.75rem; }
+    .main-nav button[data-route="instrument"] { flex: 1 1 0; min-width: 0; }
   }
   /* U3 (D17): on a finger-driven screen (pointer: coarse) every control is at least 44 CSS px in its
      smaller dimension -- the nav, buttons, selects and text fields, the Variants disclosures, the song rows and
