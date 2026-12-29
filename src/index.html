@@ -55,6 +55,11 @@
     <span><button type="button" class="small" id="kitAskAcoustic" data-i18n="kit.type.acoustic">Acoustic kit</button> <button type="button" class="small" id="kitAskElectronic" data-i18n="kit.type.electronic">Electronic kit</button> <button type="button" class="small" id="kitAskSkip" data-i18n="kit.askSkip">Skip</button></span>
   </div>
 
+  <div class="backup-nudge kit-ask" id="kitNew" role="group" aria-labelledby="kitNewText" hidden>
+    <span id="kitNewText"></span>
+    <span><button type="button" class="small" id="kitNewLearn" data-i18n="kit.newLearn">Hit each pad</button> <button type="button" class="small" id="kitNewLater" data-i18n="kit.newLater">Not now</button></span>
+  </div>
+
   <p class="panel-say" id="panelSay" role="status" hidden></p>
   <section class="panel-host" id="panelHost" aria-live="polite" hidden></section>
 
@@ -158,6 +163,7 @@
         <span id="tuneDriftText"></span>
         <span><button type="button" class="small" id="tuneDriftGo" data-i18n="side.tuneDriftGo">Tune</button> <button type="button" class="small" id="tuneDriftSkip" data-i18n="side.tuneDriftSkip">Not now</button></span>
       </div>
+      <p class="tool-help" id="toolHelp" hidden></p>
       <div class="card" id="energyCard">
         <div class="eyebrow" data-i18n="side.energyEyebrow">Your energy this session</div>
         <div class="meterbox thin" role="progressbar" aria-label="Estimated energy" aria-valuemin="0" aria-valuemax="100" id="energyBar"><div id="energyFill"></div></div>

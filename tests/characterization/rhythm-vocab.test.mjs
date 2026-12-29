@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { HTML_PATH } from '../helpers/html-path.mjs';
 import { launchPage } from '../helpers/browser.mjs';
 import { tapAtAudioTime } from '../helpers/tap-at.mjs';
+import { whenBarJudged } from '../helpers/bar-judged.mjs';
 
 const htmlPath = HTML_PATH;
 
@@ -45,8 +46,7 @@ test('CHARACTERIZATION: a tied bar judged with taps at the un-tied onsets passes
   for (const onsetTime of onsets) {
     await tapAtAudioTime(page, onsetTime);
   }
-  await page.waitFor('window.__coach.bar().judged', 12000);
-  const failed = await page.evaluate("window.__coach.task().els[0].failed");
+  const failed = await whenBarJudged(page, "window.__coach.task().els[0].failed");
   assert.equal(failed, false, 'tapping exactly the real onsets should pass the bar');
 });
 
@@ -65,7 +65,6 @@ test('CHARACTERIZATION: an extra tap on the tied note fails the bar', async (t) 
   }
   await tapAtAudioTime(page, tiedNoteTime);
 
-  await page.waitFor('window.__coach.bar().judged', 12000);
-  const failed = await page.evaluate("window.__coach.task().els[0].failed");
+  const failed = await whenBarJudged(page, "window.__coach.task().els[0].failed");
   assert.equal(failed, true, 'an extra tap on the tied note should not be tolerated');
 });

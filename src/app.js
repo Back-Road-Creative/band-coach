@@ -70,7 +70,7 @@ import { stringIndexOf, stringItemTarget, rowFromTop, stringLabel, flipX } from 
 import { HIT_MS, HIT_MS_TIGHT, timingVerdict } from './core/timing-windows.js';
 import { VERDICTS } from './core/verdicts.js';
 import { renderKitSetup, LEARN_QUIET_MS } from './ui/kit-setup.js';
-import { kitNoteFor, deviceKey, hatSharedNote, hatPartner, pedalCc4Only, isMidiKit, sanitizeKitPrefs } from './instruments/how/kit-presets.js';
+import { kitNoteFor, deviceKey, hatSharedNote, hatPartner, pedalCc4Only, isMidiKit, sanitizeKitPrefs, kitLearned } from './instruments/how/kit-presets.js';
 import { kitFrame, kitRegions, kitLayout, kitLines, pieceIcon, pieceAt, THRONE } from './instruments/how/drum-kit.js';
 import { layoutPercussionMeasure } from './notation/percussion.js';
 import { songFor, KBD_SONG_SKILL_MAP } from './instruments/kbd-songs.js';
@@ -118,6 +118,8 @@ import { keyLayout } from './instruments/how/keyboard.js';
 //
 import { register as registerPlayalong } from './ui/playalong.js';
 import { register as registerPathway } from './ui/pathway.js';
+// Last on purpose: every module the Run sheet uses is already imported above, so adding it moves nothing in a release build.
+import { mountRunSheet } from './ui/run-sheet.js';
 //
 //
 // slot:import:w-fixes
@@ -645,8 +647,8 @@ import { register as registerPathway } from './ui/pathway.js';
     ] };
   MOD_IDS.push('harp');
   const TOOLS = {
-    tuner: { name: 'Tuner', tag: 'tool', color: '#93a0bd', help: 'Tuner: press Set up input, then Connect microphone, pick your instrument, and play one open string at a time. The needle shows how far off you are; the string turns green when it has been in tune for a moment. Click a string to hear the note it should be.' },
-    capture: { name: 'Capture a melody', tag: 'tool', color: '#93a0bd', help: 'Capture: press Set up input, then Connect microphone, then Listen, and play, sing, hum or whistle a tune, or hold the microphone to a recording of one instrument playing one note at a time. It writes down the notes it hears, and you can turn them into a lesson on any instrument here. It hears one note at a time: it cannot pull separate parts out of a full band recording.' }
+    tuner: { name: 'Tuner', tag: 'tool', color: '#93a0bd', help: 'Tuner: press Connect microphone, pick your instrument, and play one open string at a time. The needle shows how far off you are; the string turns green when it has been in tune for a moment. Click a string to hear the note it should be.' },
+    capture: { name: 'Capture a melody', tag: 'tool', color: '#93a0bd', help: 'Capture: press Listen (it asks for your microphone the first time), and play, sing, hum or whistle a tune, or hold the microphone to a recording of one instrument playing one note at a time. It writes down the notes it hears, and you can turn them into a lesson on any instrument here. It hears one note at a time: it cannot pull separate parts out of a full band recording.' }
   };
   // 'ear' and 'rhy' are the two pseudo-mods declared above alongside MODS
   // (see the comment at MODS.ear/MODS.rhy) -- they run through the same
@@ -756,7 +758,7 @@ import { register as registerPathway } from './ui/pathway.js';
   let hasSavedMod = false;
   // One question first: true once the learner has answered "which instrument?" (a saved choice at boot, a pick, or a test's setMod). Until then no instrument is written to storage (a changed setting still is) and Start, the level name and the coach line stay hidden. `booting` marks the boot-time setMod(mod) as the default, not an answer.
   let instrumentChosen = false, booting = true;
-  function revealStage() { ['playBtn', 'levelName', 'coach'].forEach(id => { const el = $(id); if (el) el.hidden = false; }); }
+  function revealStage() { ['playBtn', 'levelName', 'coach'].forEach(id => { const el = $(id); if (el) el.hidden = false; }); document.body.classList.add('chosen'); } // body.chosen: an instrument has been picked, so a phone drops the tagline (styles.css)
   // P2b-1: once true, #picker behaves as a sheet that shuts itself after
   // every instrument pick, not just the always-visible first-run list. It
   // starts equal to hasSavedMod (a returning learner's sheet is already
@@ -1733,7 +1735,10 @@ import { register as registerPathway } from './ui/pathway.js';
   // the browser's text-size setting (root font size / 16), read once per draw() so canvas text grows with it like the page text does
   const KBD_LETTERS = Object.keys(PCKEYS).reduce((a, k) => { a[PCKEYS[k]] = k; return a; }, {});
   let rootK = 1, kbdTyping = false;
-  const font = (px, w) => { g.font = (w || 700) + ' ' + Math.round(px * rootK) + 'px "Barlow Condensed", Arial, sans-serif'; };
+  // Every word on the display is at least 11 CSS px tall, whatever size its drawing asked for: on a phone the canvas is short and drawn at twice its size, so H * 0.05 came to about 6.
+  const TEXT_FLOOR_CSS = 11;
+  const fpx = px => Math.round(Math.max(px, TEXT_FLOOR_CSS * cssK()) * rootK), setFont = (real, w) => { g.font = (w || 700) + ' ' + real + 'px "Barlow Condensed", Arial, sans-serif'; }; // fpx: the size font(px) really sets, in canvas pixels; the floor grows with the browser's text size too
+  const font = (px, w) => setFont(fpx(px), w);
   const accent = () => (MODS[mod] || TOOLS[mod]).color;
   const recentPress = m => pressed[m] && performance.now() - pressed[m] < 220;
   // The [lo, hi] MIDI range the on-screen keyboard is currently drawing (used
@@ -1827,23 +1832,23 @@ import { register as registerPathway } from './ui/pathway.js';
     // board, where H * 0.055 alone came to about 7 px), but never wider than the room on the nut's
     // side of the label line, nor taller than the gap between two strings.
     const names = [...Array(ns)].map((_, i) => DB.prefs.names ? stringLabel(tuning, stringIndexOf(i + 1, ns), capo) : String(i + 1)), room = (lh ? W - labelX : labelX) - 2;
-    let namePx = Math.min(Math.max(H * 0.055, 11 * cssK()), (y1 - y0) / Math.max(1, ns - 1) * 0.9 / rootK);
-    font(namePx, 600); const widest = Math.max(...names.map(n => g.measureText(n).width)); if (widest > room) namePx *= room / widest;
+    let namePx = Math.min(fpx(H * 0.055), (y1 - y0) / Math.max(1, ns - 1) * 0.9); // the real size, set with setFont: with large browser text the room wins
+    setFont(namePx, 600); const widest = Math.max(...names.map(n => g.measureText(n).width)); if (widest > room) namePx *= room / widest;
     rr(Math.min(mx(x0), mx(x1)), y0 - H * 0.05, x1 - x0, y1 - y0 + H * 0.1, 6); g.fillStyle = '#2a1c12'; g.fill();
     [3, 5, 7, 9, 12].forEach(f => { if (f > nf) return; g.fillStyle = '#ffffff22'; g.beginPath(); g.arc(fx(f), (y0 + y1) / 2 + (f === 12 ? -H * 0.12 : 0), H * 0.022, 0, 7); g.fill(); if (f === 12) { g.beginPath(); g.arc(fx(f), (y0 + y1) / 2 + H * 0.12, H * 0.022, 0, 7); g.fill(); } });
     // Fretless (bowed) fingerboards draw only the nut, not a grid of fret
     // wires that do not exist: the dot() calls below still place notes at
     // the same fx(f) x-coordinates (f is a semitone position, not a real
     // fret), just with nothing drawn under them to claim a fret is there.
-    // Fret numbers: at least 10 CSS px on a phone, never wider than the space between two fret wires.
-    const fretPx = Math.min(Math.max(H * 0.05, 10 * cssK()), (x1 - x0) / nf * 0.8 / (rootK * 1.2));
+    // Fret numbers: at least 11 CSS px on a phone, never wider than the space between two fret wires.
+    const fretPx = Math.min(fpx(H * 0.05), (x1 - x0) / nf * 0.8 / 1.2);
     if (M.fretless) { const x = mx(x0); g.strokeStyle = '#e9edf6'; g.lineWidth = 6; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); }
-    else for (let f = 0; f <= nf; f++) { const x = mx(x0 + (x1 - x0) * f / nf); g.strokeStyle = f === 0 ? '#e9edf6' : '#8a8f99'; g.lineWidth = f === 0 ? 6 : 2; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); if (f > capo) { g.fillStyle = '#93a0bd'; font(fretPx, 600); g.textAlign = 'center'; g.fillText(String(f - capo), fx(f), H * 0.97); } } // numbered from the capo, as the words and the tab count
-    for (let s = 1; s <= ns; s++) { g.strokeStyle = '#c9ced9'; g.lineWidth = 1 + (s / ns) * 3; g.beginPath(); g.moveTo(isShort(s) ? shortX : mx(x0 - W * 0.06), sy(s)); g.lineTo(mx(x1), sy(s)); g.stroke(); g.fillStyle = '#93a0bd'; font(namePx, 600); g.textAlign = labelAlign; const lb = names[s - 1]; fv.labels.push(lb); fv.labelY.push(sy(s)); if (!lh) fv.labelLeft = Math.min(fv.labelLeft ?? labelX, labelX - g.measureText(lb).width); g.fillText(lb, labelX, sy(s) + namePx * rootK * 0.36); } // the one string-label rule (src/core/strings.js), as Songs
+    else for (let f = 0; f <= nf; f++) { const x = mx(x0 + (x1 - x0) * f / nf); g.strokeStyle = f === 0 ? '#e9edf6' : '#8a8f99'; g.lineWidth = f === 0 ? 6 : 2; g.beginPath(); g.moveTo(x, y0 - H * 0.05); g.lineTo(x, y1 + H * 0.05); g.stroke(); if (f > capo) { g.fillStyle = '#93a0bd'; setFont(fretPx, 600); g.textAlign = 'center'; g.fillText(String(f - capo), fx(f), H * 0.97); } } // numbered from the capo, as the words and the tab count
+    for (let s = 1; s <= ns; s++) { g.strokeStyle = '#c9ced9'; g.lineWidth = 1 + (s / ns) * 3; g.beginPath(); g.moveTo(isShort(s) ? shortX : mx(x0 - W * 0.06), sy(s)); g.lineTo(mx(x1), sy(s)); g.stroke(); g.fillStyle = '#93a0bd'; setFont(namePx, 600); g.textAlign = labelAlign; const lb = names[s - 1]; fv.labels.push(lb); fv.labelY.push(sy(s)); if (!lh) fv.labelLeft = Math.min(fv.labelLeft ?? labelX, labelX - g.measureText(lb).width); g.fillText(lb, labelX, sy(s) + namePx * 0.36); } // the one string-label rule (src/core/strings.js), as Songs
     if (short) { const s = [...Array(ns)].map((_, i) => i + 1).find(isShort), y = sy(s); fv.short = { string: s, fret: short.from, x: shortX }; g.save(); g.strokeStyle = '#c9ced999'; g.lineWidth = 1; g.setLineDash([3, 6]); g.beginPath(); g.moveTo(mx(x0 - W * 0.06), y); g.lineTo(shortX, y); g.stroke(); g.restore(); g.fillStyle = '#c9ced9'; g.beginPath(); g.arc(shortX, y, H * 0.014, 0, 7); g.fill(); }
     // capo: frets behind it (nut side) are dimmed and unplayable; the bar sits at fret `capo`
     if (capo > 0) { const cx = fx(capo), nx = mx(x0 - W * 0.06); g.fillStyle = '#05070c99'; g.fillRect(Math.min(nx, cx), y0 - H * 0.05, Math.abs(cx - nx), y1 - y0 + H * 0.1); g.strokeStyle = '#f3c52f'; g.lineWidth = H * 0.035; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, y0 - H * 0.04); g.lineTo(cx, y1 + H * 0.04); g.stroke(); g.lineCap = 'butt'; }
-    const dot = (s, f, col, txt, a, kind) => { fv.dots.push({ string: s, fret: f, x: fx(f), y: sy(s), r: dotR, kind: kind }); g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.arc(fx(f), sy(s), dotR, 0, 7); g.fill(); g.globalAlpha = 1; if (txt) { g.fillStyle = '#06101d'; let px = Math.max(H * 0.05, 10 * cssK()); font(px); const tw = g.measureText(txt).width; if (tw > dotR * 2 * 0.88) { px *= dotR * 2 * 0.88 / tw; font(px); } g.textAlign = 'center'; g.fillText(txt, fx(f), sy(s) + px * rootK * 0.36); } };
+    const dot = (s, f, col, txt, a, kind) => { fv.dots.push({ string: s, fret: f, x: fx(f), y: sy(s), r: dotR, kind: kind }); g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.arc(fx(f), sy(s), dotR, 0, 7); g.fill(); g.globalAlpha = 1; if (txt) { g.fillStyle = '#06101d'; let px = Math.min(fpx(H * 0.05), dotR * 1.7); setFont(px); const tw = g.measureText(txt).width; if (tw > dotR * 2 * 0.88) { px *= dotR * 2 * 0.88 / tw; setFont(px); } g.textAlign = 'center'; g.fillText(txt, fx(f), sy(s) + px * 0.36); } };
     if (e && e.info.kind === 'note' && (e.reveal || e.failed)) { if (e.info.string && (!capo || capo + e.info.fret <= nf)) dot(e.info.string, capo + e.info.fret, accent(), DB.prefs.names ? nname(e.info.midi) : '', 1, 'target'); else for (let s = 1; s <= ns; s++) for (let f = capo; f <= nf; f++) if (pc(open(s) + f) === pc(e.info.midi) && !(isShort(s) && f > capo)) dot(s, f, accent(), '', 0.85, 'target'); } // a string item's fret counts from the capo; the board is drawn from the nut
     // Hollow, and only at the octave heard, so what the mic hears never looks like the note being asked for.
     if (heard && heard.freq && MODS[mod].input === 'pluck') { const hm = Math.round(heard.midi); for (let s = 1; s <= ns; s++) for (let f = capo; f <= nf; f++) if (open(s) + f === hm) { fv.dots.push({ string: s, fret: f, x: fx(f), y: sy(s), kind: 'hint' }); g.strokeStyle = '#9fb4d8'; g.lineWidth = H * 0.012; g.beginPath(); g.arc(fx(f), sy(s), dotR, 0, 7); g.stroke(); } }
@@ -1858,7 +1863,9 @@ import { register as registerPathway } from './ui/pathway.js';
   function liveCents(target, exact) { if (!heard || !heard.freq) return null; let c = (heard.midi - target) * 100; if (!exact) c = ((c + 600) % 1200 + 1200) % 1200 - 600; return c; }
   function drawVoice(e, W, H) {
     const VKd = Object.assign({}, VOICE_KINDS, DB.prefs.voiceRange ? { mine: ['My range (found by test)', tonicFromRange(exerciseRangeFor(DB.prefs.voiceRange)).tonic] } : {}), base = (VKd[DB.prefs.voice] || VKd.low)[1], rows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], y = d => H * 0.9 - (H * 0.8) * d / 12;
-    rows.forEach(d => { const dia = SOLFA[d] !== undefined, tgt = e && e.info.degree === d; g.fillStyle = tgt ? accent() + '55' : dia ? '#ffffff0d' : '#00000000'; g.fillRect(W * 0.16, y(d) - H * 0.03, W * 0.8, H * 0.06); if (dia || tgt) { g.fillStyle = tgt ? accent() : '#93a0bd'; font(H * 0.055, tgt ? 700 : 600); g.textAlign = 'right'; g.fillText((SOLFA[d] || '') + (DB.prefs.names ? ' ' + nname(base + d) : ''), W * 0.15, y(d) + H * 0.02, W * 0.14); } });
+    // Mi-Fa and Ti-Do are one row apart: where a row is shorter than a line of text (a phone), each pair's two names move apart by what is missing, towards the free row beside them.
+    const lack = Math.max(0, fpx(H * 0.055) * 1.2 - H * 0.8 / 12), nudge = d => d === 4 || d === 11 ? lack / 2 : d === 5 || d === 12 ? -lack / 2 : 0;
+    rows.forEach(d => { const dia = SOLFA[d] !== undefined, tgt = e && e.info.degree === d; g.fillStyle = tgt ? accent() + '55' : dia ? '#ffffff0d' : '#00000000'; g.fillRect(W * 0.16, y(d) - H * 0.03, W * 0.8, H * 0.06); if (dia || tgt) { g.fillStyle = tgt ? accent() : '#93a0bd'; font(H * 0.055, tgt ? 700 : 600); g.textAlign = 'right'; g.fillText((SOLFA[d] || '') + (DB.prefs.names ? ' ' + nname(base + d) : ''), W * 0.15, y(d) + fpx(H * 0.055) * 0.36 + nudge(d), W * 0.14); } });
     if (heard && heard.freq) { let dd = heard.midi - base; dd = ((dd % 12) + 12) % 12; if (e && e.info.degree === 12 && dd < 1) dd += 12; g.fillStyle = '#e9edf6'; g.beginPath(); g.arc(W * 0.56, y(dd), H * 0.03, 0, 7); g.fill(); g.strokeStyle = '#e9edf6'; g.lineWidth = 2; g.beginPath(); g.moveTo(W * 0.16, y(dd)); g.lineTo(W * 0.96, y(dd)); g.stroke(); }
     if (e) { const need = task.kind === 'hold' ? 2 : 0.5; g.fillStyle = '#5be08a'; g.fillRect(W * 0.16, H * 0.965, W * 0.8 * c01(holdFor / need), H * 0.02); }
     // "Find my range" runs entirely through this per-frame draw call (its
@@ -1886,10 +1893,14 @@ import { register as registerPathway } from './ui/pathway.js';
   }
   function drawHarp(e, W, H) {
     const hk = (Number.isInteger(DB.prefs.harpKey) && DB.prefs.harpKey >= 0 && DB.prefs.harpKey <= 11) ? DB.prefs.harpKey : 0, layout = harpLayoutFor(hk);
-    const x0 = W * 0.06, w = W * 0.88, hw = w / 10, y0 = H * 0.36, hh = H * 0.3; rr(x0 - 10, y0 - 14, w + 20, hh + 28, 14); g.fillStyle = '#8f96a3'; g.fill(); rr(x0 - 2, y0, w + 4, hh, 6); g.fillStyle = '#1b1e26'; g.fill();
-    for (let h = 1; h <= 10; h++) { const x = x0 + (h - 1) * hw, tb = e && e.info.hole === h && (e.reveal || e.failed); rr(x + hw * 0.16, y0 + hh * 0.2, hw * 0.68, hh * 0.6, 4); g.fillStyle = tb ? accent() : '#05070c'; g.fill(); g.fillStyle = '#e9edf6'; font(H * 0.07); g.textAlign = 'center'; g.fillText(String(h), x + hw / 2, y0 - H * 0.06);
-      if (DB.prefs.names) { g.fillStyle = '#93a0bd'; font(H * 0.042, 600); g.fillText('↑ ' + nname(layout[h - 1].blow), x + hw / 2, y0 + hh + H * 0.1); g.fillText('↓ ' + nname(layout[h - 1].draw), x + hw / 2, y0 + hh + H * 0.17); } }
-    if (e) { const x = x0 + (e.info.hole - 0.5) * hw, up = e.info.dir === 'b'; g.fillStyle = accent(); font(H * 0.2); g.textAlign = 'center'; g.fillText(up ? '↑' : '↓', x, up ? y0 - H * 0.13 : y0 - H * 0.13); font(H * 0.06); g.fillStyle = '#e9edf6'; g.fillText(up ? 'BLOW' : 'DRAW', x + hw * 1.3, y0 - H * 0.17); const c = liveCents(e.info.midi, true); g.fillStyle = '#5be08a'; g.fillRect(x0, H * 0.95, w * c01(holdFor / (task.kind === 'hold' ? 2 : 0.5)), H * 0.025); if (heard && heard.freq) { font(H * 0.05, 600); g.fillStyle = '#93a0bd'; g.textAlign = 'left'; g.fillText('Hearing ' + nname(heard.midi, true) + (c !== null && Math.abs(c) < 100 ? ', ' + Math.round(Math.abs(c)) + ' cents ' + (c > 0 ? 'sharp' : 'flat') : ''), x0, H * 0.1); } }
+    // Top to bottom: what the mic hears, the arrow with BLOW or DRAW, the hole numbers, the comb, each hole's blow note over its draw note, the hold bar.
+    // Every row is as tall as its own text (11 CSS px at least), so on a phone the comb gives up height instead of the rows running into each other.
+    const numPx = fpx(H * 0.07), lblPx = fpx(H * 0.042), arrowPx = H * 0.2 * rootK, hearBase = Math.max(H * 0.1, fpx(H * 0.05) * 1.1), barY = H * 0.95, names = DB.prefs.names;
+    const x0 = W * 0.06, w = W * 0.88, hw = w / 10, y0 = Math.max(H * 0.36, hearBase + 4 + arrowPx * 0.72 + numPx * 1.05 + 14), hh = Math.max(H * 0.12, Math.min(H * 0.3, barY - 4 - 14 - (names ? lblPx * 2.1 + 8 : 0) - y0)), numBase = y0 - 14 - numPx * 0.2, arrowBase = numBase - numPx * 0.85;
+    rr(x0 - 10, y0 - 14, w + 20, hh + 28, 14); g.fillStyle = '#8f96a3'; g.fill(); rr(x0 - 2, y0, w + 4, hh, 6); g.fillStyle = '#1b1e26'; g.fill();
+    for (let h = 1; h <= 10; h++) { const x = x0 + (h - 1) * hw, tb = e && e.info.hole === h && (e.reveal || e.failed); rr(x + hw * 0.16, y0 + hh * 0.2, hw * 0.68, hh * 0.6, 4); g.fillStyle = tb ? accent() : '#05070c'; g.fill(); g.fillStyle = '#e9edf6'; font(H * 0.07); g.textAlign = 'center'; g.fillText(String(h), x + hw / 2, numBase);
+      if (names) { g.fillStyle = '#93a0bd'; font(H * 0.042, 600); g.fillText('↑ ' + nname(layout[h - 1].blow), x + hw / 2, y0 + hh + 14 + lblPx * 0.95); g.fillText('↓ ' + nname(layout[h - 1].draw), x + hw / 2, y0 + hh + 14 + lblPx * 2.05); } }
+    if (e) { const x = x0 + (e.info.hole - 0.5) * hw, up = e.info.dir === 'b'; g.fillStyle = accent(); font(H * 0.2); g.textAlign = 'center'; g.fillText(up ? '↑' : '↓', x, arrowBase); font(H * 0.06); g.fillStyle = '#e9edf6'; g.fillText(up ? 'BLOW' : 'DRAW', x + hw * (e.info.hole > 8 ? -1.3 : 1.3), arrowBase - arrowPx * 0.22); const c = liveCents(e.info.midi, true); g.fillStyle = '#5be08a'; g.fillRect(x0, barY, w * c01(holdFor / (task.kind === 'hold' ? 2 : 0.5)), H * 0.025); if (heard && heard.freq) { font(H * 0.05, 600); g.fillStyle = '#93a0bd'; g.textAlign = 'left'; g.fillText('Hearing ' + nname(heard.midi, true) + (c !== null && Math.abs(c) < 100 ? ', ' + Math.round(Math.abs(c)) + ' cents ' + (c > 0 ? 'sharp' : 'flat') : ''), x0, hearBase); } }
   }
   function drawEar(W, H) { const t = task; if (t && t.revealed && t.played) { drawKeys(W * 0.05, H * 0.3, W * 0.9, H * 0.5, 48, 84, { target: t.played, good: [], names: DB.prefs.names }); g.fillStyle = '#e9edf6'; font(H * 0.09); g.textAlign = 'center'; g.fillText(t.played.map(m => nname(m)).join('  →  '), W / 2, H * 0.18); } else { g.fillStyle = accent(); font(H * 0.5); g.textAlign = 'center'; g.fillText('?', W / 2, H * 0.66); g.strokeStyle = accent(); g.lineWidth = 4; if (reducedMotion) { g.beginPath(); g.arc(W / 2, H * 0.5, H * 0.35, 0, 7); g.stroke(); } else { const k = (performance.now() / 600) % 1; g.globalAlpha = 1 - k; g.beginPath(); g.arc(W / 2, H * 0.5, H * (0.3 + 0.15 * k), 0, 7); g.stroke(); g.globalAlpha = 1; } } }
   // ---------- beat cues: what each timed exercise shows of the beat (timing in src/core/beat-cues.js) ----------
@@ -1949,7 +1960,7 @@ import { register as registerPathway } from './ui/pathway.js';
         if (reducedMotion) next.forEach(r => { cueLit[r.piece] = 1; }); else rings = next;
         lastCue = { kind: 'kit', t: t, n: beat ? beat.n : null, sweepX: sweepX, noteX: bar.onsets.map((o, i) => x0 + (bar.noteX[i] || 0) * sc), rings: rings, lit: Object.keys(cueLit), cell: null };
       }
-      g.save(); g.translate(x0, y0); g.scale(sc, sc); g.strokeStyle = '#c9ced9'; g.fillStyle = '#e9edf6'; g.lineWidth = 1.5 / sc; drawPrimitives(g, bar.staff, {}); g.restore();
+      g.save(); g.translate(x0, y0); g.scale(sc, sc); g.strokeStyle = '#c9ced9'; g.fillStyle = '#e9edf6'; g.lineWidth = 1.5 / sc; g.font = '700 13px "Barlow Condensed", Arial, sans-serif'; g.textAlign = 'left'; drawPrimitives(g, bar.staff, {}); g.restore(); // the time signature's digits are notation, sized in staff units (a digit is about one staff space), not display text
       if (!bar.judged) { g.strokeStyle = accent(); g.lineWidth = 3; g.beginPath(); g.moveTo(sweepX, y0); g.lineTo(sweepX, y0 + 130 * sc); g.stroke(); }
       bar.onsets.forEach((o, i) => { const x = x0 + (bar.noteX[i] || 0) * sc; if (o.flam) { g.fillStyle = '#93a0bd'; font(11 * sc, 700); g.textAlign = 'center'; g.fillText(tl('kit.flam'), x, y0 + 10 * sc); } const sk = task.kit.bar.hits[i] && task.kit.bar.hits[i].sticking; if (sk) { g.fillStyle = '#93a0bd'; font(11 * sc, 700); g.textAlign = 'center'; g.fillText(tl('kit.stick.' + sk), x, y0 + 100 * sc); } if (!bar.judged || !o.res) return; g.fillStyle = VERDICTS[kitOnsetVerdict(o.res)].ink; g.beginPath(); g.arc(x, y0 + 122 * sc, 5 * sc, 0, 7); g.fill(); }); }
     // the kit is drawn from the throne in a frame that keeps its shape inside the box (drum-kit.js): drums are heads with a rim, cymbals discs with a bell, pedals footboards, the open hi-hat a square tab resting on the hi-hat disc
@@ -1965,14 +1976,21 @@ import { register as registerPathway } from './ui/pathway.js';
     rings.forEach(({ piece, progress }) => { const q = pcs.find(c => c.p.id === piece); if (!q) return; const grow = 1.2 * (1 - progress); g.strokeStyle = '#f3c52f'; g.lineWidth = 3; g.globalAlpha = 0.35 + 0.65 * progress; g.beginPath(); if (q.r.kind === 'circle') g.arc(q.x, q.y, q.rr * (1 + grow), 0, 7); else g.rect(q.r.x - q.hw * grow, q.r.y - q.hh * grow, q.r.w + 2 * q.hw * grow, q.r.h + 2 * q.hh * grow); g.stroke(); g.globalAlpha = 1; });
     // Names go on after every circle is down. A name that fits is written inside its circle; any other tries its own side, the opposite side, then under and over the circle, and takes the first spot that touches no other name, no other piece and not the canvas edge; with none free it loses its second line (closed/pedal/open) and tries again, so two names never run into each other on a phone-width kit.
     const drawNames = kitDrawNames(), placed = [], hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    // The computer-key letters show only where a keyboard is likely (kitKeysShown). A name goes inside its own piece when it fits there, on one line or on two ("High" over "tom", as the Songs kit picture writes it), with the key letter under it when letters are shown; on a phone that is every piece but the hi-hat's small tab and pedal.
+    const keys = kitKeysShown(), keyPx = keys ? fpx(m * 0.034) : 0, gapTo = (b, o) => o.kind === 'circle' ? Math.max(0, Math.hypot(Math.max(b.x - o.cx, 0, o.cx - b.x - b.w), Math.max(b.y - o.cy, 0, o.cy - b.y - b.h)) - o.r) : Math.hypot(Math.max(o.x - b.x - b.w, 0, b.x - o.x - o.w), Math.max(o.y - b.y - b.h, 0, b.y - o.y - o.h));
     pcs.slice().sort((a, b) => Number(a.p.id === 'kick') - Number(b.p.id === 'kick')).forEach(({ p, r: reg, x, y, rr, hw, hh, lit }) => {
-      const nm = drawNames[p.id], small = nm[3] === 's', fs = small ? 11 : Math.max(13, m * 0.05), key = DRUM[p.id].pcKey.toUpperCase(); font(fs, small ? 400 : 700); const tw = g.measureText(nm[0]).width, kick = p.id === 'kick', inside = (kick ? tw + 2 <= hw * 2 : rr > 0 && tw + 6 <= rr * 2) && !nm[1] && !nm[2]; let sw = 0; if (nm[1]) { font(Math.max(11, fs * 0.85), 400); sw = g.measureText(nm[1]).width; font(fs, 700); }
-      g.fillStyle = inside && lit ? '#05070c' : '#e9edf6';
-      if (inside) { const ny = kick ? y - fs * 0.5 : y - fs * 0.05; g.textAlign = 'center'; g.fillText(nm[0], x, ny); const r = { id: p.id, x: x - tw / 2, y: ny - fs * 1.0, w: tw, h: fs * 1.2 }; kitLabels.push(r); placed.push(r); }
+      const nm = drawNames[p.id], small = nm[3] === 's', wgt = small ? 400 : 700, fs = small ? fpx(0) : fpx(m * 0.05), fs2 = Math.max(fpx(0), Math.round(fs * 0.85)), key = DRUM[p.id].pcKey.toUpperCase(); setFont(fs, wgt); const wd = s => g.measureText(s).width, tw = wd(nm[0]);
+      let sw = 0; if (nm[1]) { setFont(fs2, 400); sw = wd(nm[1]); setFont(fs, wgt); }
+      const whole = nm[1] ? nm[0] + ' ' + nm[1] : nm[0], broken = nm[1] ? [nm[0], nm[1]] : whole.indexOf(' ') > 0 ? whole.split(' ') : null;
+      const boxIn = lines => { const w = Math.max(...lines.map(wd)), h = lines.length * fs, all = h + keyPx, top = y - all / 2; return { lines, w, top, all, r: { id: p.id, x: x - w / 2, y: top, w: w, h: h } }; };
+      const fitsIn = c => (rr > 0 ? Math.hypot(Math.max(c.w, keyPx * 0.7) / 2, c.all / 2) <= rr - 1 : c.w + 2 <= hw * 2 && c.all <= hh * 2) && !pcs.some(o => o.p !== p && gapTo(c.r, o.r) <= 0) && !placed.some(q => hit(c.r, q));
+      const within = (nm[1] ? [broken, [whole]] : [[whole], broken]).filter(Boolean).map(boxIn).find(fitsIn); // the high and mid tom are always two lines (kitLines); any other name breaks at its space only where one line does not fit
+      g.fillStyle = within && lit ? '#05070c' : '#e9edf6';
+      if (within) { g.textAlign = 'center'; within.lines.forEach((ln, i) => g.fillText(ln, x, within.top + fs * (i + 0.82))); kitLabels.push(within.r); placed.push(within.r); }
       else {
         const side = (dir, two, dy = 0) => { const lw = two ? Math.max(tw, sw) : tw, lx = dir < 0 ? x - hw - 5 : x + hw + 5; return { ax: lx, al: dir < 0 ? 'right' : 'left', by: y - dy - (two ? 1 : -fs * 0.35), two, r: { id: p.id, x: dir < 0 ? lx - lw : lx, y: y - dy - fs * 1.05, w: lw, h: two ? fs * 2.2 : fs * 1.2 } }; };
         const stack = (dir, two) => { const lw = two ? Math.max(tw, sw) : tw, by = dir > 0 ? y + hh + 2 + fs * 1.05 : y - hh - 4 - (two ? fs * 0.95 : 0); return { ax: x, al: 'center', by, two, r: { id: p.id, x: x - lw / 2, y: by - fs * 1.05, w: lw, h: two ? fs * 2.2 : fs * 1.2 } }; };
-        const dir = (nm[2] === 'l' ? -1 : 1) * (DB.prefs.kit.leftHanded ? -1 : 1), gapTo = (b, o) => o.kind === 'circle' ? Math.max(0, Math.hypot(Math.max(b.x - o.cx, 0, o.cx - b.x - b.w), Math.max(b.y - o.cy, 0, o.cy - b.y - b.h)) - o.r) : Math.hypot(Math.max(o.x - b.x - b.w, 0, b.x - o.x - o.w), Math.max(o.y - b.y - b.h, 0, b.y - o.y - o.h));
+        const dir = (nm[2] === 'l' ? -1 : 1) * (DB.prefs.kit.leftHanded ? -1 : 1);
         // strict: the name must also sit nearer its own piece than any other (by 1.5 px), so on a phone a name never reads as the neighbour's
         const free = (c, strict) => c.r.x >= 0 && c.r.x + c.r.w <= W && c.r.y >= 0 && c.r.y + c.r.h <= H && !placed.some(q => hit({ x: c.r.x - 2, y: c.r.y - 2, w: c.r.w + 4, h: c.r.h + 4 }, q)) && !hit(c.r, thr) && !pcs.some(o => o.p !== p && hit(c.r, o.bb)) && (!strict || !pcs.some(o => o.p !== p && gapTo(c.r, o.r) <= gapTo(c.r, reg) + 1.5));
         const shifted = (c, dx) => ({ ...c, ax: c.ax + dx, r: { ...c.r, x: c.r.x + dx } });
@@ -1988,11 +2006,15 @@ import { register as registerPathway } from './ui/pathway.js';
           candidates.sort((a, b) => a.distance - b.distance); pick = candidates.find(c => free(c, true)) || candidates.find(c => free(c, false));
         }
         if (!pick) pick = side(dir, !!nm[1]);
-        g.textAlign = pick.al; g.fillText(nm[0], pick.ax, pick.by); if (pick.two) { font(Math.max(11, fs * 0.85), 400); g.fillText(nm[1], pick.ax, pick.by + fs * 0.95 + 1); }
+        g.textAlign = pick.al; g.fillText(nm[0], pick.ax, pick.by); if (pick.two) { setFont(fs2, 400); g.fillText(nm[1], pick.ax, pick.by + fs * 0.95 + 1); }
         kitLabels.push(pick.r); placed.push(pick.r);
       }
-      font(Math.max(11, m * 0.034), 700); g.textAlign = 'center'; g.fillStyle = lit ? '#05070c' : '#f3c52f'; g.fillText(key, x, kick && inside ? y + fs * 0.9 : inside ? y + hh - Math.max(4, m * 0.012) : y + 4); });
+      if (keys) { setFont(keyPx, 700); g.textAlign = 'center'; g.fillStyle = lit ? '#05070c' : '#f3c52f'; g.fillText(key, x, within ? within.top + within.all - keyPx * 0.14 : y + keyPx * 0.36); } });
   }
+  // The computer-key letters on the kit: only where a computer keyboard is likely. A touch-only device (a phone, a tablet) has none, so the letters stay off there until a real key is pressed.
+  let kitKeySeen = false;
+  document.addEventListener('keydown', ev => { const tg = ev.target && ev.target.tagName; if (ev.key && ev.key !== 'Unidentified' && tg !== 'INPUT' && tg !== 'TEXTAREA' && tg !== 'SELECT') kitKeySeen = true; }, true); // an on-screen keyboard typing into a field is not a computer keyboard
+  const kitKeysShown = () => kitKeySeen || !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   function drawBar2(W, H) {
     if (!bar || !task) return; const x0 = W * 0.1, x1 = W * 0.94, y = H * 0.48, t = cueClock(now(), cueLatency(), S.offset), stem = H * 0.26, nh = H * 0.045;
     const total = RHY.totalTicks(bar.phrase.events) || 1, X = tick => x0 + (tick / total) * (x1 - x0);
@@ -2072,15 +2094,15 @@ import { register as registerPathway } from './ui/pathway.js';
   let kbdTargetDbg = []; // last keyboard target list drawn (debug hook only)
   function draw() {
     lastCue = null;
-    rootK = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16; cv.classList.toggle('staffkbd', staffBand('kbd') && mod === 'kbd'); cv.classList.toggle('kbd', mod === 'kbd'); size(); const W = cv.width, H = cv.height; g.clearRect(0, 0, W, H); rowRects = []; keyRects = []; kbdOverviewRect = null; kbdZoom = null; if (mod !== 'kbd') syncKbdShift();
+    rootK = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16; cv.classList.toggle('staffkbd', staffBand('kbd') && mod === 'kbd'); cv.classList.toggle('staffed', mod !== 'kbd' && !!MODS[mod] && staffBand(mod)); cv.classList.toggle('kbd', mod === 'kbd'); size(); const W = cv.width, H = cv.height; g.clearRect(0, 0, W, H); rowRects = []; keyRects = []; kbdOverviewRect = null; kbdZoom = null; if (mod !== 'kbd') syncKbdShift();
     if (TOOLS[mod]) { if (mod === 'tuner') drawTuner(W, H); else drawCapture(W, H); return; }
     const M = MODS[mod], e = playing && task && !task.done ? cur() : null, showE = e || (task && task.done ? task.els[task.els.length - 1] : null);
     if (mod === 'kbd') { const kr = kbdRange(), sb = staffBand('kbd'), oy = sb ? H * staffBandH('kbd', H) : 0, Hk = sb ? H * (1 - staffBandH('kbd', H)) : H; const tg = []; let rhMidi = null, lhMidi = null; if (e && !(task.kind === 'groove')) { if (e.info.kind === 'chord') { if (e.reveal || e.failed) e.info.pcs.forEach(x => tg.push(60 + x)); } else if (e.info.kind === 'hands-together') { if (e.reveal || e.failed) { tg.push(e.info.ex.rh.midi, e.info.ex.lh.midi); rhMidi = e.info.ex.rh.midi; lhMidi = e.info.ex.lh.midi; } } else if (e.reveal || e.failed) tg.push(e.info.midi); } if (task && task.kind === 'groove' && !task.done) task.els.forEach(x => { if (x.info.midi && (x.reveal || x.failed)) tg.push(x.info.midi); }); kbdTargetDbg = tg; const good = performance.now() - flashGood < 300 && task ? task.els.slice(0, task.idx).map(x => x.info.midi).filter(x => x) : []; const kOpts = { target: tg, good: good, names: DB.prefs.names, rhMidi: rhMidi, lhMidi: lhMidi, letters: kbdTyping ? KBD_LETTERS : null };
       const css = cv.getBoundingClientRect().width || W, pxCss = W / css, rowCss = W * 0.96 / pxCss, zn = Math.min(8, Math.floor(rowCss / 44));
       if (rowCss / 8 < 40) { // the two rows' 8-white right-hand row would fall under item D2's 40px floor
-        const z = kbdZoom = kbdWindow(zn, tg), x0 = W * 0.02, labelH = Hk * 0.07, y0 = oy + Hk * 0.18;
+        const z = kbdZoom = kbdWindow(zn, tg), x0 = W * 0.02, labelH = Math.max(Hk * 0.07, fpx(0) * 1.25), more = labelH - Hk * 0.07, y0 = oy + Hk * 0.18 - more;
         g.fillStyle = '#93a0bd'; font(labelH * 0.55, 600); g.textAlign = 'left'; g.fillText(nname(z.lo, true) + '–' + nname(z.hi, true), x0, y0 + labelH * 0.72);
-        drawKeys(x0, y0 + labelH, W * 0.96, Hk * 0.7 - labelH, z.lo, z.hi, Object.assign({}, kOpts, { row: 0 }));
+        drawKeys(x0, y0 + labelH, W * 0.96, Hk * 0.7 + more - labelH, z.lo, z.hi, Object.assign({}, kOpts, { row: 0 }));
       } else if (kr[0] === 48) {
         // item B2 (Wave kbd): once the octave below is unlocked (level 8+, or
         // a custom captured melody below middle C) a single 15-white-key strip
@@ -2094,9 +2116,9 @@ import { register as registerPathway } from './ui/pathway.js';
         // neither row ever moves mid-phrase. item D2 (Wave kbd): a phone
         // canvas still left the narrowest key just under a 40px floor at
         // W*0.03/W*0.94 -- W*0.02/W*0.96 clears it (340*0.96/8 = 40.8px).
-        const x0 = W * 0.02, rowW = W * 0.96, labelH = Hk * 0.07, gap = Hk * 0.02, rowH = (Hk * 0.7 - 2 * labelH - gap) / 2;
+        const x0 = W * 0.02, rowW = W * 0.96, labelH = Math.max(Hk * 0.07, fpx(0) * 1.25), gap = Hk * 0.02, more = 2 * (labelH - Hk * 0.07), rowH = (Hk * 0.7 + more - 2 * labelH - gap) / 2; // a label row is tall enough for its 11 CSS px words; what that adds (`more`) comes from the empty space above, never from the keys (24 CSS px tall at least)
         const label = (text, ly) => { g.fillStyle = '#93a0bd'; font(labelH * 0.55, 600); g.textAlign = 'left'; g.fillText(text, x0, ly + labelH * 0.72); };
-        const y0 = oy + Hk * 0.18, y1 = y0 + labelH, y2 = y1 + rowH + gap, y3 = y2 + labelH;
+        const y0 = oy + Hk * 0.18 - more, y1 = y0 + labelH, y2 = y1 + rowH + gap, y3 = y2 + labelH;
         label('Left hand · ' + nname(48, true) + '–' + nname(59, true), y0);
         drawKeys(x0, y1, rowW, rowH, 48, 59, Object.assign({}, kOpts, { row: 0, hand: 'lh' }));
         label('Right hand · ' + nname(60, true) + ' · middle C – ' + nname(72, true), y2);
@@ -2144,8 +2166,12 @@ import { register as registerPathway } from './ui/pathway.js';
   function drawTuner(W, H) {
     const tg = TUNINGS[tunerKind][1], n = tg.length, st = tunerState || {}; rowRects = []; playRects = [];
     const activeIdx = tunerLock !== null ? tunerLock : st.selIdx;
-    if (n) tg.forEach((m, i) => { const y = H * 0.1 + i * (H * 0.8 / n), h = H * 0.8 / n - 8, ok = tuned[tunerKind + i], sel = i === activeIdx && st.phase && st.phase !== 'idle'; const playW = Math.min(Math.max(W * 0.05, 22 * cssK()), h); const rowW = W * 0.38 - playW - 10; rr(W * 0.05, y, W * 0.38, h, 8); g.fillStyle = ok ? '#5be08a' : sel ? '#2a3350' : '#121726'; g.fill(); g.fillStyle = ok ? '#04130a' : '#e9edf6'; let rowTxt = 'String ' + (n - i) + '   ' + nname(m, true) + (ok ? '   in tune' : '') + (tunerLock === i ? '   LOCKED' : ''), rfs = Math.min(H * 0.08, H * 0.34 / n); font(rfs); g.textAlign = 'left'; const rmax = W * 0.05 + rowW - W * 0.07 - 4; let rtw = g.measureText(rowTxt).width; if (ok && rtw > rmax && rfs * rmax / rtw < 9 * cssK()) { rowTxt = rowTxt.replace('   in tune', '   \u2713'); rtw = g.measureText(rowTxt).width; } if (rtw > rmax) font(rfs * rmax / rtw); g.fillText(rowTxt, W * 0.07, y + h * 0.62); g.fillStyle = '#93a0bd44'; rr(W * 0.05 + rowW + 8, y + 2, playW, h - 4, 6); g.fill(); g.fillStyle = '#e9edf6'; g.textAlign = 'center'; font(Math.min(H * 0.06, H * 0.28 / n)); g.fillText('♪', W * 0.05 + rowW + 8 + playW / 2, y + h * 0.6); rowRects.push({ x: W * 0.05, y: y, w: rowW, h: h, m: m, idx: i }); playRects.push({ x: W * 0.05 + rowW + 8, y: y + 2, w: playW, h: h - 4, m: m }); });
-    if (st.phase === 'idle' || st.midi === null || !micReady) { gauge(W * 0.45, H * 0.62, W * 0.5, null, !micReady ? 'press Connect microphone' : tunerLock !== null && n ? 'locked: play ' + nname(tg[tunerLock], true) : 'play one string'); return; }
+    if (n) tg.forEach((m, i) => { const y = H * 0.1 + i * (H * 0.8 / n), h = H * 0.8 / n - 8, ok = tuned[tunerKind + i], sel = i === activeIdx && st.phase && st.phase !== 'idle'; const playW = Math.min(Math.max(W * 0.05, 22 * cssK()), h); const rowW = W * 0.38 - playW - 10; rr(W * 0.05, y, W * 0.38, h, 8); g.fillStyle = ok ? '#5be08a' : sel ? '#2a3350' : '#121726'; g.fill(); g.fillStyle = ok ? '#04130a' : '#e9edf6'; const rfs = Math.min(H * 0.08, H * 0.34 / n), lock = tunerLock === i ? '   LOCKED' : '', rmax = W * 0.05 + rowW - W * 0.07 - 4; font(rfs); g.textAlign = 'left';
+      // The row's words never shrink under the text floor to fit: a narrow row says less instead ("in tune" becomes a tick, then "String" goes), and only a row too narrow even for that is scaled down.
+      const tries = ['String ' + (n - i) + '   ' + nname(m, true) + (ok ? '   in tune' : '') + lock, 'String ' + (n - i) + '   ' + nname(m, true) + (ok ? '   \u2713' : '') + lock, (n - i) + '  ' + nname(m, true) + (ok ? '  \u2713' : '') + lock.replace('   ', '  ')];
+      let rowTxt = null; for (const x of tries) { for (const px of [fpx(rfs), fpx(0)]) { setFont(px); if (g.measureText(x).width <= rmax) { rowTxt = x; break; } } if (rowTxt) break; } // each wording at the row's own size, then at the floor, before saying less
+      if (!rowTxt) { rowTxt = tries[2]; setFont(Math.floor(fpx(0) * rmax / g.measureText(rowTxt).width)); } g.fillText(rowTxt, W * 0.07, y + h * 0.62); g.fillStyle = '#93a0bd44'; rr(W * 0.05 + rowW + 8, y + 2, playW, h - 4, 6); g.fill(); g.fillStyle = '#e9edf6'; g.textAlign = 'center'; font(Math.min(H * 0.06, H * 0.28 / n)); g.fillText('♪', W * 0.05 + rowW + 8 + playW / 2, y + h * 0.6); rowRects.push({ x: W * 0.05, y: y, w: rowW, h: h, m: m, idx: i }); playRects.push({ x: W * 0.05 + rowW + 8, y: y + 2, w: playW, h: h - 4, m: m }); });
+    if (!st.phase || st.phase === 'idle' || st.midi === null || !micReady) { gauge(W * 0.45, H * 0.62, W * 0.5, null, !micReady ? 'press Connect microphone' : tunerLock !== null && n ? 'locked: play ' + nname(tg[tunerLock], true) : 'play one string'); return; }
     const target = st.targetMidi, c = st.cents, offScale = Math.abs(c) > 50;
     const label = (Math.abs(c) <= 5 ? 'in tune' : Math.round(Math.abs(c)) + ' cents ' + (c > 0 ? 'sharp, loosen it' : 'flat, tighten it')) + (offScale ? ' (off scale)' : '');
     // Age (ms since the last confident reading) fades the readout instead of
@@ -2161,7 +2187,7 @@ import { register as registerPathway } from './ui/pathway.js';
   }
   function drawCapture(W, H) {
     const ns = cap.notes; g.fillStyle = '#93a0bd'; font(H * 0.06, 600); g.textAlign = 'left';
-    if (!ns.length && !cap.on) { g.fillText(micReady ? 'Press Listen, then play or sing a tune, one note at a time.' : 'Press Set up input, then Connect microphone, then Listen.', W * 0.05, H * 0.5); return; }
+    if (!ns.length && !cap.on) { g.fillText('Press Listen, then play or sing a tune, one note at a time.', W * 0.05, H * 0.5, W * 0.9); return; }
     let lo = 127, hi = 0; ns.forEach(x => { lo = Math.min(lo, x.m); hi = Math.max(hi, x.m); }); if (!ns.length) { lo = 55; hi = 72; } lo -= 2; hi += 2; const T = Math.max(6, ns.length ? ns[ns.length - 1].t + ns[ns.length - 1].d : 0, cap.on ? now() - cap.start : 0), X = t => W * 0.08 + (W * 0.9) * t / T, Y = m => H * 0.9 - (H * 0.78) * (m - lo) / (hi - lo);
     for (let m = lo; m <= hi; m++) if (pc(m) === 0) { g.strokeStyle = '#252d47'; g.beginPath(); g.moveTo(W * 0.08, Y(m)); g.lineTo(W * 0.98, Y(m)); g.stroke(); g.fillText(nname(m, true), W * 0.01, Y(m) + 6); }
     ns.forEach(x => { rr(X(x.t), Y(x.m) - H * 0.02, Math.max(6, X(x.t + x.d) - X(x.t)), H * 0.04, 4); g.fillStyle = '#35c9c0'; g.fill(); if (DB.prefs.names && ns.length < 60) { g.fillStyle = '#e9edf6'; font(H * 0.04, 600); g.fillText(nname(x.m), X(x.t), Y(x.m) - H * 0.03); } });
@@ -2226,8 +2252,9 @@ import { register as registerPathway } from './ui/pathway.js';
   $('tuneDriftGo').addEventListener('click', () => { const m = mod; $('tuneDrift').hidden = true; tunerKind = m; setMod('tuner'); });
   $('tuneDriftSkip').addEventListener('click', () => { $('tuneDrift').hidden = true; });
   function startSession() {
+    if (!MODS[mod]) return; // a tool (Tuner, Capture a melody) has no levels and no session: its Start button is hidden, and a press that reaches here anyway does nothing
     if (askInstrumentFirst()) return;
-    $('tuneFirst').hidden = true; $('tuneDrift').hidden = true; driftCents = []; driftAsked = false; $('inputProof').hidden = true; $('kitAsk').hidden = true;
+    $('tuneFirst').hidden = true; $('tuneDrift').hidden = true; driftCents = []; driftAsked = false; $('inputProof').hidden = true; $('kitAsk').hidden = true; $('kitNew').hidden = true;
     document.body.classList.add('practising'); refreshModelClock(); ensureAudio(); sess = newSession(); kitRep = null; recent = []; streak = 0; errCount = 0; task = null; lastItem = null; lastInputAt = now(); chunk = 0; say('');
     // Session length E7c: the learner's own choice (DB.prefs.sessionMinutes,
     // 0 meaning no limit) sets today's target before the tired check below,
@@ -2364,6 +2391,7 @@ import { register as registerPathway } from './ui/pathway.js';
     const tool = !!TOOLS[mod]; $('prompt').hidden = tool;
     applyAccent();
     $('helpText').innerHTML = ''; const st = document.createElement('strong'); st.textContent = t('settings.thisOne'); $('helpText').appendChild(st); $('helpText').appendChild(document.createTextNode((MODS[mod] || TOOLS[mod]).help));
+    $('toolHelp').hidden = !tool; $('toolHelp').textContent = tool ? TOOLS[mod].help.replace(/^[^:]+: /, '').replace(/^p/, 'P') : ''; // a tool's own how-to fills the column its hidden practice cards leave empty (two-column layouts only, styles.css)
     document.querySelectorAll('.side .card, .side .stats, #playBtn, #resetBtn').forEach(el => { el.style.display = tool && !(mod === 'capture' && el.id === 'feedbackCard') ? 'none' : ''; }); $('tapPad').hidden = mod !== 'rhy'; $('timeFill').parentElement.style.visibility = tool || mod === 'rhy' || (MODS[mod] && MODS[mod].kit) ? 'hidden' : 'visible'; // capture's own messages ('Nothing captured yet.') need the feedback card; .hidden still hides it while empty
     if (tool) { $('prompt').textContent = ''; $('hint').textContent = mod === 'tuner' ? 'One open string at a time.' : 'One note at a time.'; $('choices').hidden = true; $('replayBtn').hidden = true; $('showMeBtn').hidden = true; $('howPeekHost').hidden = true; return; }
     const d = D(); $('levelNum').textContent = lvNum(S.level); $('levelName').textContent = lvName(customOn ? 'Your captured melody' : d.name); $('limitOut').textContent = d.task === 'bar' || mod === 'rhy' || MODS[mod].kit ? t('level.limitBeats', { n: d.bpm || 72 }) : t('level.limitSeconds', { n: d.limit || 8 }); $('readyBar').setAttribute('aria-label', t('level.progressAria'));
@@ -2400,7 +2428,7 @@ import { register as registerPathway } from './ui/pathway.js';
   // does not try to filter samples itself.
   let rangeTest = null;
   // The coach line a mod shows before Start; Cancel puts it back so a stopped test never leaves its "Sing your..." instruction behind.
-  const idleCoachLine = () => t(S.judged ? 'coach.idleBack' : 'coach.idle', { level: S.level, name: lvName(D().name) });
+  const idleCoachLine = () => t(S.judged ? 'coach.idleBack' : 'coach.idle'); // the level's number and name are the card's own heading, right above this line, so they are not said again here
   function handleRangeTest(action, fr) {
     if (action === 'start') { rangeTest = { stage: 'low', samples: [], curMidi: null, curSince: 0 }; coach('Sing your lowest comfortable note and hold it, then press "Got it -- now the highest".'); return; }
     if (!rangeTest) return;
@@ -2423,7 +2451,7 @@ import { register as registerPathway } from './ui/pathway.js';
   // answers the first-time "What kind of kit?" question (refreshKitAsk), so it is not asked after.
   function renderKitSetupHost(show) {
     const kitHost = $('kitSetup'); kitHost.hidden = !show;
-    if (show) renderKitSetup(kitHost, DB.prefs.kit, prefs => { DB.prefs.kit = prefs; DB.prefs.kitAsked = true; $('kitAsk').hidden = true; save(); if (panels.current() === 'fingerings') { panels.close(); openPanel('fingerings'); } if (panels.current() === 'songs') songsKitChanged(); }, kitLearn);
+    if (show) renderKitSetup(kitHost, DB.prefs.kit, prefs => { DB.prefs.kit = prefs; DB.prefs.kitAsked = true; $('kitAsk').hidden = true; save(); refreshKitNew(); if (panels.current() === 'fingerings') { panels.close(); openPanel('fingerings'); } if (panels.current() === 'songs') songsKitChanged(); }, kitLearn);
   }
   // "Set up my kit" (Practice's drum view, and beside the kit picture in a Songs lesson): one tap
   // opens the same set-up, scrolled to and focused on its first choice.
@@ -2435,12 +2463,27 @@ import { register as registerPathway } from './ui/pathway.js';
     const first = $('kitType'); if (first) first.focus({ preventScroll: true });
   }
   // Asked once, the first time drums are chosen; never blocks anything, Skip stores no type.
-  function refreshKitAsk() { $('kitAsk').hidden = !(instrumentChosen && !sess && MODS[mod] && MODS[mod].kit && !DB.prefs.kitAsked); } // out of the way during a session, back after it until answered
+  function refreshKitAsk() { refreshKitNew(); $('kitAsk').hidden = !(instrumentChosen && !sess && MODS[mod] && MODS[mod].kit && !DB.prefs.kitAsked && !kitNewDevice && currentDest() === 'practice'); } // on Practice only: above Songs it pushed the lesson down. One question at a time: a new MIDI kit's line (kitNew) goes first. Out of the way during a session, back after it until answered
   function answerKitAsk(type) {
     DB.prefs.kitAsked = true;
     if (type) { const kit = { ...(DB.prefs.kit || {}) }; delete kit.type; DB.prefs.kit = sanitizeKitPrefs(type === 'electronic' ? { ...kit, type } : kit); }
     $('kitAsk').hidden = true; save(); renderOpts(); if (!sess) draw();
   }
+  // D5: an electronic kit whose pads were never learned is read as a microphone kit until its first hit (isMidiKit). With drums chosen
+  // and such a MIDI device connected, one line names it and offers Hit each pad. Shown once per device name: either button answers it
+  // (DB.prefs.kitDevicesSeen), and a device with learned pads never gets it.
+  let kitNewDevice = null;
+  function refreshKitNew() {
+    const box = $('kitNew'), seen = DB.prefs.kitDevicesSeen || [], on = instrumentChosen && !sess && MODS[mod] && MODS[mod].kit && (currentDest() === 'practice' || currentDest() === 'songs');
+    kitNewDevice = on ? (midiPorts.map(p => deviceKey(p.name)).find(n => n && !kitLearned(DB.prefs.kit, n) && seen.indexOf(n) < 0) || null) : null;
+    box.hidden = !kitNewDevice; if (kitNewDevice) $('kitNewText').textContent = t('kit.newDevice', { device: kitNewDevice });
+  }
+  function answerKitNew(learn) {
+    if (!kitNewDevice) return; DB.prefs.kitDevicesSeen = (DB.prefs.kitDevicesSeen || []).filter(n => n !== kitNewDevice).concat(kitNewDevice).slice(-16); save(); refreshKitAsk();
+    if (learn) { openKitSetup(); const b = $('kitLearn'); if (b) { b.click(); $('kitLearnStatus').scrollIntoView({ block: 'center' }); const stop = $('kitLearnStop'); if (stop) stop.focus({ preventScroll: true }); } }
+  }
+  $('kitNewLearn').addEventListener('click', () => answerKitNew(true));
+  $('kitNewLater').addEventListener('click', () => answerKitNew(false));
   $('kitAskAcoustic').addEventListener('click', () => answerKitAsk('acoustic'));
   $('kitAskElectronic').addEventListener('click', () => answerKitAsk('electronic'));
   $('kitAskSkip').addEventListener('click', () => answerKitAsk(null));
@@ -2540,7 +2583,10 @@ import { register as registerPathway } from './ui/pathway.js';
     // (src/instruments/first-week.js) gets the same panel, its own six steps.
     else if (firstWeekFor(mod)) btn('pathwayBtn', t('pathway.openFirstWeek'), () => openPanel('pathway'));
     if (MODS[mod] && mod !== 'ear') btn('calBtn', calRun ? 'Listening for ' + CAL_TAPS + ' taps…' : 'Calibrate timing (' + Math.round(DB.latencyMs || 0) + ' ms)', startCalibrate, false);
-    if (mod === 'capture') { btn('capGo', cap.on ? 'Stop' : 'Listen', () => { if (cap.on) capStop(); else { if (!micReady) { say('Connect your microphone first (open "Set up input", press Connect), then press Listen.', 'no'); return; } ensureAudio(); cap.on = true; cap.notes = []; cap.savedId = null; cap.start = now(); cap.curM = -1; say(''); renderOpts(); } }, true); btn('capPlay', 'Play it back', () => { if (!cap.notes.length) { say('Nothing captured yet.', 'no'); return; } ensureAudio(); const t0 = now() + 0.1; cap.notes.forEach(n => tone(n.m, t0 + n.t - (cap.notes[0] ? cap.notes[0].t : 0), Math.max(0.2, n.d))); }); const lessons = {}; MOD_IDS.filter(m => hasMasteryScheme(m)).forEach(m => { lessons[m] = [MODS[m].name]; }); sel('capTo', cap.notes.length + ' notes. Practice on', lessons, 'kbd', () => {});
+    if (mod === 'capture') { btn('capGo', cap.on ? 'Stop' : 'Listen', () => { if (cap.on) capStop(); else { const listen = () => { ensureAudio(); cap.on = true; cap.notes = []; cap.savedId = null; cap.start = now(); cap.curM = -1; say(''); renderOpts(); }; if (micReady) { listen(); return; }
+        // Listen asks for the microphone itself (the browser's own prompt), then listens. Blocked or missing: say why and stay stopped.
+        if (!canOpenMic()) { ioState('off', NO_MIC_API_MSG); say(NO_MIC_API_MSG, 'no'); return; }
+        ensureAudio(); openMic().then(() => { ioRefresh(); if (mod === 'capture' && !cap.on) listen(); }).catch(e => { recordError('mic:connect', e); const msg = e && e.name === 'NotAllowedError' ? 'The microphone was blocked, so I could not listen. Allow it in your browser, then press Listen again.' : micErrorMessage(e); ioState('off', msg); say(msg, 'no'); }); } }, true); btn('capPlay', 'Play it back', () => { if (!cap.notes.length) { say('Nothing captured yet.', 'no'); return; } ensureAudio(); const t0 = now() + 0.1; cap.notes.forEach(n => tone(n.m, t0 + n.t - (cap.notes[0] ? cap.notes[0].t : 0), Math.max(0.2, n.d))); }); const lessons = {}; MOD_IDS.filter(m => hasMasteryScheme(m)).forEach(m => { lessons[m] = [MODS[m].name]; }); sel('capTo', cap.notes.length + ' notes. Practice on', lessons, 'kbd', () => {});
       // 'Make it a lesson': the captured tune becomes a draft Song (src/song/
       // capture.js), added to the same library the Songs panel reads, then
       // opened there -- requestOpenSong() + openPanel() is the same
@@ -2622,6 +2668,7 @@ import { register as registerPathway } from './ui/pathway.js';
     return join(heard) + (heard.length > 1 ? ' are working.' : ' is working.') + (quiet.length ? ' ' + found(quiet, quiet.length > 1) : '');
   }
   function ioRefresh() {
+    refreshKitAsk();
     const b = $('ioBtn'), detailsBtn = $('midiDetailsBtn'), tcb = $('tunerConnect'); if (tcb) tcb.hidden = micReady;
     if (needsMic()) { b.hidden = micReady; b.textContent = t('tuner.connectMic'); detailsBtn.hidden = true; ioState(micReady ? 'on' : '', micReady ? 'Listening through your microphone.' : 'This one listens through a microphone or audio interface.'); }
     else if (mod === 'ear') { b.hidden = true; detailsBtn.hidden = true; ioState('on', 'Nothing to connect. Turn your sound up.'); }
@@ -2740,6 +2787,7 @@ import { register as registerPathway } from './ui/pathway.js';
   function connectMic() { openMic().then(ioRefresh).catch(e => { recordError('mic:connect', e); ioState('off', micErrorMessage(e)); }); }
   // Start on a mic instrument asks for the mic FIRST (the browser's own prompt), then begins: an exercise that cannot hear only ever says "Time." and "You stepped away". Blocked or unavailable: say so and do not start.
   function startAfterMic() {
+    if (!MODS[mod]) return;
     if (askInstrumentFirst()) return;
     if (!needsMic() || micReady) { startSession(); return; }
     const m = mod, blocked = e => { recordError('mic:start', e); const msg = e && e.name === 'NotAllowedError' ? 'The microphone was blocked, so I could not start. Press "Set up input", then "Connect microphone", and allow it in your browser.' : micErrorMessage(e); ioState('off', msg); if (mod === m) coach(msg); };
@@ -3138,6 +3186,9 @@ import { register as registerPathway } from './ui/pathway.js';
     document.body.insertBefore(badge, document.body.firstChild); document.body.classList.add('is-preview');
     $('updateCheckBtn').hidden = true; $('updateCheckResult').hidden = true;
   }
+  // The Run sheet (src/ui/run-sheet.js): preview and test builds only. The build flag is tested here itself, not through PREVIEW, so a release build drops this call and the bundler drops the module with it (tests/release/run-sheet-excluded.test.mjs).
+  /* global __PREVIEW__ */
+  if (typeof __PREVIEW__ !== 'undefined' && __PREVIEW__ === true) mountRunSheet({ kit: () => DB.prefs.kit, midiPorts: () => midiPorts.map(p => p.name), midiAccess: () => midiAccessP, connectMidi: () => { ensureAudio(); connectMidi(); }, openKitSetup, micReady: () => micReady, openMic: () => { ensureAudio(); return openMic(); }, songsChanged: () => { if (panels.current() === 'songs') panels.close(); }, openDrumSong: id => { if (mod !== 'drum-kit') setMod('drum-kit'); requestOpenSong(panelApi, id, undefined, 'drum-kit'); openPanel('songs'); } });
   // F16: the hosted copy offers Install when the browser allows it (src/core/install-offer.js); the button sits at the foot of Settings so appearing moves no other control.
   const installOffer = watchForInstall(window, (ready) => { $('installBtn').hidden = !ready; });
   $('installBtn').addEventListener('click', () => { if (installOffer) installOffer.install().then(() => {}, () => {}); });
@@ -3316,7 +3367,7 @@ import { register as registerPathway } from './ui/pathway.js';
   function currentDest() { return !$('settingsView').hidden ? 'settings' : navDestFor(panels.current()); }
   function updateNavState() {
     const dest = currentDest();
-    document.querySelectorAll('#mainNav button[data-route]').forEach(b => { if (b.dataset.route === dest) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    document.querySelectorAll('#mainNav button[data-route]').forEach(b => { if (b.dataset.route === dest) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });    refreshKitAsk();
   }
   // routeTo() is the nav bar's only entry point: 'practice' closes whatever
   // panel is open, 'songs'/'progress' open the panel that destination maps

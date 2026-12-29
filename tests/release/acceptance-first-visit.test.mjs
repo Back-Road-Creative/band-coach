@@ -105,7 +105,9 @@ test('A01: first visit on computer keys -- choose, start, play, pause, play, end
     await chooseKeyboard(page);
     assert.equal(await hidden(page, 'picker'), true, 'picking Keyboard closes the sheet');
     assert.equal(await text(page, 'navInstrument'), 'Instrument: Keyboard');
-    assert.equal(await text(page, 'coach'), 'Press Start. Level 1: C, D and E.');
+    assert.equal(await text(page, 'coach'), 'Press Start.');
+    assert.equal(await text(page, 'levelNum'), 'Level 1');
+    assert.equal(await text(page, 'levelName'), 'C, D and E', 'the level is named once, in the heading');
 
     // 2. Start.
     await page.clickSelector('#playBtn');
@@ -183,7 +185,8 @@ test('A01: first visit on computer keys -- choose, start, play, pause, play, end
     t.diagnostic(`A01 End click to reload finished: ${Date.now() - endedAt} ms (save debounce is 1200 ms)`);
     assert.equal(await hidden(page, 'picker'), true, 'the instrument is remembered');
     assert.equal(await text(page, 'navInstrument'), 'Instrument: Keyboard');
-    assert.match(await text(page, 'coach'), /^Welcome back\. You are on level \d+: .+\. Press Start\.$/);
+    assert.equal(await text(page, 'coach'), 'Welcome back. Press Start.');
+    assert.match(await text(page, 'levelNum'), /^Level \d+$/);
 
     // The keyboard path says Setup: nothing played on computer keys is proof of a real keyboard.
     await page.clickSelector('#kbdPathwayBtn');

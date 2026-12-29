@@ -1,0 +1,32 @@
+/* The Run sheet (src/ui/run-sheet.js). build/build.mjs adds this file to a preview or test build only; a release never carries it. */
+.preview-badge { text-align: left; padding: 0 6.5rem 0 0.5rem; }
+.rs-open { position: fixed; top: 0; right: 0; z-index: 1001; height: 1.25rem; padding: 0 0.75rem; border: 0; border-radius: 0 0 0 8px; background: #fff; color: #7c2d12; font: 700 0.75rem var(--body); line-height: 1.25rem; }
+.rs-open::after { content: ""; position: absolute; left: -8px; right: 0; top: 0; height: 44px; }
+.rs-sheet { position: fixed; inset: 1.25rem 0 0 0; z-index: 1000; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--ground); color: var(--text); padding: 12px max(12px, calc((100vw - 760px) / 2)) 32px; }
+.rs-sheet[hidden] { display: none; }
+body.rs-is-open { overflow: hidden; }
+.rs-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rs-head h2 { margin: 0; font-size: 1.25rem; }
+.rs-sheet h3 { margin: 18px 0 6px; font-size: 1rem; }
+.rs-sheet p { margin: 6px 0; line-height: 1.45; }
+.rs-devices { display: flex; gap: 6px; margin-top: 10px; }
+.rs-devices button { flex: 1; padding: 9px 6px; }
+.rs-devices button[aria-pressed="true"], .rs-answer button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.rs-ready { list-style: none; margin: 0; padding: 0; }
+.rs-ready li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 7px 0; border-bottom: 1px solid var(--line); line-height: 1.4; }
+.rs-ready li > span:nth-child(2) { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.rs-mark { flex: none; width: 1.4rem; height: 1.4rem; border-radius: 50%; text-align: center; line-height: 1.4rem; font-weight: 700; background: var(--panel-2); color: var(--muted); }
+.rs-ok .rs-mark { background: var(--good); color: var(--good-ink); }
+.rs-do .rs-mark { background: var(--warn); color: var(--warn-ink); }
+.rs-row { margin-top: 12px; padding: 4px 12px 12px; border: 1px solid var(--line); border-left-width: 4px; border-radius: 8px; background: var(--panel); }
+.rs-row[data-result="pass"] { border-left-color: var(--good); }
+.rs-row[data-result="fail"] { border-left-color: var(--bad); }
+.rs-row h3 { margin-top: 10px; }
+.rs-half { color: var(--muted); }
+.rs-answer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.rs-answer button { min-width: 5rem; }
+.rs-answer button.rs-pass[aria-pressed="true"] { background: var(--good); color: var(--good-ink); border-color: var(--good); box-shadow: none; }
+.rs-answer button.rs-fail[aria-pressed="true"] { background: var(--bad); color: var(--bad-ink); border-color: var(--bad); box-shadow: none; }
+.rs-answer input { flex: 1 1 12rem; min-width: 0; font: inherit; font-size: 1rem; color: var(--text); background: var(--ground); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.rs-text { margin: 6px 0; padding: 10px; white-space: pre-wrap; overflow-wrap: anywhere; font: 0.8125rem/1.45 ui-monospace, Menlo, Consolas, monospace; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.rs-actions { display: flex; flex-wrap: wrap; gap: 8px; }

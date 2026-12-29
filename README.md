@@ -318,6 +318,12 @@ Six kinds of tests live under `tests/`:
   leave the other's data alone. `BAND_COACH_PREVIEW_SITE=<dir>` makes it drive an assembled site
   instead (live at the root, `preview/` inside, as `pages.yml` uploads it), such as the rebuilt
   released live part beside a preview.
+- The preview's Run sheet (below, "Run sheet and test song"): `tests/unit/run-sheet.test.mjs` holds
+  the rows and the copied text; `tests/characterization/run-sheet.test.mjs` drives the screen on a
+  preview served from a loopback address (device rows, saving, Copy results, each Ready check line
+  with and without a fake kit and microphone, Load test song); `tests/unit/test-song-lib.test.mjs`
+  and `tests/unit/test-song-build.test.mjs` make the test song from made-up stems and measure its
+  chart; `tests/release/run-sheet-excluded.test.mjs` proves the release file carries none of it.
 
 Some npm setups run with `ignore-scripts` on (check `npm config get ignore-scripts`), which skips
 `pretest`/`posttest` entirely — run `npm run build`, `npm test`, and `npm run gate` as separate
@@ -563,7 +569,7 @@ disabled until any unresolved check items are fixed) lives in `src/ui/songs/revi
 ## Capture a melody
 
 The "Capture a melody" tool (`TOOLS.capture` in `src/app.js`) is the fast, no-file path from a sound
-to something practisable: press "Set up input", then "Connect microphone", then Listen, and play, sing, hum or whistle a tune, or hold the
+to something practisable: press Listen (one press: it asks for the microphone itself when none is connected, and says why if the browser blocks it; `tests/characterization/capture-tool-feedback.test.mjs`), and play, sing, hum or whistle a tune, or hold the
 microphone up to a recording of one instrument playing one note at a time. Like the rest of this
 app's pitch tracking it is monophonic and hears one note at a time — it cannot pull a separate part
 out of a full band recording. Once notes are captured, two buttons turn them into practice: "Make
@@ -1300,6 +1306,13 @@ picking a different instrument loads that instrument's remembered capo, tuning a
   frets never change.
 - Practice's fretboard names each string at the nut at least 11 CSS px tall on a phone, either
   hand, clear of the open-string dot (`tests/characterization/fret-labels-phone.test.mjs`).
+- Every word on Practice's display is at least 11 CSS px tall on a phone, inside the display and
+  clear of other words, for every instrument and tool in the picker: not started, running, and with
+  a heard note and the answer shown (`tests/characterization/canvas-text-floor-phone.test.mjs`).
+  The one exception is the two digits of the time signature on the drum bar's staff, which are
+  notation sized to the staff. With Show: Staff the display is taller, so the words under the staff
+  keep that size and stay apart; on a guitar, bass or ukulele the staff's tab number still sits on
+  top of the staff's own signs.
 
 The choices are remembered per instrument across reloads. Every change is saved to
 `api.store('fingerings')`, which `src/app.js`'s `store(id)` keeps in `DB.panels.fingerings` (not
@@ -1626,7 +1639,7 @@ A change there redraws an open Songs lesson's kit picture at once
 (`tests/characterization/songs-kit-setup-redraw.test.mjs`).
 The first time you choose the drum kit, a line under the input row asks **What kind of kit?** once
 (**Acoustic kit**, **Electronic kit** or **Skip**); it blocks nothing, the answer is the same
-setting as below, and it is not asked again (`tests/characterization/kit-setup-reach.test.mjs`). First say
+setting as below, and it is not asked again (`tests/characterization/kit-setup-reach.test.mjs`). It shows on Practice only, not above Songs, Progress or Settings (`tests/characterization/phone-header-compact.test.mjs`). First say
 **What kind of kit?**: **Acoustic kit** (the default) or **Electronic kit**. The
 choice only changes the words in How to play it and the Songs help: an electronic
 kit is described as pads with a kick pedal and a hi-hat pedal, and the words never
@@ -1661,6 +1674,16 @@ and the Songs diagrams. Dragging the hi-hat, its open tab or its pedal moves all
 On a phone each drum's name sits against its own drum, never nearer another piece.
 Preset transforms, placement validation and preference validation live in
 `src/instruments/how/kit-presets.js`.
+
+With the drum kit chosen, a MIDI device whose pads the app has not learned gets one line under the
+input row, naming it, with **Hit each pad** (opens the kit set-up and starts the walk-through) and
+**Not now**. It shows once per device name, whichever button is pressed, before **What kind of kit?** (one
+question at a time), and never for a device with learned pads. If the first two pads you hit send the General MIDI drum notes those pads would have
+(kick 35 or 36, snare 37, 38 or 40, closed hi-hat 42, and so on), the sheet offers **Your kit uses
+the standard layout. Use it?**: **Use it** saves the whole standard map for that device in one tap
+and ends the walk-through. Nothing is accepted without that tap, you can carry on pad by pad, and a
+pad on any other note withdraws the offer (`tests/characterization/kit-standard-and-new-device.test.mjs`,
+`tests/unit/kit-standard-layout.test.mjs`). No real electronic kit has been tried with either yet.
 
 To teach the app which note each pad sends, connect your electronic kit under
 **Set up input**, then press **Hit each pad** on the same sheet. It lights each
@@ -2162,6 +2185,12 @@ has no Windows machine of its own, and the Microsoft Store re-signs whatever you
 so no paid signing certificate is needed). It's a separate `package.json` under `store/` — the
 app itself gains no new dependency. See `store/README.md` for how to get your app's identity from
 Partner Center, run the `store-package` workflow, and submit the resulting `.appx`.
+
+To try the Windows app on your own PC, a manual `store-package` run also makes
+`band-coach-windows-test.zip`: extract it and double-click **Install Band Coach test.cmd**. It
+installs beside the Store app as "Band Coach Test" and needs nothing installed first
+(`store/README.md`, "Trying the Windows app on your own PC").
+
 ## Phone copy
 
 Band Coach is also published as an installable web app ("Add to Home Screen") at
@@ -2228,8 +2257,48 @@ The live copy at `/band-coach/` is unchanged by a push to `main`: the workflow r
 release that is live now from its tag, checks that its page is the published `band-coach.html`
 byte for byte and that every file equals what the live site serves, and keeps the live
 `version.json` as served (`build/live-site.mjs`). Only a release tag changes the live copy.
-[docs/real-use-run-sheet.md](docs/real-use-run-sheet.md) is the 15-minute sheet for running the
-release's real-use rows on the preview.
+
+#### Run sheet and test song
+
+The preview, and only the preview, has a **Run sheet** button in its PREVIEW strip
+([docs/real-use-run-sheet.md](docs/real-use-run-sheet.md)): the release's nine real-use rows on one
+screen, for whoever runs them on real hardware.
+
+- It shows the rows for the device it is open on (PC Chrome, a phone, or the Windows app; one tap
+  switches), each with its step, what counts as a pass, Pass / Fail and a one-line note. Answers are
+  kept in the preview's own storage (`bcpreview.runsheet`).
+- A **Ready check** on top: the commit, the MIDI device and whether its pads are learned, the
+  microphone, a headphones reminder, and the test song. Each line is green or says what to do.
+- **Copy results** (and **Share results** where the browser has it) copies the text shown: each
+  answered row under its exact name from `docs/required-real-use-rows.json`, Pass or Fail, the note
+  and the date, with the commit, the browser and device, and for K3 the saved pad list and what the
+  hi-hat pedal sent. `src/core/run-sheet.js` holds the rows and that text.
+- **Load test song** (then **Open test song**, which opens it as a drum lesson) adds one song with a drum chart and its recording as the backing track:
+  "Extraordinary", from Extraordinary by Tom McKenzie, CC BY 4.0 (AlbumDB,
+  <https://zenodo.org/records/19683001>). The recording is not in the page. `npm run preview` writes it
+  beside the page as `dist/preview/test-song/extraordinary.wav` (the album's stems summed to mono,
+  32 kHz, 16-bit WAV, about 7 MB, made in Node with no outside tool) with `song.json`: the chart,
+  the beats, the credit and the measured distance between the chart's kicks and snares and the drum
+  stems. `build/test-song.mjs` reuses the copy the preview already publishes when this version of
+  the code made it, and otherwise fetches only that song's stems from Zenodo by range requests,
+  checked against `build/test-song.pin.json`. A song that cannot be fetched never fails the build:
+  the preview is published without it and its Ready check says so. `BAND_COACH_TEST_SONG=off` skips
+  it; `BAND_COACH_TEST_SONG_STEMS=<folder>` builds it from local stem files.
+- `node build/build.mjs --test-app` writes the same page for a Windows **test** build:
+  `dist/test-app/band-coach.html` and `dist/test-app/test-song/`, to sit side by side in the app's
+  folder. Never use it for a Store submission.
+
+None of this is in the released file: `src/app.js` mounts the Run sheet only under the preview
+build flag, and `tests/release/run-sheet-excluded.test.mjs` fails if any of its code, words or the
+test song's name reaches `dist/release/band-coach.html`. The timing check passes only when the mean
+distance is under 30 ms and clearly better than hits placed at random would score (30 ms at this
+tempo). On the real song (fetched from Zenodo by a `store-package` run, 2026-12-28; 7,311,404 bytes)
+the chart's 119 kicks are 7.9 ms and its 88 snares 9.8 ms from the drums on average, the worst 27 ms.
+A hit counts only when every mic on that drum has it: one snare stem has bursts of its own, which
+first made 22 snare notes nobody played. The same runs open the Run sheet in the packaged Windows
+test build, load the song and open it as a lesson (`store/scripts/check-test-song.mjs`). Hi-hat notes
+come from the overheads, so a ride or crash shows as a hi-hat, and toms are left out. What has NOT
+been checked: how the chart feels to play, and the Run sheet on a real phone.
 
 ## Releasing
 
@@ -2242,13 +2311,23 @@ https://github.com/Back-Road-Creative/band-coach/releases/latest/download/band-c
 
 To cut a release:
 
-1. Bump `"version"` in `package.json`, and add that version's one-line note to `docs/release-notes.json` (`"X.Y.Z": "..."`).
-2. Tag the commit `vX.Y.Z` (matching that version exactly) and push the tag.
-3. Watch the `release-consistency` run (**Actions → release-consistency**); it starts once `release.yml`
+1. Bump `"version"` in `package.json` (and `package-lock.json`), add that version's one-line note to
+   `docs/release-notes.json` (`"X.Y.Z": "..."`), and cut CHANGELOG's "Unreleased" into that version's
+   section. Merging this to `main` changes nothing a learner sees: the live site is rebuilt from the
+   last release's tag, and the preview of `main` never offers an update.
+2. Rehearse: **Actions → release → Run workflow** on the commit. This dry run builds, runs the whole
+   suite and the time alarm and publishes nothing. If the commit's `ci.yml` run or the acceptance
+   record is not ready, it says in its summary what a tag would be refused for and carries on; a
+   tag still stops there.
+3. Record the candidate in [docs/release-acceptance-record.md](docs/release-acceptance-record.md), in
+   a commit that changes only `docs/`: the candidate's sha, its automated rows, and the real-use
+   rows (`node build/record-results.mjs <the Run sheet's copied results>` writes those).
+4. Tag that commit `vX.Y.Z` (matching the version exactly) and push the tag.
+5. Watch the `release-consistency` run (**Actions → release-consistency**); it starts once `release.yml`
    has finished for the tag and must pass.
-4. File the manual Partner Center submission through the `Store submission for vX.Y.Z` issue that
+6. File the manual Partner Center submission through the `Store submission for vX.Y.Z` issue that
    run opens.
-5. Do the [five-minute human check](#before-announcing-a-release-a-five-minute-human-check) before
+7. Do the [five-minute human check](#before-announcing-a-release-a-five-minute-human-check) before
    announcing the release.
 
 Before tagging, add that version's one-line plain-text note to `docs/release-notes.json` (`"X.Y.Z": "..."`). The Pages build copies it into `version.json`, and the Settings update check shows it under "What's new" to a learner whose copy is behind. A version with no entry simply shows no note.
@@ -2452,7 +2531,7 @@ refuses the release when one is missing, open, or marked device-only.
   scroll position, drum kit one scroll position; 390x844: keyboard no scrolling after Start, drum
   kit no scrolling after Start (the feedback shows over the level card, so no slot is held under it); 844x390: keyboard no scrolling after Start, drum kit no scrolling after Start;
   640x400: keyboard one scroll position, drum kit one scroll position. (On a screen 600 px tall or less the
-  tagline is hidden and the menu is one row; while a session runs on a phone the tagline is hidden, and on a
+  tagline is hidden and the menu is one row; on a phone (600 px wide or less) the title is small, the tagline goes once an instrument is chosen, the menu is one row from 381 px wide, and the menu buttons and Set up input are 44 px tall, so an open song's lesson title sits in the top third of a 390x844 screen (`tests/characterization/phone-header-compact.test.mjs`; desktop is unchanged); and on a
   wide short screen the playing surface sits beside Start/End and the feedback. All of it returns at End.) A fretted or microphone
   instrument (guitar) is held to the same screen at 390x844 only, in
   `tests/release/acceptance-phone-fit-mic-fretted.test.mjs`: after Start, the prompt and the whole

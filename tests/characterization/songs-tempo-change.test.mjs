@@ -13,7 +13,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HTML_PATH } from '../helpers/html-path.mjs';
-import { launchPage, retryFlaky } from '../helpers/browser.mjs';
+import { launchPage } from '../helpers/browser.mjs';
 import { skipDemo } from '../helpers/songs-demo.mjs';
 
 const htmlPath = HTML_PATH;
@@ -88,14 +88,18 @@ async function playInTimeWithTheTempoChange(page) {
           if (started || !countEl.textContent.startsWith('Notes heard so far')) return;
           started = true;
           obs.disconnect();
-          [0, 0.5, 1, 1.5, 2, 3, 4, 5].forEach((s) => {
-            setTimeout(() => window.__coach.songsNote(60, true), s * 1000);
-          });
-          setTimeout(() => {
+          // Each note is stamped on its own beat once the audio clock has reached it, so a late timer
+          // cannot make it late (page timers alone could; the two tests below were retried for it).
+          (async () => {
+            const start = window.__coach.songsRecordStart();
+            for (const at of [0, 0.5, 1, 1.5, 2, 3, 4, 5]) {
+              while (window.__coach.audioNow() < start + at) await new Promise((r) => setTimeout(r, 4));
+              window.__coach.songsNoteAt(60, at, true);
+            }
             const stopBtn = Array.from(document.querySelectorAll('.panel-songs-practice button')).find(b => b.textContent === 'Stop and check');
-            stopBtn.click();
+            if (stopBtn) stopBtn.click(); // gone if the try has already ended by itself
             resolve(true);
-          }, 5600);
+          })();
         });
         obs.observe(countEl, { childList: true, subtree: true, characterData: true });
       });
@@ -104,54 +108,42 @@ async function playInTimeWithTheTempoChange(page) {
   await page.evaluate(script);
 }
 
+// Neither test below is retried: every note is stamped on its beat, and the retry each used to have
+// could never run (a missed wait throws, and retryFlaky does not retry a throw).
 test('notes played on the changing clock pass Clap the rhythm', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'band-coach-tempo-change-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const challengePath = join(dir, 'tempo-change.json');
   writeFileSync(challengePath, tempoChangeChallengeJson());
 
-  const result = await retryFlaky({
-    attempts: 3,
-    what: 'a rhythm attempt in time with the tempo change passing',
-    describe: (r) => r.title || r.error || 'no result',
-    accept: (r) => r.ok,
-    attempt: async () => {
-      const page = await launchPage(htmlPath);
-      try {
-        await page.evaluate("window.__coach.setMod('kbd')");
-        await page.evaluate("window.__coach.openPanel('songs')");
-        await page.waitFor("document.querySelectorAll('.panel-songs-row button').length > 0");
-        await page.setFileInput('#songsFileInput', challengePath);
-        await page.waitFor(
-          "Array.from(document.querySelectorAll('.panel-songs-challenge li button')).some(b => b.textContent.includes('Tempo Change Song'))"
-        );
-        await page.evaluate(
-          "Array.from(document.querySelectorAll('.panel-songs-challenge li button')).find(b => b.textContent.includes('Tempo Change Song')).click()"
-        );
-        await page.waitFor("document.querySelector('.panel-songs-practice h4')");
+  const page = await launchPage(htmlPath);
+  t.after(() => page.close());
+    await page.evaluate("window.__coach.setMod('kbd')");
+    await page.evaluate("window.__coach.openPanel('songs')");
+    await page.waitFor("document.querySelectorAll('.panel-songs-row button').length > 0");
+    await page.setFileInput('#songsFileInput', challengePath);
+    await page.waitFor(
+      "Array.from(document.querySelectorAll('.panel-songs-challenge li button')).some(b => b.textContent.includes('Tempo Change Song'))"
+    );
+    await page.evaluate(
+      "Array.from(document.querySelectorAll('.panel-songs-challenge li button')).find(b => b.textContent.includes('Tempo Change Song')).click()"
+    );
+    await page.waitFor("document.querySelector('.panel-songs-practice h4')");
 
-        // listen step: just Next.
-        await page.evaluate(
-          "Array.from(document.querySelectorAll('.panel-songs-practice button')).find(b => b.textContent === 'Next').click()"
-        );
-        await skipDemo(page);
-        await page.waitFor(
-          "Array.from(document.querySelectorAll('.panel-songs-practice button')).some(b => b.textContent === 'Your turn')"
-        );
+    // listen step: just Next.
+    await page.evaluate(
+      "Array.from(document.querySelectorAll('.panel-songs-practice button')).find(b => b.textContent === 'Next').click()"
+    );
+    await skipDemo(page);
+    await page.waitFor(
+      "Array.from(document.querySelectorAll('.panel-songs-practice button')).some(b => b.textContent === 'Your turn')"
+    );
 
-        await playInTimeWithTheTempoChange(page);
-        await page.waitFor(
-          "document.querySelector('.panel-songs-practice h4') && document.querySelector('.panel-songs-practice h4').textContent.startsWith('Play the notes')"
-        );
-        const title = await page.evaluate("document.querySelector('.panel-songs-practice h4').textContent");
-        return { ok: title.startsWith('Play the notes'), title, exceptions: page.exceptions.slice() };
-      } finally {
-        await page.close();
-      }
-    },
-  });
-  assert.ok(result.title.startsWith('Play the notes'));
-  assert.deepEqual(result.exceptions, []);
+    await playInTimeWithTheTempoChange(page);
+    await page.waitFor(
+      "document.querySelector('.panel-songs-practice h4') && document.querySelector('.panel-songs-practice h4').textContent.startsWith('Play the notes')"
+    );
+  assert.deepEqual(page.exceptions, []);
 });
 
 // N2's caveat (see brief-p4-3): a "pitches" step carries bpm 0/tempoScale 0
@@ -166,67 +158,53 @@ test('an untimed (pitches) step still judges by order alone, unaffected by the c
   const challengePath = join(dir, 'tempo-change.json');
   writeFileSync(challengePath, tempoChangeChallengeJson());
 
-  const result = await retryFlaky({
-    attempts: 3,
-    what: 'the untimed pitches step passing by order alone, alongside a tempo change',
-    describe: (r) => r.title || r.error || 'no result',
-    accept: (r) => r.ok,
-    attempt: async () => {
-      const page = await launchPage(htmlPath);
-      try {
-        await page.evaluate("window.__coach.setMod('kbd')");
-        await page.evaluate("window.__coach.openPanel('songs')");
-        await page.waitFor("document.querySelectorAll('.panel-songs-row button').length > 0");
-        await page.setFileInput('#songsFileInput', challengePath);
-        await page.waitFor(
-          "Array.from(document.querySelectorAll('.panel-songs-challenge li button')).some(b => b.textContent.includes('Tempo Change Song'))"
-        );
-        await page.evaluate(
-          "Array.from(document.querySelectorAll('.panel-songs-challenge li button')).find(b => b.textContent.includes('Tempo Change Song')).click()"
-        );
-        await page.waitFor("document.querySelector('.panel-songs-practice h4')");
+  const page = await launchPage(htmlPath);
+  t.after(() => page.close());
+    await page.evaluate("window.__coach.setMod('kbd')");
+    await page.evaluate("window.__coach.openPanel('songs')");
+    await page.waitFor("document.querySelectorAll('.panel-songs-row button').length > 0");
+    await page.setFileInput('#songsFileInput', challengePath);
+    await page.waitFor(
+      "Array.from(document.querySelectorAll('.panel-songs-challenge li button')).some(b => b.textContent.includes('Tempo Change Song'))"
+    );
+    await page.evaluate(
+      "Array.from(document.querySelectorAll('.panel-songs-challenge li button')).find(b => b.textContent.includes('Tempo Change Song')).click()"
+    );
+    await page.waitFor("document.querySelector('.panel-songs-practice h4')");
 
-        // listen -> rhythm: reuse the same clock-timed attempt as the
-        // previous test so this step reliably passes without becoming a
-        // second test of the rhythm step itself.
-        await page.evaluate(
-          "Array.from(document.querySelectorAll('.panel-songs-practice button')).find(b => b.textContent === 'Next').click()"
-        );
-        await skipDemo(page);
-        await page.waitFor(
-          "Array.from(document.querySelectorAll('.panel-songs-practice button')).some(b => b.textContent === 'Your turn')"
-        );
-        await playInTimeWithTheTempoChange(page);
-        await page.waitFor(
-          "document.querySelector('.panel-songs-practice h4') && document.querySelector('.panel-songs-practice h4').textContent.startsWith('Play the notes, any speed')"
-        );
+    // listen -> rhythm: reuse the same clock-timed attempt as the
+    // previous test so this step reliably passes without becoming a
+    // second test of the rhythm step itself.
+    await page.evaluate(
+      "Array.from(document.querySelectorAll('.panel-songs-practice button')).find(b => b.textContent === 'Next').click()"
+    );
+    await skipDemo(page);
+    await page.waitFor(
+      "Array.from(document.querySelectorAll('.panel-songs-practice button')).some(b => b.textContent === 'Your turn')"
+    );
+    await playInTimeWithTheTempoChange(page);
+    await page.waitFor(
+      "document.querySelector('.panel-songs-practice h4') && document.querySelector('.panel-songs-practice h4').textContent.startsWith('Play the notes, any speed')"
+    );
 
-        // pitches step: no timing check at all, so notes played close
-        // together (order only) must still pass regardless of the tempo
-        // change inside this same phrase.
-        await page.evaluate(
-          "Array.from(document.querySelectorAll('.panel-songs-practice button')).find(b => b.textContent === 'Your turn').click()"
-        );
-        await page.waitFor(
-          "document.querySelector('.panel-songs-count') && document.querySelector('.panel-songs-count').textContent.startsWith('Notes heard so far')"
-        );
-        for (let i = 0; i < 8; i++) {
-          await page.evaluate('window.__coach.songsNote(60, true)');
-          await new Promise((r) => setTimeout(r, 20));
-        }
-        await page.evaluate(
-          "Array.from(document.querySelectorAll('.panel-songs-practice button')).find(b => b.textContent === 'Stop and check').click()"
-        );
-        await page.waitFor(
-          "document.querySelector('.panel-songs-practice h4') && document.querySelector('.panel-songs-practice h4').textContent.startsWith('Play it slowly')"
-        );
-        const title = await page.evaluate("document.querySelector('.panel-songs-practice h4').textContent");
-        return { ok: title.startsWith('Play it slowly'), title, exceptions: page.exceptions.slice() };
-      } finally {
-        await page.close();
-      }
-    },
-  });
-  assert.ok(result.title.startsWith('Play it slowly'));
-  assert.deepEqual(result.exceptions, []);
+    // pitches step: no timing check at all, so notes played close
+    // together (order only) must still pass regardless of the tempo
+    // change inside this same phrase.
+    await page.evaluate(
+      "Array.from(document.querySelectorAll('.panel-songs-practice button')).find(b => b.textContent === 'Your turn').click()"
+    );
+    await page.waitFor(
+      "document.querySelector('.panel-songs-count') && document.querySelector('.panel-songs-count').textContent.startsWith('Notes heard so far')"
+    );
+    for (let i = 0; i < 8; i++) {
+      await page.evaluate('window.__coach.songsNote(60, true)');
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    await page.evaluate(
+      "Array.from(document.querySelectorAll('.panel-songs-practice button')).find(b => b.textContent === 'Stop and check').click()"
+    );
+    await page.waitFor(
+      "document.querySelector('.panel-songs-practice h4') && document.querySelector('.panel-songs-practice h4').textContent.startsWith('Play it slowly')"
+    );
+  assert.deepEqual(page.exceptions, []);
 });

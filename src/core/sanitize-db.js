@@ -80,6 +80,8 @@ export function sanitizeDB(v, defaultLatencyMs, modelNow, deps) {
   // Songs' "Wait for me": off is the default and is not stored.
   if (p.waitForMe === true) d.prefs.waitForMe = true;
   if (p.kitAsked === true) d.prefs.kitAsked = true;
+  // D5: MIDI device names the "new kit" line has already been shown for (answered either way), newest last.
+  if (Array.isArray(p.kitDevicesSeen)) { const seen = [...new Set(p.kitDevicesSeen.filter(n => typeof n === 'string' && n.trim()).map(n => n.trim().slice(0, 80)))].slice(-16); if (seen.length) d.prefs.kitDevicesSeen = seen; }
   // Theme J1: System/Light/Dark, an unrecognised or missing saved value
   // sanitises to 'system' so a corrupt/old backup never leaves the toggle
   // stuck on nothing it can render.

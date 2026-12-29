@@ -9,9 +9,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HTML_PATH } from '../helpers/html-path.mjs';
-import { launchPage, retryFlaky } from '../helpers/browser.mjs';
+import { launchPage } from '../helpers/browser.mjs';
+import { pcKeyFor } from '../../src/core/pckeys.js';
 import { FAKE_MIDI_INIT, midiAddPort } from '../helpers/fake-midi.mjs';
-import { gradePositionChange, POSITION_SHIFT_SEMITONES, HANDS_TOGETHER_EXERCISES } from '../../src/core/hands-together.js';
+import { gradePositionChange, POSITION_SHIFT_SEMITONES, HANDS_TOGETHER_EXERCISES, HANDS_POSITION_EXERCISES } from '../../src/core/hands-together.js';
 
 const htmlPath = HTML_PATH;
 
@@ -159,43 +160,34 @@ test('level 17: lifting the left hand after the shift fails naming the left hand
   assert.deepEqual(page.exceptions, []);
 });
 
+// No retry: nothing here is timed (each step waits for the app's own state). The one this test used
+// to run under could only ever discard two things: a page exception, which is a failure, and a
+// level-17 exercise with no computer key, which HANDS_POSITION_EXERCISES does not have (asserted).
 test('level 17: computer-key input passes the same way as MIDI', async (t) => {
-  await retryFlaky({
-    attempts: 3,
-    what: 'level 17: computer-key pass after the shift',
-    describe: (r) => r.error || 'ok',
-    accept: (r) => r.ok,
-    attempt: async () => {
-      const page = await launchPage(htmlPath);
-      try {
-        await toLevel(page, 17);
-        await page.evaluate("document.getElementById('playBtn').click()");
-        await page.waitFor('window.__coach.task()');
+  for (const ex of HANDS_POSITION_EXERCISES) {
+    assert.ok(pcKeyFor(ex.oldRh.midi) && pcKeyFor(ex.rh.midi) && pcKeyFor(ex.lh.midi), `every level-17 exercise can be played on the computer keys: ${ex.id}`);
+  }
+  const page = await launchPage(htmlPath);
+  t.after(() => page.close());
+  await toLevel(page, 17);
+  await page.evaluate("document.getElementById('playBtn').click()");
+  await page.waitFor('window.__coach.task()');
 
-        const info = await page.evaluate('window.__coach.cur().info');
-        const UPPER_KEY_FOR_MIDI = { 60: 'a', 61: 'w', 62: 's', 63: 'e', 64: 'd', 65: 'f', 66: 't', 67: 'g', 68: 'y', 69: 'h', 70: 'u', 71: 'j', 72: 'k' };
-        const LOWER_KEY_FOR_MIDI = { 48: 'z', 50: 'x', 52: 'c', 53: 'v', 55: 'b' };
-        const oldRhKey = UPPER_KEY_FOR_MIDI[info.ex.oldRh.midi], rhKey = UPPER_KEY_FOR_MIDI[info.ex.rh.midi], lhKey = LOWER_KEY_FOR_MIDI[info.ex.lh.midi];
-        if (!oldRhKey || !rhKey || !lhKey) return { ok: false, error: 'no computer-key mapping for ' + JSON.stringify(info.ex) };
+  const info = await page.evaluate('window.__coach.cur().info');
+  const oldRhKey = pcKeyFor(info.ex.oldRh.midi), rhKey = pcKeyFor(info.ex.rh.midi), lhKey = pcKeyFor(info.ex.lh.midi);
+  assert.ok(oldRhKey && rhKey && lhKey, 'no computer-key mapping for ' + JSON.stringify(info.ex));
 
-        await page.evaluate(`(function () {
-          document.dispatchEvent(new KeyboardEvent('keydown', { key: '${oldRhKey}' }));
-          document.dispatchEvent(new KeyboardEvent('keydown', { key: '${lhKey}' }));
-        })()`);
-        await page.waitFor("window.__coach.cur() && window.__coach.cur().pair && window.__coach.cur().pair.moved === true", 3000);
-        await page.evaluate(`document.dispatchEvent(new KeyboardEvent('keyup', { key: '${oldRhKey}' }))`);
-        await page.evaluate("document.getElementById('feedback').className = ''; document.getElementById('feedback').textContent = '';");
+  await page.evaluate(`(function () {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '${oldRhKey}' }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '${lhKey}' }));
+  })()`);
+  await page.waitFor("window.__coach.cur() && window.__coach.cur().pair && window.__coach.cur().pair.moved === true", 3000);
+  await page.evaluate(`document.dispatchEvent(new KeyboardEvent('keyup', { key: '${oldRhKey}' }))`);
+  await page.evaluate("document.getElementById('feedback').className = ''; document.getElementById('feedback').textContent = '';");
 
-        await page.evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '${rhKey}' }))`);
-        await page.waitFor("document.getElementById('feedback').className === 'ok'", 3000);
-
-        if (page.exceptions.length) return { ok: false, error: 'page exceptions: ' + JSON.stringify(page.exceptions) };
-        return { ok: true };
-      } finally {
-        await page.close();
-      }
-    }
-  });
+  await page.evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '${rhKey}' }))`);
+  await page.waitFor("document.getElementById('feedback').className === 'ok'", 3000);
+  assert.deepEqual(page.exceptions, []);
 });
 
 test('gradePositionChange (pure): before the shift only the old right-hand key passes; after the shift the old key fails naming itself, and the new key passes', () => {

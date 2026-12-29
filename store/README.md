@@ -378,7 +378,70 @@ browser profile — nothing in the app code needed to change for this.
 6. In Partner Center, upload that `.appx` under **Packages** on your submission. The Store
    re-signs it — no local signing step, no certificate to buy.
 
+## Trying the Windows app on your own PC
+
+Download **`band-coach-windows-test.zip`** from a `store-package` run, extract it and double-click.
+Nothing has to be installed first: no clone of this repository, no Windows SDK, no PowerShell typed
+by hand, no setting to change.
+
+1. On GitHub: Actions → `store-package` → **Run workflow** on the branch to try (leave "Test zip:
+   include the test-only screens" ticked to get the Run sheet, the Ready check and the test song).
+   When the run is green, its summary page has the download link under "Windows test zip". A pull
+   request that changes `store/` builds one too.
+2. Extract the zip (right-click → Extract All) and open `README.txt` in the new folder. In short:
+   - **`Install Band Coach test.cmd`** first. Windows may say "Windows protected your PC" (More
+     info → Run anyway: it says that for any downloaded file it has not seen), then asks once "Do
+     you want to allow this app to make changes to your device?" (Yes). The app is then in the
+     Start menu as **Band Coach Test**.
+   - **`Run Band Coach without installing.cmd`** if the install is refused: it starts the app
+     straight from the zip's `app` folder.
+   - **`Remove Band Coach test.cmd`** uninstalls it, stops the PC trusting the test certificate and,
+     if the install had to allow apps from outside the Store, puts that setting back.
+
+What the zip is, and is not:
+
+- **A second package, not the Store one.** `npm run dist:test` packages the same shell, models and
+  runtime under its own identity (`TEST_IDENTITY` in `scripts/apply-identity.mjs`: name
+  `BandCoach.TestBuild`, shown as "Band Coach Test") into `store/release-test`. So it installs
+  beside a Band Coach from the Store, keeps its own practice data, and its Remove can never
+  uninstall the Store app. The Store submission `.appx` (`band-coach-appx`, from `store/release`)
+  is built and uploaded first and is not touched.
+- **Signed on the runner, once.** `scripts/build-test-zip.ps1` makes a throwaway self-signed
+  certificate whose subject is the test package's Publisher (read from its manifest), signs the
+  test `.appx`, puts the certificate's public `.cer` in the zip, and deletes the private key. The
+  PC that installs it needs no `signtool`. The certificate lasts a year.
+- **One elevation, for the machine-wide part only.** `test-install/package/install.ps1` (Windows
+  PowerShell 5.1, which every Windows PC has) checks the package was signed by the `.cer` beside
+  it, then asks for elevation to put that certificate in `LocalMachine\TrustedPeople` and to
+  switch on "apps from outside the Store" (`AllowAllTrustedApps`) if it was off. The package itself
+  is added as the person, not as the administrator. If the PC's administrator blocks such apps by
+  policy, it says so and points at the no-install copy. A failed install leaves
+  `install-log.txt` in the folder.
+- **With or without the test-only screens.** The workflow's `test_build` input (on by default, and
+  on for a pull request) packages the preview build, which carries the Run sheet and the Ready
+  check; off, the zip's app is the release page. The Run sheet's test song is a folder named
+  `test-song` beside the test page (`node build/build.mjs --test-app` writes both into
+  `dist/test-app`); `scripts/prepare-app.mjs --test` copies it to `store/app/test-song`, and only
+  the test package's file list includes it. A manual run fails if the song could not be made, and
+  `scripts/check-test-song.mjs` loads and opens it in the packaged app before the zip is uploaded. The Store
+  package is the release page either way: `scripts/assert-no-test-screens.mjs` fails the run before
+  the Store `.appx` is uploaded if the packaged page is a preview build, on every event
+  (`tests/build/store-test-screens.test.mjs`).
+- **Proven on the runner, not on a PC with a consent prompt.** The workflow extracts the zip,
+  cuts `PATH` down to Windows itself (so `signtool` cannot be found), runs
+  `Install Band Coach test.cmd`, checks the package is registered and the certificate trusted,
+  starts the installed app from its Start-menu entry (reported in the summary; not required),
+  runs the no-install copy through the same `--smoke-test` as the Store package, then runs
+  `Remove Band Coach test.cmd` and checks both are gone. The hosted runner is already an
+  administrator with no consent prompt, so the prompt itself, SmartScreen's "Windows protected
+  your PC" on a downloaded file, and a PC whose user is not an administrator are **not** checked
+  there. `tests/unit/store-test-install.test.mjs` pins the scripts' contract.
+
 ## Installing the submission package on your own Windows machine
+
+This is the developer route: it installs the Store submission package itself, under the Store
+identity, and needs developer tools. To try the app, use the test zip above.
+
 
 `scripts/install-local.ps1` installs the exact `.appx` the `store-package` run uploaded (the
 `band-coach-appx` artifact) so you can try what a Partner Center reviewer installs: the Start-menu
