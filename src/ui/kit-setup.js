@@ -1,7 +1,7 @@
 import { PIECES } from '../instruments/drum-kit.js';
 import { drawKit } from './kit-draw.js';
 import { kitLayout, describeHit, kitGroup } from '../instruments/how/drum-kit.js';
-import { KIT_PRESETS, presetChoice, sanitizeKitPrefs, learnPad, hatPartner, deviceKey, LEARN_VERSION, KIT_ASPECT, PLACE_SCALE } from '../instruments/how/kit-presets.js';
+import { KIT_PRESETS, presetChoice, sanitizeKitPrefs, learnPad, hatPartner, deviceKey, LEARN_VERSION, KIT_ASPECT, PLACE_SCALE, looksStandard, standardKitMap } from '../instruments/how/kit-presets.js';
 import { t } from '../core/i18n.js';
 
 // One hit teaches one pad: after a note is taken, further note-ons are ignored until the pad has been quiet this long (a bouncing pad or a double trigger sends several).
@@ -92,11 +92,15 @@ export function renderKitSetup(host, raw, onChange, learn) {
   const noSendBtn = button('kitLearnNoSend', t('kit.learnNoSend'), () => noSend());
   const stopBtn = button('kitLearnStop', t('kit.learnStop'), () => finish());
   const forgetBtn = button('kitLearnForget', t('kit.learnForget'), () => { finish(); status.textContent = ''; const { midiMaps, hatShared, cc4Only, learnVersion, ...rest } = prefs; prefs = sanitizeKitPrefs(rest); syncLearn(); onChange(prefs); });
-  host.appendChild(status); host.appendChild(stepNote); host.appendChild(listHost);
+  // T6: a kit whose first pads send the General MIDI drum notes is offered the whole standard layout in one tap. Never taken for the player: the walk-through carries on underneath until Use it is pressed, and a pad off the standard withdraws the offer.
+  const stdOffer = document.createElement('p'); stdOffer.id = 'kitStdOffer'; stdOffer.className = 'small'; stdOffer.hidden = true; stdOffer.appendChild(document.createTextNode(t('kit.stdOffer') + ' '));
+  const stdBtn = document.createElement('button'); stdBtn.type = 'button'; stdBtn.id = 'kitStdUse'; stdBtn.className = 'small'; stdBtn.textContent = t('kit.stdUse'); stdOffer.appendChild(stdBtn);
+  stdBtn.addEventListener('click', () => { if (!run || !run.device) return; const key = run.device, drop = o => { const { [key]: _, ...kept } = o || {}; return kept; }; save({ midiMaps: { ...prefs.midiMaps, [key]: standardKitMap(run.pieces.map(p => p.id)) }, hatShared: drop(prefs.hatShared) }); finish(); status.textContent = t('kit.stdDone', { device: key }); });
+  host.appendChild(status); host.appendChild(stdOffer); host.appendChild(stepNote); host.appendChild(listHost);
   const name = id => t('kit.piece.' + id);
   const cur = () => run.pieces[run.i].id;
   const say = extra => { status.textContent = (status.textContent + ' ' + extra).trim(); };
-  function syncLearn() { skipBtn.hidden = stopBtn.hidden = !run; backBtn.hidden = !run || run.only; backBtn.disabled = !run || run.i === 0; noSendBtn.hidden = !run || cur() !== 'hihat-pedal'; if (!run) stepNote.textContent = ''; startBtn.hidden = !!run; forgetBtn.hidden = !!run || !(prefs.midiMaps || prefs.cc4Only); renderList(); }
+  function syncLearn() { skipBtn.hidden = stopBtn.hidden = !run; backBtn.hidden = !run || run.only; backBtn.disabled = !run || run.i === 0; noSendBtn.hidden = !run || cur() !== 'hihat-pedal'; if (!run) stepNote.textContent = ''; stdOffer.hidden = !run || run.only || !looksStandard(run.taught); startBtn.hidden = !!run; forgetBtn.hidden = !!run || !(prefs.midiMaps || prefs.cc4Only); renderList(); }
   // The pieces shown on this sheet with the note each one learned for the device in front, and a Relearn button on every row.
   function renderList() {
     const maps = prefs.midiMaps || {}, keys = Object.keys(maps).length ? Object.keys(maps) : Object.keys(prefs.cc4Only || {}), dev = (run && run.device) || lastDevice || (keys.length === 1 ? keys[0] : null);

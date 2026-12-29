@@ -1,5 +1,6 @@
 // Saved layout choices are shared by the canvas, reference diagrams and hit tests.
 import { PIECES, pieceForMidi, canonicalMidi } from '../drum-kit.js';
+import { DRUM } from '../../core/drum-table.js';
 
 // The kit frame is KIT_ASPECT wide and 1 tall (see how/drum-kit.js); a dragged piece's centre must stay inside it.
 export const KIT_ASPECT = 1.4;
@@ -81,6 +82,23 @@ function kitMapFor(rawKit, device) {
 // an acoustic kit is neither, so Songs keeps the microphone as the kit (#638).
 // port: { name, drumChannel } -- drumChannel: it has sent a channel-10 note.
 export const isMidiKit = (rawKit, port) => !!port && (port.drumChannel === true || kitMapFor(rawKit, port.name) !== undefined);
+
+// Whether Hit each pad (or the standard layout) has saved pads for this device name.
+export const kitLearned = (rawKit, device) => kitMapFor(rawKit, device) !== undefined;
+
+// Hit each pad's shortcut for a kit that sends the General MIDI drum notes anyway.
+// `taught` is { pieceId: note } for the pads hit so far. It looks standard when at least two pads have
+// been hit and every one sent a General MIDI note of its own piece (src/core/drum-table.js).
+export function looksStandard(taught) {
+  const ids = taught && typeof taught === 'object' ? Object.keys(taught) : [];
+  return ids.length >= 2 && ids.every(id => !!DRUM[id] && DRUM[id].gm.includes(taught[id]));
+}
+// The whole standard map for these pieces: every General MIDI note of each, as { note: pieceId }.
+export function standardKitMap(pieceIds) {
+  const map = {};
+  for (const id of pieceIds) if (DRUM[id]) for (const n of DRUM[id].gm) map[n] = id;
+  return map;
+}
 
 // A note from `device`, read through its learned map: a learned note comes back as the General MIDI note of the piece it was taught as, so the trainer, the Songs drum practice and the reference all hear the piece without knowing about maps. Anything else comes back unchanged.
 export function kitNoteFor(rawKit, device, note) {

@@ -15,7 +15,9 @@ test('a profile above level 1 with no answers yet says its own level, not "Level
   await withAcceptancePage(t, { initScript: LEVEL_3_SEED }, async (page) => {
     await page.waitFor("/^Press Start\\./.test(document.getElementById('coach').textContent)");
     assert.equal(await text(page, 'levelNum'), 'Level 3');
-    assert.match(await text(page, 'coach'), /^Press Start\. Level 3: /);
+    // the level is said once, in the card's heading; the line under it only says what to press
+    assert.equal(await text(page, 'coach'), 'Press Start.');
+    assert.notEqual(await text(page, 'levelName'), '');
   });
 });
 

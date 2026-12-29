@@ -518,7 +518,7 @@ test('U2 compact header: short and practising phones put Start and the canvas on
         await tapOnScreen(page, 'endBtn');
         await page.waitFor("document.getElementById('playBtn').textContent.trim() === 'Start'");
         await raf(page);
-        if (!landscape) assert.equal(await vis(page, '.sub'), true, 'the tagline is back after End');
+        assert.equal(await vis(page, '.sub'), false, 'a phone drops the tagline for good once an instrument is chosen (C4)');
         assert.equal(await vis(page, '#mainNav'), true, 'the nav is back after End');
         const navAfter = await box(page, '#mainNav');
         st.diagnostic(`${vp.width}x${vp.height} nav height during ${navDuring.b - navDuring.y}, after ${navAfter.b - navAfter.y}`);

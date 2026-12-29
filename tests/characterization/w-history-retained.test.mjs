@@ -55,7 +55,9 @@ test('Progress never claims a retained count with no checks recorded', async (t)
   await page.evaluate('window.__coach.openPanel("history")');
 
   const text = await page.evaluate("document.getElementById('historyRetention').textContent");
-  assert.match(text, /Not tried again later yet/);
+  // C8: said in plain words (it was "Not tried again later yet, so nothing here counts as remembered.")
+  assert.match(text, /Nothing has been practiced a second time on a later day yet, so nothing is counted as remembered\./);
+  assert.doesNotMatch(text, /Not tried again later yet/);
   assert.doesNotMatch(text, /Remembered on a later try:\s*[1-9]/);
 });
 
